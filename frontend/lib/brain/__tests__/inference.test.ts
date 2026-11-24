@@ -124,6 +124,29 @@ describe("the loop is independent of the model behind it", () => {
   });
 });
 
+describe("spending cap", () => {
+  it("prices every call, including cache writes, and stops the investigation before a call that could exceed the cap", async () => {
+    const { costOf, withBudget, KNOWN_PRICES } = await import("../inference/budget");
+    const p = KNOWN_PRICES["anthropic/claude-opus-5-5"];
+    expect(costOf({ inputTokens: 1_000_000, outputTokens: 0, cachedInputTokens: 0 }, p)).toBe(4);
+    expect(costOf({ inputTokens: 0, outputTokens: 100_000, cachedInputTokens: 1_000_000, cacheWriteTokens: 200_000 }, p)).toBeCloseTo(2 + 0.2 + 1, 10);
+    // each call costs $3 (150k output tokens); a $10 cap allows three calls, then refuses the fourth (9 + 3 > 10)
+    let calls = 0;
+    const base: ReasoningModel = { provider: "anthropic", id: "claude-opus-5-5", async next() {
+      calls++;
+      return { text: "", reasoning: [], toolCalls: [{ id: `c${calls}`, name: "record_gap", input: { missing: "m", why_needed: "w", alternatives_tried: "a", effect_on_conclusion: "e" } }], stop: "tool_calls", usage: { inputTokens: 0, outputTokens: 150_000, cachedInputTokens: 0 } };
+    } };
+    const { model, budget } = withBudget(base, p, 10);
+    const adapters = { wellIndex: async () => [], surveyCell: async () => null, completions: async (api10: string) => ({ api10, status: "none_on_file" as const, detail: "", filings: [] }),
+      leaseProduction: async () => null, usgsIndex: async () => null, trrcLogIndex: async () => new Map(), begAllowed: false } as BrainAdapters;
+    const r = await investigate({ question: "q", adapters, model, maxTurns: 10 });
+    expect(calls).toBe(3);
+    expect(budget.spentUsd).toBeCloseTo(9, 10);
+    expect(r.status).toBe("model_error");
+    expect(r.ledger.entries.at(-1)).toMatchObject({ type: "stopped", reason: expect.stringMatching(/Spending limit of \$10\.00 reached: \$9\.00 spent/) });
+  });
+});
+
 describe("choosing the backend by configuration", () => {
   it("selects self-hosted, OpenAI or Anthropic without code changes, and refuses an incomplete configuration", () => {
     expect(reasoningModelFromEnv({ MINERALFLOW_MODEL_PROVIDER: "self-hosted", MINERALFLOW_MODEL: "open-model", MINERALFLOW_MODEL_BASE_URL: "http://gpu-1:8000/v1" })).toMatchObject({ provider: "self-hosted", id: "open-model" });

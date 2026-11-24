@@ -36,7 +36,8 @@ export interface ModelReply {
   toolCalls: ToolCall[];
   stop: "tool_calls" | "end" | "length" | "refusal";
   stopDetail?: string;
-  usage: { inputTokens: number; outputTokens: number; cachedInputTokens: number };
+  /** inputTokens excludes cached and cache-written tokens; cacheWriteTokens is set only by providers that bill writing to a cache. */
+  usage: { inputTokens: number; outputTokens: number; cachedInputTokens: number; cacheWriteTokens?: number };
   providerState?: unknown;
 }
 

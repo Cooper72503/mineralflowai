@@ -19,6 +19,7 @@ import path from "node:path";
 import { auditMarkdown } from "../lib/brain/audit";
 import { reasoningModelFromEnv } from "../lib/brain/inference/from-env";
 import type { ReasoningModel } from "../lib/brain/inference/types";
+import { costOf, KNOWN_PRICES, withBudget, type TokenPrices } from "../lib/brain/inference/budget";
 import { investigate } from "../lib/brain/investigate";
 import { countyWellAssociations, liveAdapters, serviceClient } from "../lib/geology/discovery/live-adapters";
 
@@ -42,30 +43,36 @@ function recordEgress() {
   return hosts;
 }
 
-/** Time every model call and keep its token counts, without touching the engine. */
-function timed(model: ReasoningModel, log: { turn: number; started: string; seconds: number; inputTokens: number; outputTokens: number; cachedInputTokens: number; toolCalls: number; stop: string }[]): ReasoningModel {
+type CallRecord = { turn: number; started: string; seconds: number; inputTokens: number; outputTokens: number; cachedInputTokens: number; cacheWriteTokens?: number; costUsd: number | null; toolCalls: number; stop: string };
+
+/** Time and price every model call, without touching the engine. */
+function timed(model: ReasoningModel, log: CallRecord[], prices: TokenPrices | null): ReasoningModel {
   return { provider: model.provider, id: model.id, async next(req) {
     const t0 = Date.now(), started = new Date().toISOString();
     const r = await model.next(req);
-    log.push({ turn: log.length + 1, started, seconds: (Date.now() - t0) / 1000, ...r.usage, toolCalls: r.toolCalls.length, stop: r.stop });
+    log.push({ turn: log.length + 1, started, seconds: (Date.now() - t0) / 1000, ...r.usage, costUsd: prices ? costOf(r.usage, prices) : null, toolCalls: r.toolCalls.length, stop: r.stop });
     return r;
   } };
 }
 
 async function main() {
   const [outDir, question, ...rest] = process.argv.slice(2);
-  if (!outDir || !question) throw Error('usage: investigate.ts <outDir> "<question>" [--max-turns N]');
-  const maxTurns = rest.includes("--max-turns") ? Number(rest[rest.indexOf("--max-turns") + 1]) : 40;
+  if (!outDir || !question) throw Error('usage: investigate.ts <outDir> "<question>" [--max-turns N] [--max-usd N]');
+  const flag = (n: string) => rest.includes(n) ? Number(rest[rest.indexOf(n) + 1]) : undefined;
+  const maxTurns = flag("--max-turns") ?? 40, maxUsd = flag("--max-usd") ?? 20;
   mkdirSync(outDir, { recursive: true });
   const egress = recordEgress();
-  const calls: Parameters<typeof timed>[1] = [];
+  const calls: CallRecord[] = [];
   const base = reasoningModelFromEnv();
-  const model = timed(base, calls);
-  const inferenceHost = process.env.MINERALFLOW_MODEL_BASE_URL ? new URL(process.env.MINERALFLOW_MODEL_BASE_URL).host : null;
+  const prices: TokenPrices | null = process.env.MINERALFLOW_MODEL_PRICES ? JSON.parse(process.env.MINERALFLOW_MODEL_PRICES) : KNOWN_PRICES[`${base.provider}/${base.id}`] ?? null;
+  if (!prices && base.provider !== "self-hosted") throw Error(`No token prices for ${base.provider}/${base.id}: set MINERALFLOW_MODEL_PRICES so the $${maxUsd} cap can be enforced.`);
+  const capped = prices ? withBudget(base, prices, maxUsd) : null;
+  const model = timed(capped?.model ?? base, calls, prices);
+  const inferenceHost = process.env.MINERALFLOW_MODEL_BASE_URL ? new URL(process.env.MINERALFLOW_MODEL_BASE_URL).host : base.provider === "anthropic" ? "api.anthropic.com" : base.provider === "openai" ? "api.openai.com" : null;
   const db = serviceClient();
   const live = liveAdapters({ outDir, log: line => process.stdout.write(`    ${line}\n`) });
   const started = new Date().toISOString();
-  console.log(`Reasoning model: ${model.provider}/${model.id}${inferenceHost ? ` at ${inferenceHost}` : ""}`);
+  console.log(`Reasoning model: ${model.provider}/${model.id}${inferenceHost ? ` at ${inferenceHost}` : ""}${capped ? `; spending cap $${maxUsd}` : ""}`);
   const result = await investigate({
     question, maxTurns, model,
     adapters: { ...live, wellIndex: county => countyWellAssociations(db, county) },
@@ -77,15 +84,19 @@ async function main() {
   writeFileSync(path.join(outDir, "audit.md"), auditMarkdown(result));
 
   const seconds = calls.reduce((s, c) => s + c.seconds, 0);
+  const totalCostUsd = prices ? calls.reduce((s, c) => s + (c.costUsd ?? 0), 0) : null;
   writeFileSync(path.join(outDir, "inference.json"), JSON.stringify({ model: result.model, endpointHost: inferenceHost, started, finished, wallSeconds: (Date.parse(finished) - Date.parse(started)) / 1000,
-    modelSeconds: seconds, turns: calls.length, usage: result.usage, outputTokensPerModelSecond: seconds ? result.usage.outputTokens / seconds : null, calls }, null, 2));
-  const destinations = [...egress].map(([host, v]) => ({ host, ...v, role: host === inferenceHost ? "MineralFlow self-hosted inference (own model on rented GPU)" : AI_INFERENCE_HOSTS.some(a => host === a || host.endsWith(`.${a}`) || host.includes(a)) ? "COMMERCIAL AI INFERENCE" : "evidence source or MineralFlow data store" }));
-  const aiCalls = destinations.filter(d => d.role === "COMMERCIAL AI INFERENCE");
-  writeFileSync(path.join(outDir, "egress.json"), JSON.stringify({ provider: model.provider, anthropicKeyPresent: !!process.env.ANTHROPIC_API_KEY, openaiKeyPresent: !!process.env.OPENAI_API_KEY,
-    commercialAiInferenceRequests: aiCalls.reduce((s, d) => s + d.requests, 0), destinations }, null, 2));
+    modelSeconds: seconds, turns: calls.length, usage: result.usage, cacheWriteTokens: calls.reduce((s, c) => s + (c.cacheWriteTokens ?? 0), 0),
+    outputTokensPerModelSecond: seconds ? result.usage.outputTokens / seconds : null, pricesUsdPerMillionTokens: prices, spendingCapUsd: capped ? maxUsd : null, totalCostUsd, calls }, null, 2));
+  const destinations = [...egress].map(([host, v]) => ({ host, ...v,
+    role: host === inferenceHost ? (model.provider === "self-hosted" ? "MineralFlow self-hosted inference" : `configured inference provider (${model.provider}, temporary)`)
+      : AI_INFERENCE_HOSTS.some(a => host === a || host.endsWith(`.${a}`) || host.includes(a)) ? "UNEXPECTED AI INFERENCE PROVIDER" : "evidence source or MineralFlow data store" }));
+  const unexpected = destinations.filter(d => d.role === "UNEXPECTED AI INFERENCE PROVIDER");
+  writeFileSync(path.join(outDir, "egress.json"), JSON.stringify({ provider: model.provider, inferenceHost, anthropicKeyPresent: !!process.env.ANTHROPIC_API_KEY, openaiKeyPresent: !!process.env.OPENAI_API_KEY,
+    unexpectedAiInferenceRequests: unexpected.reduce((s, d) => s + d.requests, 0), destinations }, null, 2));
 
   console.log(`\n${result.status} after ${result.turns} turns; ${result.ledger.evidence.size} evidence items. Audit: ${path.join(outDir, "audit.md")}`);
-  console.log(`Inference: ${calls.length} calls, ${seconds.toFixed(0)} s, ${result.usage.inputTokens} input / ${result.usage.outputTokens} output tokens. Commercial AI inference requests: ${aiCalls.reduce((s, d) => s + d.requests, 0)}.`);
+  console.log(`Inference: ${calls.length} calls, ${seconds.toFixed(0)} s, ${result.usage.inputTokens} input / ${result.usage.outputTokens} output tokens${totalCostUsd !== null ? `, $${totalCostUsd.toFixed(2)} of a $${maxUsd} cap` : ""}. Requests to any other AI provider: ${unexpected.reduce((s, d) => s + d.requests, 0)}.`);
   if (result.ledger.finding) console.log(`\nFinding: ${result.ledger.finding.finding}`);
 }
 

@@ -57,7 +57,7 @@ export function anthropicModel(o: AnthropicOptions = {}): ReasoningModel {
         toolCalls,
         stop: res.stop_reason === "refusal" ? "refusal" : res.stop_reason === "max_tokens" ? "length" : toolCalls.length ? "tool_calls" : "end",
         stopDetail: res.stop_reason === "refusal" ? `declined (${res.stop_details?.category ?? "no category"})` : undefined,
-        usage: { inputTokens: res.usage.input_tokens, outputTokens: res.usage.output_tokens, cachedInputTokens: res.usage.cache_read_input_tokens ?? 0 },
+        usage: { inputTokens: res.usage.input_tokens, outputTokens: res.usage.output_tokens, cachedInputTokens: res.usage.cache_read_input_tokens ?? 0, cacheWriteTokens: res.usage.cache_creation_input_tokens ?? 0 },
         providerState: res.content,
       };
     },
