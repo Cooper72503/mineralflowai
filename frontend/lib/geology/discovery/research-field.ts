@@ -25,6 +25,7 @@ export interface SourceStatus { id: string; label: string; status: "retrieved" |
   access: "free" | "paid" | "permission_required" | "bulk_download_required" | "browser_only" }
 export interface MonthlyProduction { month: string; oilBbl: number | null; gasMcf: number | null; casingheadGasMcf?: number | null }
 export interface LeaseRef { lease: string; district: string }
+export interface ScanRetrieval { status: "retrieved" | "skipped" | "failed"; bytes: number | null; sha256: string | null; detail: string }
 
 export interface Adapters {
   surveyCell(lat: number, lng: number): Promise<SurveyCell | null>;
@@ -32,6 +33,8 @@ export interface Adapters {
   /** Monthly lease production, or null when the source holds no rows for the lease. Throws when the source cannot be read. */
   leaseProduction(lease: string, district: string): Promise<{ rows: MonthlyProduction[]; detail: string } | null>;
   usgsIndex(): Promise<{ rows: UsgsLogRow[]; sha256: string } | null>;
+  /** Retrieve one scanned log from its public archive (byte ranges, CRC-checked). Throws when it cannot be read. */
+  usgsScan?(log: UsgsLogRow): Promise<ScanRetrieval>;
   /** Log records TRRC holds per API (8-digit, no state code), from its public Well Logs layer. */
   trrcLogIndex(api8s: string[]): Promise<Map<string, number>>;
   begAllowed: boolean;
@@ -54,7 +57,8 @@ export interface FieldInventory {
       logsRun: string[]; potentialTest: unknown; leaseAcres: number | null; firstProductionOn: string | null; blank: string[] }[];
     completionStatus: CompletionDiscovery["status"];
   }[];
-  usgsLogs: (UsgsLogRow & { coversInterval: boolean | null })[];
+  /** scan is null when the log was not requested (it misses the target interval, or no retriever is configured). */
+  usgsLogs: (UsgsLogRow & { coversInterval: boolean | null; scan: ScanRetrieval | null })[];
   production: { lease: string; district: string; months: number; reportedMonths: number; first: string | null; last: string | null; cumulativeOilBbl: number; coverage: "partial"; detail: string }[];
   /** Leases whose production could not be read — a failure, not an empty answer. */
   productionFailures: (LeaseRef & { error: string })[];
@@ -118,9 +122,18 @@ export async function researchField(reservoir: ReservoirDef, candidates: FieldWe
   const cells = [...new Map(out.flatMap(w => w.surveyCell ? [[`${w.surveyCell.survey}|${w.surveyCell.block}|${w.surveyCell.section}`, w.surveyCell] as const] : [])).values()];
   const perfs = out.flatMap(w => w.filings.flatMap(f => f.perforations));
   const interval = perfs.length ? { topFt: Math.min(...perfs.map(p => p.fromFt)), baseFt: Math.max(...perfs.map(p => p.toFt)) } : undefined;
-  const usgsLogs = index ? usgsLogsForField(index.rows, "Gaines", cells, interval) : [];
-  sources.push({ id: "usgs-logs", label: "USGS scanned historical logs (CC0)", status: !index ? "failed" : usgsLogs.length ? "retrieved" : "none_found",
-    detail: !index ? "The USGS log index could not be read." : `${usgsLogs.length} scanned logs in the field's survey sections${interval ? `, ${usgsLogs.filter(l => l.coversInterval).length} spanning the perforated interval ${interval.topFt}–${interval.baseFt} ft` : ""}. Scans are distributed in county archives (${[...new Set(usgsLogs.map(l => l.archive))].join(", ") || "—"}).`, access: usgsLogs.length ? "bulk_download_required" : "free" });
+  const usgsLogs: FieldInventory["usgsLogs"] = [];
+  for (const l of index ? usgsLogsForField(index.rows, "Gaines", cells, interval) : []) {
+    if (!a.usgsScan || l.coversInterval === false) { usgsLogs.push({ ...l, scan: null }); continue; }
+    const scan = await a.usgsScan(l).catch((e: unknown): ScanRetrieval => ({ status: "failed", bytes: null, sha256: null, detail: e instanceof Error ? e.message : String(e) }));
+    usgsLogs.push({ ...l, scan });
+  }
+  const scans = usgsLogs.flatMap(l => l.scan ? [l.scan] : []);
+  const got = scans.filter(s => s.status === "retrieved"), scanFailed = scans.filter(s => s.status === "failed"), skipped = scans.filter(s => s.status === "skipped");
+  const mb = (b: number) => `${(b / 1e6).toFixed(1)} MB`;
+  sources.push({ id: "usgs-logs", label: "USGS scanned historical logs (CC0)", status: !index ? "failed" : !usgsLogs.length ? "none_found" : scanFailed.length ? "partial" : "retrieved",
+    detail: !index ? "The USGS log index could not be read." : `${usgsLogs.length} scanned logs in the field's survey sections${interval ? `, ${usgsLogs.filter(l => l.coversInterval).length} spanning the perforated interval ${interval.topFt}–${interval.baseFt} ft` : ""}.${a.usgsScan ? ` ${got.length} retrieved (${mb(got.reduce((s, x) => s + (x.bytes ?? 0), 0))}) from the public archive by byte range, each CRC-checked${skipped.length ? `; ${skipped.length} skipped (${skipped.map(s => s.detail).join("; ")})` : ""}${scanFailed.length ? `; ${scanFailed.length} failed (${scanFailed.map(s => s.detail).join("; ")})` : ""}.` : ` Scans are distributed in county archives (${[...new Set(usgsLogs.map(l => l.archive))].join(", ") || "—"}).`}`,
+    access: usgsLogs.length && !a.usgsScan ? "bulk_download_required" : "free" });
   const logIndex = await a.trrcLogIndex(out.map(w => w.api10.slice(2))).catch(() => null);
   if (logIndex) for (const w of out) w.trrcLogRecords = logIndex.get(w.api10.slice(2)) ?? 0;
   const loggedWells = out.filter(w => (w.trrcLogRecords ?? 0) > 0);
@@ -140,7 +153,7 @@ export async function researchField(reservoir: ReservoirDef, candidates: FieldWe
     { input: "Well locations", status: out.length ? "supplied" : "not_found", evidence: `${out.length} wells from TRRC.` },
     { input: "Completed (perforated) intervals", status: perfs.length ? "supplied" : "not_found", evidence: `${perfWells} wells with perforations from W-2 filings${interval ? `; ${interval.topFt.toLocaleString("en-US")}–${interval.baseFt.toLocaleString("en-US")} ft overall` : ""}.` },
     { input: "Formation tops", status: tops ? "supplied" : "not_found", evidence: `${tops} wells with a W-2 formation record${topRecords.length ? `: ${[...new Set(topRecords)].join("; ")}` : ""}.` },
-    { input: "Porosity and resistivity logs (for φ, Sw, net pay)", status: "not_found", evidence: `No digital (LAS) log is found. W-2s record porosity logs run in ${logsRunWells} wells; TRRC holds raster logs for ${loggedWells.length} wells; USGS holds ${usgsLogs.length} scanned logs in the field's sections. Raster logs need curve digitization before φ, Sw and net pay can be calculated.` },
+    { input: "Porosity and resistivity logs (for φ, Sw, net pay)", status: "not_found", evidence: `No digital (LAS) log is found. W-2s record porosity logs run in ${logsRunWells} wells; TRRC holds raster logs for ${loggedWells.length} wells; USGS holds ${usgsLogs.length} scanned logs in the field's sections${got.length ? `, ${got.length} retrieved` : ""}. Raster logs need curve digitization before φ, Sw and net pay can be calculated.` },
     { input: "Mapped oil-bearing area", status: "not_found", evidence: "Lease acreage on W-2s is a legal boundary, not a geological limit; no structure, pay or contact map is found." },
     { input: "Oil formation volume factor (PVT)", status: "not_found", evidence: "No PVT study or field FVF found in independent sources." },
     { input: "Reservoir pressure history", status: "not_found", evidence: "No pressure survey found in independent sources." },

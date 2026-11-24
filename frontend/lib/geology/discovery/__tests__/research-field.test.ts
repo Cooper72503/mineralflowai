@@ -76,6 +76,19 @@ describe("independent field research", () => {
     expect(inv.sources.find(s => s.id === "trrc-well-logs")!.status).toBe("failed");
     expect(inv.wells.every(w => w.trrcLogRecords === null)).toBe(true);
   });
+  it("retrieves only the scanned logs that span the target interval, and reports a skipped or failed scan as such", async () => {
+    const requested: string[] = [];
+    const inv = await researchField(odc, wells, adapters({ usgsScan: async log => {
+      requested.push(log.scanId);
+      if (log.scanId === "0830001") return { status: "skipped", bytes: 102_598_679, sha256: null, detail: "0830001 is 102.6 MB, over the 50 MB limit" };
+      if (log.scanId === "0830106") throw Error("S3 answered 503");
+      return { status: "retrieved", bytes: 7_705_927, sha256: "1bdc4111", detail: "F-G.zip → Gaines_083/0830002.pdf" };
+    } }));
+    expect(requested.sort()).toEqual(["0830001", "0830002", "0830106"]); // 0830027 starts at 7,798 ft, below the perforations
+    expect(inv.usgsLogs.find(l => l.scanId === "0830027")!.scan).toBeNull();
+    expect(inv.sources.find(s => s.id === "usgs-logs")).toMatchObject({ status: "partial", access: "free",
+      detail: expect.stringMatching(/1 retrieved \(7\.7 MB\) from the public archive by byte range, each CRC-checked; 1 skipped \(0830001 is 102\.6 MB.*\); 1 failed \(S3 answered 503\)/) });
+  });
   it("records a production source that throws as a failed lease, never as a lease without production", async () => {
     const inv = await researchField(odc, wells, adapters({ leaseProduction: async () => { throw Error("PDQ returned HTTP 503"); } }));
     expect(inv.production).toEqual([]);
