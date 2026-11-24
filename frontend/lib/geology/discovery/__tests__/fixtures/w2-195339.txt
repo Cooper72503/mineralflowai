@@ -1,0 +1,121 @@
+RAILROAD COMMISSION OF TEXAS Form W-2
+1701 N. Congress Status: Approved
+P.O. Box 12967 Date: 11/16/2018
+Austin, Texas 78701-2967 195339
+Tracking No.:
+OIL WELL POTENTIAL TEST, COMPLETION OR RECOMPLETION REPORT,
+OPERATOR INFORMATION
+Operator WILBANKS RESERVE CORPORATION Operator 923105
+Operator 450 E 17TH AVE SUITE 220 DENVER, CO 80203-0000
+WELL INFORMATION
+API 42-165-00588 County: GAINES
+Well No.: 21 RRC District 8A
+Lease ODC /SAN ANDRES/ UNIT Field O D C (SAN ANDRES)
+RRC Lease 60509 Field No.: 66373750
+Location Section: ,Block: , Survey: SEC. 278, BLOCK G, WT RR CO., Abstract:
+Latitude Longitud
+This well is 12.2 miles in a NW
+direction from SEMINOLE,
+which is the nearest town in the
+FILING INFORMATION
+Purpose of Well Record Only
+Type of Other/Recompletion
+Well Type: Shut-In UIC Completion or Recompletion 07/03/2018
+Type of Permit Date Permit No.
+Permit to Drill, Plug Back, or
+Rule 37 Exception
+Fluid Injection 07/22/1985 F-1817
+O&G Waste Disposal
+Other:
+COMPLETION INFORMATION
+Spud 01/01/1960 Date of first production after rig 07/03/2018
+Date plug back, deepening, Date plug back, deepening, recompletion,
+drilling operation 06/14/2018 drilling operation 07/02/2018
+Number of producing wells on this lease Distance to nearest well in lease &
+this field (reservoir) including this 25 reservoir 600.0
+Total number of acres in 1226.26 Elevation 3431 GL
+Total depth TVD 5600 Total depth MD
+Plug back depth TVD 5230 Plug back depth MD
+Was directional survey made other Rotation time within surface casing
+inclination (Form W- No Is Cementing Affidavit (Form W-15) Yes
+Recompletion or Yes Multiple No
+Type(s) of electric or other log(s) None
+Electric Log Other Description:
+Location of well, relative to nearest lease Off Lease : No
+of lease on which this well is 1220.0 Feet from the West Line and
+2725.0 Feet from the South Line of the
+ODC /SAN ANDRES/ UNIT Lease.
+FORMER FIELD (WITH RESERVOIR) & GAS ID OR OIL LEASE NO.
+Field & Reservoir Gas ID or Oil Lease Well No. Prior Service Type
+PACKET: N/A
+Page 1 of 3
+W2: N/A
+FOR NEW DRILL OR RE-ENTRY, SURFACE CASING DEPTH DETERMINED BY:
+GAU Groundwater Protection Determination Depth 2150.0 Date 01/04/2013
+SWR 13 Exception Depth
+INITIAL POTENTIAL TEST DATA FOR NEW COMPLETION OR RECOMPLETION
+Date of Production
+Number of hours 24 Choke
+Was swab used during this No Oil produced prior to
+PRODUCTION DURING TEST PERIOD:
+Oil Gas
+Gas - Oil 0 Flowing Tubing
+Water
+CALCULATED 24-HOUR RATE
+Oil Gas
+Oil Gravity - API - 60.: Casing
+Water
+CASING RECORD
+Casing Hole Setting Multi - Multi - Cement Cement Slurry Top of TOC
+Type of Size Size Depth Stage Tool Stage Shoe Class Amoun Volume Cement Determined
+Ro Casing (in.) (cu. (ft.) By
+1 Surface 8 5/8 12 1/4 465 C 350 165.0 SURF Circulated to Surface
+ACE
+2 Conventional Production 4 1/2 7 7/8 5530 C 250 190.0 4550 Temperature Survey
+LINER RECORD
+Cement Slurry Top of
+Liner Hole Liner Liner Cement Amoun Volume Cement TOC
+Ro Size Size Top Bottom Class (cu. (ft.) Determined
+N/A
+TUBING RECORD
+Ro Size (in.) Depth Size (ft.) Packer Depth (ft.)/Type
+1 2 3/8 90 /
+PRODUCING/INJECTION/DISPOSAL INTERVAL
+Ro Open hole? From (ft.) To (ft.)
+L
+N/A
+ACID, FRACTURE, CEMENT SQUEEZE, CAST IRON BRIDGE PLUG, RETAINER, ETC.
+Was hydraulic fracturing treatment No
+Is well equipped with a downhole
+If yes, actuation pressure
+sleeve? No
+Production casing test pressure (PSIG) Actual maximum pressure (PSIG) during
+hydraulic fracturing fracturin
+Has the hydraulic fracturing fluid disclosure been
+No
+Ro Type of Operation Amount and Kind of Material Used Depth Interval (ft.)
+1 Cement Squeeze 200 SACKS OF CLASS C CMT INTO CASING LEAK 898 903
+Page 2 of 3
+2 Cement Squeeze 55 SACKS OF CLASS C CMT INTO CASING LEAK 918 1016
+3 Other RBP SET AT 5230' WITH 2 SACKS OF SAND ON TOP OF 5180 5230
+PLUG
+FORMATION RECORD
+Is formation
+Formations Encountere Depth TVD Depth MD Remarks
+SAN ANDRES Yes 5300.0 Yes ORIGINAL COMPLETION
+Do the producing interval of this well produce H2S with a concentration in excess of 100 ppm No
+Is the completion being downhole commingled No
+REMARKS
+WELL IS BEING EVALUATED FOR FUTURE OPERATIONS
+RRC REMARKS
+PUBLIC COMMENTS:
+CASING RECORD :
+1960 WELLBORE
+TUBING RECORD:
+WELL WORK IS NOT COMPLETE
+PRODUCING/INJECTION/DISPOSAL INTERVAL :
+ACID, FRACTURE, CEMENT SQUEEZE, CAST IRON BRIDGE PLUG, RETAINER, ETC. :
+2 SQUEEZE ATTEMPTS; RBP SET AT 5,230' WITH 2 SACKS OF SAND ON TOP OF PLUG
+POTENTIAL TEST DATA:
+OPERATOR'S CERTIFICATION
+Page 3 of 3

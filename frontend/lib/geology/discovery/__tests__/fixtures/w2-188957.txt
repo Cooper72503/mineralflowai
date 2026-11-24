@@ -1,0 +1,126 @@
+Warning: UnknownErrorException: Ensure that the `standardFontDataUrl` API parameter is provided.
+Warning: UnknownErrorException: Ensure that the `standardFontDataUrl` API parameter is provided.
+=== page 1
+RAILROAD COMMISSION OF TEXAS Form W-2
+1701 N. Congress Status: Approved
+P.O. Box 12967 Date: 01/30/2020
+Austin, Texas 78701-2967 188957
+Tracking No.:
+OIL WELL POTENTIAL TEST, COMPLETION OR RECOMPLETION REPORT,
+OPERATOR INFORMATION
+Operator WILBANKS RESERVE CORPORATION Operator 923105
+Operator 450 E 17TH AVE SUITE 220 DENVER, CO 80203-0000
+WELL INFORMATION
+API 42-165-33004 County: GAINES
+Well No.: 30 RRC District 8A
+Lease ODC /SAN ANDRES/ UNIT Field O D C (SAN ANDRES)
+RRC Lease 60509 Field No.: 66373750
+Location Section: 272, Block: G, Survey: WT RR CO, Abstract:
+Latitude Longitud
+This well is 11 miles in a NW
+direction from SEMINOLE,
+which is the nearest town in the
+FILING INFORMATION
+Purpose of Well Record Only
+Type of Other/Recompletion
+Well Type: Shut-In Producer Completion or Recompletion 11/13/1984
+Type of Permit Date Permit No.
+Permit to Drill, Plug Back, or 10/10/1984 254513
+Rule 37 Exception
+Fluid Injection
+O&G Waste Disposal
+Other:
+COMPLETION INFORMATION
+Spud 11/01/1984 Date of first production after rig 11/13/1984
+Date plug back, deepening, Date plug back, deepening, recompletion,
+drilling operation 11/01/1984 drilling operation 11/13/1984
+Number of producing wells on this lease Distance to nearest well in lease &
+this field (reservoir) including this 20 reservoir 680.0
+Total number of acres in 1180.00 Elevation 3436 GL
+Total depth TVD 5601 Total depth MD
+Plug back depth TVD 5574 Plug back depth MD
+Was directional survey made other Rotation time within surface casing 0.0
+inclination (Form W- No Is Cementing Affidavit (Form W-15) Yes
+Recompletion or Yes Multiple No
+Type(s) of electric or other log(s) Gamma Ray (MWD)
+Electric Log Other Description: CDL,CNS,DOO,MSFL
+Location of well, relative to nearest lease Off Lease : No
+of lease on which this well is 5200.0 Feet from the West Line and
+2780.0 Feet from the South Line of the
+ODC /SAN ANDRES/ UNIT Lease.
+FORMER FIELD (WITH RESERVOIR) & GAS ID OR OIL LEASE NO.
+Field & Reservoir Gas ID or Oil Lease Well No. Prior Service Type
+PACKET: N/A
+Page 1 of 4
+=== page 2
+W2: N/A
+FOR NEW DRILL OR RE-ENTRY, SURFACE CASING DEPTH DETERMINED BY:
+GAU Groundwater Protection Determination Depth Date
+SWR 13 Exception Depth
+INITIAL POTENTIAL TEST DATA FOR NEW COMPLETION OR RECOMPLETION
+Date of Production
+Number of hours 24 Choke
+Was swab used during this No Oil produced prior to
+PRODUCTION DURING TEST PERIOD:
+Oil Gas
+Gas - Oil 0 Flowing Tubing
+Water
+CALCULATED 24-HOUR RATE
+Oil Gas
+Oil Gravity - API - 60.: Casing
+Water
+CASING RECORD
+Casing Hole Setting Multi - Multi - Cement Cement Slurry Top of TOC
+Type of Size Size Depth Stage Tool Stage Shoe Class Amoun Volume Cement Determined
+Ro Casing (in.) (cu. (ft.) By
+1 Surface 8 5/8 12 1/4 385 C 300 402.0 SURF Calculation
+ACE
+2 Conventional Production 5 1/2 7 7/8 5601 C 1300 1742.0 SURF Calculation
+ACE
+LINER RECORD
+Cement Slurry Top of
+Liner Hole Liner Liner Cement Amoun Volume Cement TOC
+Ro Size Size Top Bottom Class (cu. (ft.) Determined
+1 4 1/2 5 1/2 0 5337 C 125 167.0 0 Calculation
+TUBING RECORD
+Ro Size (in.) Depth Size (ft.) Packer Depth (ft.)/Type
+1 2 3/8 5487 /
+PRODUCING/INJECTION/DISPOSAL INTERVAL
+Ro Open hole? From (ft.) To (ft.)
+1 No L 5551 5558.0
+2 No L 5502 5540.0
+3 No L 5460 5486.0
+4 No L 5415 5432.0
+Page 2 of 4
+=== page 3
+ACID, FRACTURE, CEMENT SQUEEZE, CAST IRON BRIDGE PLUG, RETAINER, ETC.
+Was hydraulic fracturing treatment No
+Is well equipped with a downhole
+If yes, actuation pressure
+sleeve? No
+Production casing test pressure (PSIG) Actual maximum pressure (PSIG) during
+hydraulic fracturing fracturin
+Has the hydraulic fracturing fluid disclosure been
+No
+Ro Type of Operation Amount and Kind of Material Used Depth Interval (ft.)
+N/A
+FORMATION RECORD
+Is formation
+Formations Encountere Depth TVD Depth MD Remarks
+N/A
+Do the producing interval of this well produce H2S with a concentration in excess of 100 ppm No
+Is the completion being downhole commingled No
+REMARKS
+THE ORIGINAL 5-1/2" PRODUCTION CASING WOULD NO LONGER HOLD PRESSURE DUE TO A LEAK, SO A 4-1/2"
+LINER WAS RAN AND CEMENTED TO KEEP THE WELL IN GOOD MECHANICAL INTEGRITY.
+RRC REMARKS
+PUBLIC COMMENTS:
+CASING RECORD :
+TUBING RECORD:
+PRODUCING/INJECTION/DISPOSAL INTERVAL :
+ORIGINAL PERFORATIONS
+ACID, FRACTURE, CEMENT SQUEEZE, CAST IRON BRIDGE PLUG, RETAINER, ETC. :
+POTENTIAL TEST DATA:
+Page 3 of 4
+=== page 4
+Page 4 of 4

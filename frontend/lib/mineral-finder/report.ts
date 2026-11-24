@@ -37,7 +37,7 @@ const styles = StyleSheet.create({
     lineHeight: 1.5,
   },
   brand: { fontSize: 9, color: "#167a90", marginBottom: 15 },
-  title: { fontSize: 23, fontWeight: 700, marginBottom: 8 },
+  title: { fontSize: 23, fontWeight: 700, marginBottom: 10, lineHeight: 1.25 },
   h2: { fontSize: 13, fontWeight: 700, marginTop: 16, marginBottom: 7 },
   body: { marginBottom: 6 },
   note: {

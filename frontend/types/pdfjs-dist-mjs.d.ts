@@ -16,6 +16,7 @@ declare module "pdfjs-dist/legacy/build/pdf.mjs" {
           viewport: { width: number; height: number };
         }) => { promise: Promise<void> };
         cleanup: () => Promise<void>;
+        getTextContent: () => Promise<{ items: { str: string; transform: number[] }[] }>;
       }>;
       destroy: () => Promise<void>;
     }>;
