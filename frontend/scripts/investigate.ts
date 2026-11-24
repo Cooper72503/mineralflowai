@@ -66,7 +66,6 @@ async function main() {
   const slug = question.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 48);
   const outDir = rest.includes("--out") ? path.resolve(rest[rest.indexOf("--out") + 1]) : path.join(os.homedir(), "mineralflow-investigations", `${stamp}-${slug}`);
   const maxTurns = flag("--max-turns") ?? 40, maxUsd = flag("--max-usd") ?? 20;
-  mkdirSync(outDir, { recursive: true });
   const egress = recordEgress();
   const calls: CallRecord[] = [];
   const base = reasoningModelFromEnv();
@@ -74,6 +73,7 @@ async function main() {
   if (!prices && base.provider !== "self-hosted") throw Error(`No token prices for ${base.provider}/${base.id}: set MINERALFLOW_MODEL_PRICES so the $${maxUsd} cap can be enforced.`);
   const capped = prices ? withBudget(base, prices, maxUsd) : null;
   const model = timed(capped?.model ?? base, calls, prices);
+  mkdirSync(outDir, { recursive: true });
   const inferenceHost = process.env.MINERALFLOW_MODEL_BASE_URL ? new URL(process.env.MINERALFLOW_MODEL_BASE_URL).host : base.provider === "anthropic" ? "api.anthropic.com" : base.provider === "openai" ? "api.openai.com" : null;
   const db = serviceClient();
   const live = liveAdapters({ outDir, log: line => process.stdout.write(`    ${line}\n`) });
@@ -106,4 +106,4 @@ async function main() {
   if (result.ledger.finding) console.log(`\nFinding: ${result.ledger.finding.finding}`);
 }
 
-main().catch(e => { console.error(e); process.exit(1); });
+main().catch(e => { console.error(`Investigation not started or not completed: ${e instanceof Error ? e.message : String(e)}`); process.exit(1); });
