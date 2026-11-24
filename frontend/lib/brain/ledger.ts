@@ -8,25 +8,44 @@
  * evidence it cites (see `traceClaims`).
  */
 
-export type Level = "well" | "lease" | "field" | "regional" | "calculation";
+/** What an evidence item applies to. "wells" is a sample of wells, which is not the field. */
+export type Level = "well" | "wells" | "lease" | "field" | "regional";
 export type Grade = "high" | "medium" | "low";
+/**
+ * Where a value comes from:
+ *  - index: a catalog or listing (well index, log index)
+ *  - record: an operator-filed regulatory record (completion filing, production report)
+ *  - measurement: a direct instrument measurement (log curve, core analysis) read by MineralFlow
+ *  - published: a verified published study
+ *  - calculated: a MineralFlow calculation on other evidence
+ */
+export type EvidenceKind = "index" | "record" | "measurement" | "published" | "calculated";
 
 export interface EvidenceItem {
   id: string;
   tool: string;
   at: string;
+  kind: EvidenceKind;
   /** What the item says, in one line. */
   summary: string;
   source: { label: string; url?: string; sha256?: string; locator?: string };
   scope: { level: Level; subject: string };
   /** The retrieved or calculated content, as returned by the tool. */
   data: unknown;
+  /** Unit of each numeric field, by path with array indexes written as [] (e.g. "wells[].subseaFt": "ft"). */
+  units: Record<string, string>;
   /** For calculations: the evidence the inputs came from. */
   derivedFrom?: string[];
+  /** Published values that may be shown only as comparisons, never used to support a claim or a calculation. */
+  comparisonOnly?: boolean;
   assessment?: { relevance: Grade; reliability: Grade; reason: string };
 }
 
-export interface Claim { statement: string; evidence: string[] }
+/** How a claim is known. "assumption" is never accepted as support; assumptions belong in limitations. */
+export type Basis = "measured" | "reported" | "published" | "calculated" | "inferred" | "assumption";
+/** A number a claim states, bound to the exact evidence field it comes from. */
+export interface Quantity { value: number; unit: string; evidence: string; path: string }
+export interface Claim { statement: string; basis: Basis; scope: Level; quantities: Quantity[]; evidence: string[]; reasoning: string }
 export interface Finding { question: string; finding: string; claims: Claim[]; uncertainty: string; limitations: string[]; furtherResearch: string[] }
 
 export type Entry =
@@ -110,20 +129,75 @@ export function statedNumbers(sentence: string): NumberUse[] {
   return out;
 }
 
-/** Problems with a set of claims: missing citations, unknown evidence ids, and stated numbers absent from the cited evidence. */
+/** The value at a path such as "wells[2].subseaFt" or "plane.dipFtPerMile". */
+export function valueAt(data: unknown, path: string): unknown {
+  let cur: unknown = data;
+  for (const part of path.match(/[^.[\]]+|\[\d+\]/g) ?? []) {
+    if (cur === null || cur === undefined) return undefined;
+    if (part.startsWith("[")) { if (!Array.isArray(cur)) return undefined; cur = cur[Number(part.slice(1, -1))]; }
+    else cur = (cur as Record<string, unknown>)[part];
+  }
+  return cur;
+}
+
+const UNIT_ALIASES: Record<string, string> = { feet: "ft", foot: "ft", "ft/mi": "ft/mile", "feet/mile": "ft/mile", degrees: "deg", degree: "deg", "°": "deg", barrels: "bbl", "bbl/mo": "bbl/month",
+  "percent": "%", "pct": "%", "%/yr": "%/year", "%/y": "%/year", "fraction": "fraction", "v/v": "fraction", "miles": "mi", "mile": "mi", "acre": "acres", "mcf/d": "mcf/day", "bopd": "bbl/day", "bbl/d": "bbl/day" };
+export const normUnit = (u: string) => { const s = u.trim().toLowerCase().replace(/\s+/g, ""); return UNIT_ALIASES[s] ?? s; };
+export const unitOf = (e: EvidenceItem, path: string) => e.units[path.replace(/\[\d+\]/g, "[]")];
+
+const SPECIFICITY: Record<Exclude<Level, "regional">, number> = { well: 0, wells: 1, lease: 1, field: 2 };
+const BASIS_KINDS: Record<Exclude<Basis, "inferred" | "assumption">, EvidenceKind[]> = { measured: ["measurement"], reported: ["record", "index"], published: ["published"], calculated: ["calculated"] };
+
+/**
+ * Problems with a set of claims. Beyond citation, every stated number must be
+ * bound to an evidence field whose value and unit it matches; the claim's basis
+ * must be the kind of evidence its numbers come from; a claim may not speak for
+ * a wider scope than its evidence (one well, or a sample of wells, is not the
+ * field) unless it is marked inferred and says why; and assumptions or
+ * comparison-only published values never support a claim.
+ */
 export function traceClaims(claims: Claim[], ledger: Ledger): string[] {
   const problems: string[] = [];
   if (!claims.length) problems.push("A finding needs at least one claim citing evidence.");
   claims.forEach((c, i) => {
     const label = `Claim ${i + 1} ("${c.statement.slice(0, 80)}${c.statement.length > 80 ? "…" : ""}")`;
+    if (c.basis === "assumption") { problems.push(`${label} is an assumption. Assumptions cannot support a finding; move it to limitations or find evidence for it.`); return; }
     if (!c.evidence.length) { problems.push(`${label} cites no evidence.`); return; }
     const unknown = c.evidence.filter(id => !ledger.evidence.has(id));
-    if (unknown.length) problems.push(`${label} cites ${unknown.join(", ")}, which ${unknown.length > 1 ? "are" : "is"} not in the ledger.`);
-    const pool = c.evidence.flatMap(id => { const e = ledger.evidence.get(id); return e ? numbersIn([e.data, e.summary]) : []; });
+    if (unknown.length) { problems.push(`${label} cites ${unknown.join(", ")}, which ${unknown.length > 1 ? "are" : "is"} not in the ledger.`); return; }
+    if (c.basis === "inferred" && c.reasoning.trim().length < 20) problems.push(`${label} is inferred, so it must state the reasoning that connects the evidence to the claim.`);
+
+    // Every quantity is bound to an evidence field with the same value and unit.
+    for (const q of c.quantities) {
+      const e = ledger.evidence.get(q.evidence);
+      if (!e) { problems.push(`${label}: quantity ${q.value} ${q.unit} cites ${q.evidence}, which is not in the ledger.`); continue; }
+      if (!c.evidence.includes(q.evidence)) problems.push(`${label}: quantity ${q.value} ${q.unit} comes from ${q.evidence}, which the claim does not cite.`);
+      const v = valueAt(e.data, q.path);
+      if (typeof v !== "number") { problems.push(`${label}: ${q.evidence} has no numeric field at "${q.path}".`); continue; }
+      const decimals = String(q.value).split(".")[1]?.length ?? 0;
+      if (Math.abs(Math.abs(v) - Math.abs(q.value)) > Math.max(0.5 * 10 ** -decimals, Math.abs(v) * 1e-9)) problems.push(`${label}: ${q.evidence} "${q.path}" is ${v}, not ${q.value}.`);
+      const u = unitOf(e, q.path);
+      if (!u) problems.push(`${label}: ${q.evidence} declares no unit for "${q.path}", so the value's meaning cannot be checked.`);
+      else if (normUnit(u) !== normUnit(q.unit)) problems.push(`${label}: ${q.evidence} "${q.path}" is in ${u}, not ${q.unit}.`);
+      if (e.comparisonOnly) problems.push(`${label}: ${q.evidence} is a comparison-only published value and cannot support a claim.`);
+      if (c.basis !== "inferred" && !BASIS_KINDS[c.basis].includes(e.kind)) problems.push(`${label} is marked ${c.basis}, but ${q.evidence} is ${e.kind} evidence. Use the basis that matches the evidence (${Object.entries(BASIS_KINDS).filter(([, k]) => k.includes(e.kind)).map(([b]) => b).join(" or ") || "inferred"}), or mark the claim inferred and explain.`);
+    }
+
+    // Scope: evidence may not be stretched to a wider scope than it covers unless the claim is an explicit inference.
+    if (c.basis !== "inferred") {
+      for (const id of c.evidence) {
+        const e = ledger.evidence.get(id)!;
+        const ev = e.scope.level, cl = c.scope;
+        if (ev === "regional" && cl !== "regional") problems.push(`${label} speaks for the ${cl} but cites regional evidence ${id}. A regional value is an analog: mark the claim inferred and say so, or scope it as regional.`);
+        else if (ev !== "regional" && cl !== "regional" && SPECIFICITY[cl] > SPECIFICITY[ev]) problems.push(`${label} speaks for the ${cl} but ${id} covers only ${ev === "wells" ? "a sample of wells" : `a ${ev}`} (${e.scope.subject}). Scope the claim to what the evidence covers, or mark it inferred and explain why it extends.`);
+      }
+    }
+
+    // Every number the sentence states is one of the bound quantities.
     for (const n of statedNumbers(c.statement)) {
       if (n.exempt) continue;
-      const hit = pool.some(v => Math.abs(Math.abs(v) - Math.abs(n.value)) <= Math.max(n.tolerance, Math.abs(v) * 1e-9));
-      if (!hit) problems.push(`${label} states ${n.text}, which appears in none of ${c.evidence.join(", ")}. Cite the evidence that contains it, or derive it with a calculation tool and cite that result.`);
+      if (!c.quantities.some(q => Math.abs(Math.abs(q.value) - Math.abs(n.value)) <= Math.max(n.tolerance, Math.abs(q.value) * 1e-9)))
+        problems.push(`${label} states ${n.text} without binding it to an evidence field. Add it to the claim's quantities with its evidence, path and unit, or derive it with a calculation tool.`);
     }
   });
   return problems;

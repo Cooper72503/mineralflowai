@@ -1,7 +1,9 @@
 /**
  * Run the reasoning engine on one question against live independent sources.
  *
- *   tsx --env-file=.env.local scripts/investigate.ts <outDir> "<question>" [--max-turns N]
+ *   npm run investigate -- "<question>" [--out <dir>] [--max-turns N] [--max-usd N]
+ *
+ * Results go to ~/mineralflow-investigations/<date-time>-<question words>/ unless --out is given.
  *
  * The reasoning model is chosen by configuration (see lib/brain/inference/from-env.ts):
  * MINERALFLOW_MODEL_PROVIDER = self-hosted | openai | anthropic, MINERALFLOW_MODEL,
@@ -15,6 +17,7 @@
  * Every retrieved document is kept in outDir/documents, named by SHA-256.
  */
 import { mkdirSync, writeFileSync } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { auditMarkdown } from "../lib/brain/audit";
 import { reasoningModelFromEnv } from "../lib/brain/inference/from-env";
@@ -56,9 +59,12 @@ function timed(model: ReasoningModel, log: CallRecord[], prices: TokenPrices | n
 }
 
 async function main() {
-  const [outDir, question, ...rest] = process.argv.slice(2);
-  if (!outDir || !question) throw Error('usage: investigate.ts <outDir> "<question>" [--max-turns N] [--max-usd N]');
+  const [question, ...rest] = process.argv.slice(2);
+  if (!question || question.startsWith("--")) throw Error('usage: npm run investigate -- "<question>" [--out <dir>] [--max-turns N] [--max-usd N]');
   const flag = (n: string) => rest.includes(n) ? Number(rest[rest.indexOf(n) + 1]) : undefined;
+  const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-");
+  const slug = question.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 48);
+  const outDir = rest.includes("--out") ? path.resolve(rest[rest.indexOf("--out") + 1]) : path.join(os.homedir(), "mineralflow-investigations", `${stamp}-${slug}`);
   const maxTurns = flag("--max-turns") ?? 40, maxUsd = flag("--max-usd") ?? 20;
   mkdirSync(outDir, { recursive: true });
   const egress = recordEgress();

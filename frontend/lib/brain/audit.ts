@@ -12,8 +12,8 @@ export function auditMarkdown(r: InvestigationResult): string {
   const lines: string[] = [`# Investigation audit`, "", `**Question.** ${question}`, "", `**Outcome.** ${r.status} after ${r.turns} model turns (${r.model}). Evidence items: ${ev.length}. Tokens: ${r.usage.inputTokens.toLocaleString("en-US")} input, ${r.usage.outputTokens.toLocaleString("en-US")} output, ${r.usage.cachedInputTokens.toLocaleString("en-US")} served from cache.`, ""];
 
   if (f) {
-    lines.push("## Finding", "", f.finding, "", "### Claims and their evidence", "");
-    f.claims.forEach((c, i) => lines.push(`${i + 1}. ${c.statement} — ${c.evidence.map(id => `[${id}]`).join(" ")}`));
+    lines.push("## Finding", "", f.finding, "", "### Claims, their basis and their evidence", "", "Basis: reported = operator-filed record or index; published = verified study; calculated = MineralFlow calculation; measured = direct measurement; inferred = interpretation (reasoning stated).", "");
+    f.claims.forEach((c, i) => lines.push(`${i + 1}. ${c.basis}, ${c.scope}: ${c.statement}${c.quantities.length ? ` — bound values: ${c.quantities.map(q => `${q.evidence} ${q.path} = ${q.value} ${q.unit}`).join("; ")}` : ""} — evidence ${c.evidence.map(id => `[${id}]`).join(" ")}${c.reasoning ? ` — reasoning: ${c.reasoning}` : ""}`));
     lines.push("", `**Uncertainty.** ${f.uncertainty}`, "", "**Limitations**", "", ...f.limitations.map(x => `- ${x}`), "", "**Further research**", "", ...f.furtherResearch.map(x => `- ${x}`), "");
   } else lines.push("## Finding", "", "No finding was accepted.", "");
 
@@ -27,8 +27,8 @@ export function auditMarkdown(r: InvestigationResult): string {
   const con = of("contradiction");
   if (con.length) lines.push("## Contradictions", "", ...con.map(c => `- ${c.evidence.map(id => `[${id}]`).join(" ")} ${c.description} Resolution: ${c.resolution}`), "");
 
-  lines.push("## Evidence register", "", "| Id | Source | Scope | Summary | Assessment |", "|---|---|---|---|---|");
-  for (const e of ev) lines.push(`| ${e.id} | ${cell(sourceCell(e))} | ${e.scope.level}: ${cell(e.scope.subject)} | ${cell(e.summary)}${e.derivedFrom?.length ? ` (from ${e.derivedFrom.join(", ")})` : ""} | ${e.assessment ? cell(`relevance ${e.assessment.relevance}, reliability ${e.assessment.reliability}: ${e.assessment.reason}`) : "—"} |`);
+  lines.push("## Evidence register", "", "| Id | Kind | Source | Scope | Summary | Assessment |", "|---|---|---|---|---|---|");
+  for (const e of ev) lines.push(`| ${e.id} | ${e.kind}${e.comparisonOnly ? " (comparison only)" : ""} | ${cell(sourceCell(e))} | ${e.scope.level}: ${cell(e.scope.subject)} | ${cell(e.summary)}${e.derivedFrom?.length ? ` (from ${e.derivedFrom.join(", ")})` : ""} | ${e.assessment ? cell(`relevance ${e.assessment.relevance}, reliability ${e.assessment.reliability}: ${e.assessment.reason}`) : "—"} |`);
   lines.push("", "## Sequence of steps", "");
   for (const e of L.entries) {
     if (e.type === "reasoning") lines.push(`${e.seq}. _Reasoning (summary):_ ${brief(e.text, 600)}`);

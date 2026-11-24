@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { auditMarkdown } from "../audit";
 import { investigate } from "../investigate";
 import type { ModelRequest, ReasoningModel, Turn as ConvTurn } from "../inference/types";
-import { Ledger, statedNumbers, traceClaims } from "../ledger";
+import { Ledger, statedNumbers, traceClaims, type Claim } from "../ledger";
 import type { BrainAdapters } from "../tools";
 import type { W2Record } from "../../geology/discovery/w2";
 import type { FieldWell } from "../../geology/discovery/research-field";
@@ -65,7 +65,8 @@ describe("the reasoning loop", () => {
       [{ tool: "record_hypothesis", input: { statement: "The field is a structural trap on the Wichita-Albany.", test: "Formation tops should show closure or consistent dip." } },
         ...["4216500001", "4216500002", "4216500003"].map(a => ({ tool: "get_completion_records", input: { api10: a } }))],
       [{ tool: "structure_from_tops", input: { formation: "WICHITA", completion_evidence: ["E3", "E4", "E5"] } }],
-      [{ tool: "conclude", input: { finding: "The Wichita-Albany dips 999 ft/mile.", claims: [{ statement: "The top dips 999 ft/mile toward the east.", evidence: ["E6"] }], uncertainty: "Low.", limitations: [], further_research: [] } }],
+      [{ tool: "conclude", input: { finding: "The Wichita-Albany dips 999 ft/mile.", claims: [{ statement: "The top dips 999 ft/mile toward the east.", basis: "calculated", scope: "field",
+        quantities: [{ value: 999, unit: "ft/mile", evidence: "E6", path: "plane.dipFtPerMile" }], evidence: ["E6"], reasoning: "" }], uncertainty: "Low.", limitations: [], further_research: [] } }],
       [...["E3", "E4", "E5"].map(e => ({ tool: "assess_evidence", input: { evidence: e, relevance: "high", reliability: "medium", reason: "Operator-filed top on an approved W-2." } })),
         { tool: "update_hypothesis", input: { id: "H1", status: "unresolved", evidence: ["E6"], reason: "Three wells show dip but cannot show closure." } }],
       conversation => {
@@ -73,8 +74,10 @@ describe("the reasoning loop", () => {
         return [{ tool: "conclude", input: {
           finding: `Across the three wells with filed tops, the Wichita-Albany top dips about ${s.plane.dipFtPerMile} ft/mile toward azimuth ${s.plane.downDipAzimuthDeg} degrees.`,
           claims: [
-            { statement: `The top lies between 3,000 and 3,100 ft below sea level, a relief of ${s.reliefFt} ft.`, evidence: ["E6"] },
-            { statement: `A plane through the three tops dips ${s.plane.dipFtPerMile} ft/mile toward azimuth ${s.plane.downDipAzimuthDeg} degrees.`, evidence: ["E6"] },
+            { statement: `In these three wells the top lies between 3,000 and 3,100 ft below sea level, a relief of ${s.reliefFt} ft.`, basis: "calculated", scope: "wells", evidence: ["E6"], reasoning: "",
+              quantities: [{ value: -3000, unit: "ft", evidence: "E6", path: "highestSubseaFt" }, { value: -3100, unit: "ft", evidence: "E6", path: "lowestSubseaFt" }, { value: s.reliefFt, unit: "ft", evidence: "E6", path: "reliefFt" }] },
+            { statement: `A plane through the three tops dips ${s.plane.dipFtPerMile} ft/mile toward azimuth ${s.plane.downDipAzimuthDeg} degrees.`, basis: "calculated", scope: "wells", evidence: ["E6"], reasoning: "",
+              quantities: [{ value: s.plane.dipFtPerMile, unit: "ft/mile", evidence: "E6", path: "plane.dipFtPerMile" }, { value: s.plane.downDipAzimuthDeg, unit: "deg", evidence: "E6", path: "plane.downDipAzimuthDeg" }] },
           ], uncertainty: "Three wells; tops are operator picks.", limitations: ["Three wells cannot establish closure."], further_research: ["Tops from more wells."] } }];
       },
     ]);
@@ -90,7 +93,10 @@ describe("the reasoning loop", () => {
     expect(r.ledger.evidence.get("E6")!.derivedFrom).toEqual(["E3", "E4", "E5"]);
 
     const rejected = r.ledger.entries.find(e => e.type === "conclusion_rejected");
-    expect(rejected && rejected.type === "conclusion_rejected" && rejected.problems.join(" ")).toMatch(/states 999, which appears in none of E6.*Assess the evidence the finding relies on before concluding: E3, E4, E5/);
+    const why = rejected && rejected.type === "conclusion_rejected" ? rejected.problems.join(" ") : "";
+    expect(why).toMatch(/E6 "plane\.dipFtPerMile" is 1\d\d(\.\d)?, not 999/);   // the fabricated number is not what the calculation says
+    expect(why).toMatch(/speaks for the field but E6 covers only a sample of wells/); // three wells are not the field
+    expect(why).toMatch(/Assess the evidence the finding relies on before concluding: E3, E4, E5/);
     expect(r.ledger.finding!.claims).toHaveLength(2);
 
     // every model turn received the tools and system prompt, and each turn's tool results came back in one user message
@@ -100,20 +106,21 @@ describe("the reasoning loop", () => {
     expect(r.model).toBe("scripted/test");
 
     const md = auditMarkdown(r);
-    expect(md).toMatch(/## Finding[\s\S]*\[E6\][\s\S]*## Conclusions rejected by the evidence gates[\s\S]*states 999[\s\S]*\*\*H1\*\*[\s\S]*unresolved[\s\S]*## Evidence register/);
-    expect(md).toMatch(/\| E3 \| TRRC W-2 filing, packet P1; https:\/\/webapps\.rrc\.texas\.gov\/CMPL\/x\?packetSummaryId=1; sha256 abc… \| well: 4216500001 .* relevance high, reliability medium/);
+    expect(md).toMatch(/## Finding[\s\S]*\[E6\][\s\S]*## Conclusions rejected by the evidence gates[\s\S]*not 999[\s\S]*\*\*H1\*\*[\s\S]*unresolved[\s\S]*## Evidence register/);
+    expect(md).toMatch(/calculated, wells: In these three wells the top lies between 3,000 and 3,100 ft below sea level.*E6 highestSubseaFt = -3000 ft/);
+    expect(md).toMatch(/\| E3 \| record \| TRRC W-2 filing, packet P1; https:\/\/webapps\.rrc\.texas\.gov\/CMPL\/x\?packetSummaryId=1; sha256 abc… \| well: 4216500001 .* relevance high, reliability medium/);
   });
 
   it("refuses a calculation input that is not in the cited evidence, and stops without a finding when the model will not conclude", async () => {
     const { model } = scripted([
       [{ tool: "list_field_wells", input: { county: "GAINES", field: FIELD, offset: 0, limit: 10 } }],
-      [{ tool: "oil_in_place", input: { inputs: [{ name: "porosity", evidence: "E1", value: 0.12, unit: "fraction" }], saturation_basis: "initial" } }],
+      [{ tool: "oil_in_place", input: { inputs: [{ name: "porosity", evidence: "E1", path: "totalWells" }], saturation_basis: "initial" } }],
       [{ text: "Porosity is typically 12% in this play." }], [{ text: "I cannot continue." }], [{ text: "Stopping." }],
     ]);
     const r = await investigate({ question: "How much oil is in place?", adapters: adapters(), model });
     expect(r.status).toBe("no_finding");
     const refusedCalc = r.ledger.entries.find(e => e.type === "tool_result" && e.tool === "oil_in_place");
-    expect(refusedCalc && refusedCalc.type === "tool_result" && !refusedCalc.ok && refusedCalc.note).toMatch(/porosity: 0\.12 does not appear in E1/);
+    expect(refusedCalc && refusedCalc.type === "tool_result" && !refusedCalc.ok && refusedCalc.note).toMatch(/porosity: E1 "totalWells" is in count; porosity needs fraction or percent/);
     expect([...r.ledger.evidence.values()].some(e => e.tool === "oil_in_place")).toBe(false);
     expect(r.ledger.finding).toBeNull();
   });
@@ -133,15 +140,50 @@ describe("the reasoning loop", () => {
   });
 });
 
-describe("traceability of stated numbers", () => {
+describe("evidence gates check meaning, units, provenance and scope — not just numbers", () => {
   const ledger = new Ledger();
-  const e = ledger.addEvidence({ tool: "t", summary: "s", source: { label: "x" }, scope: { level: "lease", subject: "8A-60509" }, data: { cumulativeOilBbl: 1881182, subseaFt: -1541.5, topTvdFt: 4992 } });
-  it("skips identifiers and small counts, scales millions, and matches magnitudes of signed values", () => {
+  const prod = ledger.addEvidence({ tool: "get_lease_production", kind: "record", units: { cumulativeOilBbl: "bbl" }, summary: "s", source: { label: "TRRC PDQ" }, scope: { level: "lease", subject: "8A-60509" }, data: { cumulativeOilBbl: 1881182 } });
+  const w2 = ledger.addEvidence({ tool: "get_completion_records", kind: "record", units: { "formationTops[].tvdFt": "ft", "elevation.ft": "ft" }, summary: "s", source: { label: "W-2" }, scope: { level: "well", subject: "4216537711" },
+    data: { elevation: { ft: 3436, datum: "GL" }, formationTops: [{ formation: "QUEEN", tvdFt: 4280 }, { formation: "SAN ANDRES", tvdFt: 4992 }] } });
+  const pub = ledger.addEvidence({ tool: "search_published_studies", kind: "published", units: { value: "fraction" }, summary: "s", source: { label: "study" }, scope: { level: "regional", subject: "Partition 2" }, data: { value: 0.12 } });
+  const cmp = ledger.addEvidence({ tool: "search_published_studies", kind: "published", units: { value: "MMbbl" }, comparisonOnly: true, summary: "s", source: { label: "study" }, scope: { level: "field", subject: "Seminole" }, data: { value: 1100 } });
+  const claim = (over: Partial<Claim>): Claim => ({ statement: "", basis: "reported", scope: "well", quantities: [], evidence: [], reasoning: "", ...over });
+  const top = { value: 4992, unit: "ft", evidence: w2.id, path: "formationTops[1].tvdFt" };
+
+  it("accepts a number bound to the right field, unit, basis and scope", () => {
     expect(statedNumbers("API 42-165-37711 on lease 8A-60509 in 7 wells").filter(n => !n.exempt)).toEqual([]);
-    expect(traceClaims([{ statement: "Lease 8A-60509 produced 1.88 million bbl; the top is 1,541.5 ft below sea level at 4,992 ft.", evidence: [e.id] }], ledger)).toEqual([]);
+    expect(traceClaims([claim({ statement: "The San Andres top is at 4,992 ft TVD in well 42-165-37711.", quantities: [top], evidence: [w2.id] }),
+      claim({ statement: "Lease 8A-60509 reported 1.88 million bbl of oil.", scope: "lease", quantities: [{ value: 1881182, unit: "bbl", evidence: prod.id, path: "cumulativeOilBbl" }], evidence: [prod.id] })], ledger)).toEqual([]);
   });
-  it("flags a number the cited evidence does not contain, an unknown id and an uncited claim", () => {
-    const p = traceClaims([{ statement: "Porosity averages 12.5%.", evidence: [e.id] }, { statement: "x", evidence: ["E99"] }, { statement: "y", evidence: [] }], ledger);
-    expect(p.join(" ")).toMatch(/states 12\.5, which appears in none of E1.*cites E99, which is not in the ledger.*Claim 3 \("y"\) cites no evidence/);
+  it("rejects a number taken from the wrong field even though it appears in the evidence", () => {
+    // 4280 is in the same filing, but it is the Queen top, not the San Andres top
+    expect(traceClaims([claim({ statement: "The San Andres top is at 4,280 ft.", quantities: [{ ...top, value: 4280 }], evidence: [w2.id] })], ledger).join(" ")).toMatch(/"formationTops\[1\]\.tvdFt" is 4992, not 4280/);
+  });
+  it("rejects a wrong unit, a basis that does not match the evidence kind, and a number not bound to any field", () => {
+    const p = traceClaims([claim({ statement: "The top is at 4,992 m.", quantities: [{ ...top, unit: "m" }], evidence: [w2.id] }),
+      claim({ statement: "The top is at 4,992 ft.", basis: "published", quantities: [top], evidence: [w2.id] }),
+      claim({ statement: "The top is at 4,992 ft with 12.5% porosity.", quantities: [top], evidence: [w2.id] })], ledger).join(" ");
+    expect(p).toMatch(/is in ft, not m/);
+    expect(p).toMatch(/marked published, but E2 is record evidence/);
+    expect(p).toMatch(/states 12\.5 without binding it to an evidence field/);
+  });
+  it("does not let one well, or a regional analog, speak for the field unless the claim is an explicit inference with reasoning", () => {
+    const p = traceClaims([claim({ statement: "The field's San Andres top is at 4,992 ft.", scope: "field", quantities: [top], evidence: [w2.id] }),
+      claim({ statement: "Porosity is 0.12.", basis: "published", scope: "field", quantities: [{ value: 0.12, unit: "fraction", evidence: pub.id, path: "value" }], evidence: [pub.id] }),
+      claim({ statement: "The field's top is near 4,992 ft.", basis: "inferred", scope: "field", quantities: [top], evidence: [w2.id], reasoning: "" })], ledger).join(" ");
+    expect(p).toMatch(/speaks for the field but E2 covers only a well/);
+    expect(p).toMatch(/cites regional evidence E3\. A regional value is an analog/);
+    expect(p).toMatch(/is inferred, so it must state the reasoning/);
+    expect(traceClaims([claim({ statement: "The field's top is near 4,992 ft.", basis: "inferred", scope: "field", quantities: [top], evidence: [w2.id], reasoning: "Only one well has a filed top; extending it to the field assumes little structural relief." })], ledger)).toEqual([]);
+  });
+  it("rejects assumptions, comparison-only values, fields without a declared unit, and unknown evidence", () => {
+    const p = traceClaims([claim({ statement: "Bo is 1.2.", basis: "assumption" }),
+      claim({ statement: "OOIP was 1,100 MMbbl.", basis: "published", scope: "field", quantities: [{ value: 1100, unit: "MMbbl", evidence: cmp.id, path: "value" }], evidence: [cmp.id] }),
+      claim({ statement: "Elevation is 3,436 ft.", quantities: [{ value: 3436, unit: "ft", evidence: w2.id, path: "elevation.datum" }], evidence: [w2.id] }),
+      claim({ statement: "x", evidence: ["E99"] })], ledger).join(" ");
+    expect(p).toMatch(/is an assumption\. Assumptions cannot support a finding/);
+    expect(p).toMatch(/E4 is a comparison-only published value/);
+    expect(p).toMatch(/E2 has no numeric field at "elevation\.datum"/);
+    expect(p).toMatch(/cites E99, which is not in the ledger/);
   });
 });

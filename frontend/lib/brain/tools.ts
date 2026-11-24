@@ -16,7 +16,7 @@ import { DOCUMENTS, MEASUREMENTS } from "../geology/evidence/registry";
 import { sanAndresRozContext, rozCitation } from "../geology/san-andres-roz";
 import type { Adapters, FieldWell, MonthlyProduction } from "../geology/discovery/research-field";
 import { usgsLogsForField, USGS_LOG_RELEASE, type UsgsLogRow } from "../geology/discovery/usgs-logs";
-import { numbersIn, traceClaims, type EvidenceItem, type Finding, type Grade, type Ledger } from "./ledger";
+import { normUnit, statedNumbers, traceClaims, unitOf, valueAt, type Claim, type EvidenceItem, type Finding, type Grade, type Ledger } from "./ledger";
 
 export interface BrainAdapters extends Adapters {
   /** Every indexed well in a county, one row per well–lease association. */
@@ -40,6 +40,15 @@ const str = (description: string): JsonSchema => ({ type: "string", description 
 const strs = (description: string): JsonSchema => ({ type: "array", items: { type: "string" }, description });
 const int = (description: string): JsonSchema => ({ type: "integer", description });
 const grade = (description: string): JsonSchema => ({ type: "string", enum: ["high", "medium", "low"], description });
+const W2_UNITS = { "elevation.ft": "ft", totalDepthTvdFt: "ft", plugBackTvdFt: "ft", "perforations[].fromFt": "ft", "perforations[].toFt": "ft", "formationTops[].tvdFt": "ft", "formationTops[].mdFt": "ft",
+  leaseAcres: "acres", "potentialTest.oilBopd": "bbl/day", "potentialTest.gasMcfd": "mcf/day", "potentialTest.waterBwpd": "bbl/day", "potentialTest.gravityApi": "degAPI", "potentialTest.gor": "scf/bbl", "potentialTest.hours": "hours" };
+const PRODUCTION_UNITS = { months: "count", reportedMonths: "count", cumulativeOilBbl: "bbl", cumulativeCasingheadGasMcf: "mcf", peakOilBbl: "bbl/month", last12MonthAvgOilBbl: "bbl/month",
+  "annual[].oilBbl": "bbl", "monthly[].oilBbl": "bbl/month", "monthly[].gasMcf": "mcf/month", "monthly[].casingheadGasMcf": "mcf/month" };
+const STRUCTURE_UNITS = { wellsUsed: "count", "wells[].elevationFt": "ft", "wells[].topTvdFt": "ft", "wells[].subseaFt": "ft", "wells[].lat": "deg", "wells[].lng": "deg", highestSubseaFt: "ft", lowestSubseaFt: "ft",
+  reliefFt: "ft", spanFromFirstWellMiles: "mi", "plane.dipFtPerMile": "ft/mile", "plane.downDipAzimuthDeg": "deg", "plane.rmsMisfitFt": "ft" };
+const DECLINE_UNITS = { "fit.qi": "bbl/month", "fit.di": "1/month", "fit.b": "dimensionless", "fit.diAnnualPct": "%/year", "fit.currentAnnualDeclinePct": "%/year", "fit.rSquared": "dimensionless", "fit.monthsOfHistory": "months",
+  "forecast.cumulativeToDate": "bbl", "forecast.forecastRemaining": "bbl", "forecast.eur": "bbl", "forecast.remainingReserves": "bbl", "forecast.monthsToTerminal": "months", "forecast.terminalRateBblPerMonth": "bbl/month",
+  "forecast.economicLifeYears": "years", "window.reportedMonths": "count", "window.unreportedMonthsSkipped": "count" };
 const fmtApi = (a: string) => a.replace(/^42(\d{3})(\d{5})$/, "42-$1-$2");
 const json = (v: unknown) => JSON.stringify(v);
 const err = (content: string): ToolOutcome => ({ content, evidence: [], isError: true });
@@ -67,7 +76,7 @@ const findFields: ToolDef = {
     const by = new Map<string, Set<string>>();
     for (const r of rows) if (r.field.toUpperCase().includes(i.name_contains.toUpperCase())) { if (!by.has(r.field)) by.set(r.field, new Set()); by.get(r.field)!.add(r.api10); }
     const fields = [...by].map(([field, s]) => ({ field, wells: s.size })).sort((a, b) => b.wells - a.wells).slice(0, 40);
-    const e = ctx.ledger.addEvidence({ tool: "find_fields", summary: `${fields.length} fields in ${i.county.toUpperCase()} matching "${i.name_contains}"`, source: { label: "TRRC well index (Mineral Finder county index)" }, scope: { level: "regional", subject: i.county.toUpperCase() }, data: { fields } });
+    const e = ctx.ledger.addEvidence({ tool: "find_fields", kind: "index", units: { "fields[].wells": "count" }, summary: `${fields.length} fields in ${i.county.toUpperCase()} matching "${i.name_contains}"`, source: { label: "TRRC well index (Mineral Finder county index)" }, scope: { level: "regional", subject: i.county.toUpperCase() }, data: { fields } });
     return { content: json({ evidence: e.id, fields }), evidence: [e.id] };
   },
 };
@@ -90,7 +99,7 @@ const listFieldWells: ToolDef = {
     const lat = all.map(w => w.lat), lng = all.map(w => w.lng);
     const extent = { latMin: Math.min(...lat), latMax: Math.max(...lat), lngMin: Math.min(...lng), lngMax: Math.max(...lng) };
     const wells = page.map(w => ({ api10: w.api10, status: w.status, leases: w.leases.map(l => `${l.district}-${l.lease}`), lat: +w.lat.toFixed(5), lng: +w.lng.toFixed(5) }));
-    const e = ctx.ledger.addEvidence({ tool: "list_field_wells", summary: `${all.length} wellbores assigned to ${i.field}`, source: { label: "TRRC well index (Mineral Finder county index)" }, scope: { level: "field", subject: i.field }, data: { totalWells: all.length, statuses, extent, offset: i.offset, wells } });
+    const e = ctx.ledger.addEvidence({ tool: "list_field_wells", kind: "index", units: { totalWells: "count", offset: "count", "wells[].lat": "deg", "wells[].lng": "deg", "extent.latMin": "deg", "extent.latMax": "deg", "extent.lngMin": "deg", "extent.lngMax": "deg" }, summary: `${all.length} wellbores assigned to ${i.field}`, source: { label: "TRRC well index (Mineral Finder county index)" }, scope: { level: "field", subject: i.field }, data: { totalWells: all.length, statuses, extent, offset: i.offset, wells } });
     return { content: json({ evidence: e.id, totalWells: all.length, statuses, extent, offset: i.offset, wells }), evidence: [e.id] };
   },
 };
@@ -102,7 +111,7 @@ const getCompletionRecords: ToolDef = {
     const c = await ctx.adapters.completions(i.api10);
     if (c.status === "failed") return err(`TRRC completions query failed: ${c.detail}`);
     if (c.status === "none_on_file") {
-      const e = ctx.ledger.addEvidence({ tool: "get_completion_records", summary: `No electronic completion filing on file for ${fmtApi(i.api10)}`, source: { label: "TRRC Completions (CMPL) wellbore query" }, scope: { level: "well", subject: i.api10 }, data: { api10: i.api10, filings: 0, detail: c.detail } });
+      const e = ctx.ledger.addEvidence({ tool: "get_completion_records", kind: "index", units: { filings: "count" }, summary: `No electronic completion filing on file for ${fmtApi(i.api10)}`, source: { label: "TRRC Completions (CMPL) wellbore query" }, scope: { level: "well", subject: i.api10 }, data: { api10: i.api10, filings: 0, detail: c.detail } });
       return { content: json({ evidence: e.id, filings: [], detail: c.detail }), evidence: [e.id] };
     }
     const out = c.filings.map(f => {
@@ -111,7 +120,7 @@ const getCompletionRecords: ToolDef = {
         field: r?.field ?? null, lease: r?.lease ?? null, rrcLease: r?.rrcLease ?? null, location: r?.location ?? null, elevation: r?.elevation ?? null, totalDepthTvdFt: r?.totalDepthTvdFt ?? null, plugBackTvdFt: r?.plugBackTvdFt ?? null,
         perforations: r?.perforations ?? [], formationTops: r?.formationTops ?? [], logsRun: r?.logsRun ?? [], potentialTest: r?.potentialTest ?? null, leaseAcres: r?.leaseAcres ?? null,
         attachments: (f.attachments ?? []).map(a => a.form), blankFields: r?.blank ?? [] };
-      const e = ctx.ledger.addEvidence({ tool: "get_completion_records", summary: `TRRC ${f.packetType ?? "completion"} packet ${f.packetId} for ${fmtApi(i.api10)}`, source: { label: `TRRC ${f.packetType ?? "completion"} filing, packet ${f.packetId}`, url: f.url, sha256: f.sha256 || undefined }, scope: { level: "well", subject: i.api10 }, data });
+      const e = ctx.ledger.addEvidence({ tool: "get_completion_records", kind: "record", units: W2_UNITS, summary: `TRRC ${f.packetType ?? "completion"} packet ${f.packetId} for ${fmtApi(i.api10)}`, source: { label: `TRRC ${f.packetType ?? "completion"} filing, packet ${f.packetId}`, url: f.url, sha256: f.sha256 || undefined }, scope: { level: "well", subject: i.api10 }, data });
       return { evidence: e.id, ...data };
     });
     return { content: json({ filings: out, note: "Depths are as filed by the operator; the W-2 does not state whether depths are measured from KB or ground level." }), evidence: out.map(o => o.evidence) };
@@ -123,7 +132,7 @@ const getLeaseProduction: ToolDef = {
   async run(i: { district: string; lease: string }, ctx) {
     const p = await ctx.adapters.leaseProduction(i.lease, i.district);
     if (!p || !p.rows.length) {
-      const e = ctx.ledger.addEvidence({ tool: "get_lease_production", summary: `No online production rows for lease ${i.district}-${i.lease}`, source: { label: "TRRC Production Data Query" }, scope: { level: "lease", subject: `${i.district}-${i.lease}` }, data: { months: 0 } });
+      const e = ctx.ledger.addEvidence({ tool: "get_lease_production", kind: "index", units: { months: "count" }, summary: `No online production rows for lease ${i.district}-${i.lease}`, source: { label: "TRRC Production Data Query" }, scope: { level: "lease", subject: `${i.district}-${i.lease}` }, data: { months: 0 } });
       return { content: json({ evidence: e.id, months: 0, note: "No rows online: the lease may predate 1993 or have been consolidated into a unit lease." }), evidence: [e.id] };
     }
     const rows: MonthlyProduction[] = p.rows;
@@ -134,7 +143,7 @@ const getLeaseProduction: ToolDef = {
     const summary = { lease: `${i.district}-${i.lease}`, firstMonth: rows[0].month, lastMonth: rows.at(-1)!.month, months: rows.length, reportedMonths: reported.length,
       cumulativeOilBbl: reported.reduce((s, r) => s + (r.oilBbl ?? 0), 0), cumulativeCasingheadGasMcf: rows.reduce((s, r) => s + (r.casingheadGasMcf ?? 0), 0),
       peakMonth: peak?.month ?? null, peakOilBbl: peak?.oilBbl ?? null, last12MonthAvgOilBbl: last12.length ? Math.round(last12.reduce((s, r) => s + (r.oilBbl ?? 0), 0) / last12.length) : null, annual };
-    const e = ctx.ledger.addEvidence({ tool: "get_lease_production", summary: `Lease ${i.district}-${i.lease}: ${summary.reportedMonths} months reported ${summary.firstMonth} to ${summary.lastMonth}`, source: { label: p.detail, locator: `lease ${i.district}-${i.lease}` }, scope: { level: "lease", subject: `${i.district}-${i.lease}` }, data: { ...summary, monthly: rows } });
+    const e = ctx.ledger.addEvidence({ tool: "get_lease_production", kind: "record", units: PRODUCTION_UNITS, summary: `Lease ${i.district}-${i.lease}: ${summary.reportedMonths} months reported ${summary.firstMonth} to ${summary.lastMonth}`, source: { label: p.detail, locator: `lease ${i.district}-${i.lease}` }, scope: { level: "lease", subject: `${i.district}-${i.lease}` }, data: { ...summary, monthly: rows } });
     return { content: json({ evidence: e.id, ...summary, coverage: "Online history begins in 1993; earlier production is not included." }), evidence: [e.id] };
   },
 };
@@ -149,7 +158,7 @@ const findScannedLogs: ToolDef = {
     if (ctx.cache.usgs === undefined) ctx.cache.usgs = (await ctx.adapters.usgsIndex().catch(() => null))?.rows ?? null;
     if (!ctx.cache.usgs) return err("The USGS log index could not be read.");
     const logs = usgsLogsForField(ctx.cache.usgs, wells[0].county, cells).map(l => ({ scanId: l.scanId, wellName: l.wellName, owner: l.owner, recorded: l.recorded, category: l.category, type: l.type, topFt: l.topFt, bottomFt: l.bottomFt, kbFt: l.kbFt, section: l.section, block: l.block, survey: l.survey }));
-    const e = ctx.ledger.addEvidence({ tool: "find_scanned_logs", summary: `${logs.length} USGS scanned logs in the survey sections of ${cells.length} wells`, source: { label: `${USGS_LOG_RELEASE.title} (doi:${USGS_LOG_RELEASE.doi})` }, scope: { level: "field", subject: [...new Set(cells.map(c => `Sec ${c.section} Blk ${c.block} ${c.survey}`))].join("; ") }, data: { sections: cells, lookupsFailed: failed, logs } });
+    const e = ctx.ledger.addEvidence({ tool: "find_scanned_logs", kind: "index", units: { "logs[].topFt": "ft", "logs[].bottomFt": "ft", "logs[].kbFt": "ft" }, summary: `${logs.length} USGS scanned logs in the survey sections of ${cells.length} wells`, source: { label: `${USGS_LOG_RELEASE.title} (doi:${USGS_LOG_RELEASE.doi})` }, scope: { level: "wells", subject: [...new Set(cells.map(c => `Sec ${c.section} Blk ${c.block} ${c.survey}`))].join("; ") }, data: { sections: cells, lookupsFailed: failed, logs } });
     return { content: json({ evidence: e.id, sections: cells, lookupsFailed: failed, logs, note: "Logs are matched by survey section, not by well; a log may belong to a different well in the same section." }), evidence: [e.id] };
   },
 };
@@ -159,7 +168,7 @@ const checkTrrcWellLogs: ToolDef = {
   async run(i: { api10s: string[] }, ctx) {
     const counts = await ctx.adapters.trrcLogIndex(i.api10s.map(a => a.slice(2)));
     const wells = i.api10s.map(a => ({ api10: a, logRecords: counts.get(a.slice(2)) ?? 0 }));
-    const e = ctx.ledger.addEvidence({ tool: "check_trrc_well_logs", summary: `${wells.filter(w => w.logRecords).length} of ${wells.length} wells have TRRC log images`, source: { label: "TRRC GIS Well Logs layer (RRC_Public_Viewer_Srvs/MapServer/8)" }, scope: { level: "field", subject: `${wells.length} wells` }, data: { wells } });
+    const e = ctx.ledger.addEvidence({ tool: "check_trrc_well_logs", kind: "index", units: { "wells[].logRecords": "count" }, summary: `${wells.filter(w => w.logRecords).length} of ${wells.length} wells have TRRC log images`, source: { label: "TRRC GIS Well Logs layer (RRC_Public_Viewer_Srvs/MapServer/8)" }, scope: { level: "wells", subject: `${wells.length} wells` }, data: { wells } });
     return { content: json({ evidence: e.id, wells }), evidence: [e.id] };
   },
 };
@@ -178,14 +187,14 @@ const searchPublishedStudies: ToolDef = {
       const doc = DOCUMENTS.find(d => d.id === m.source.documentId);
       const level = m.applicability.level === "well" ? "well" : m.applicability.level === "regional" ? "regional" : "field";
       const data = { measurement: m.id, quantity: m.quantity, value: m.value, low: m.low ?? null, high: m.high ?? null, unit: m.unit, applicability: m.applicability, comparisonOnly: m.comparisonOnly ?? null, method: m.method, limitations: m.limitations };
-      const e = ctx.ledger.addEvidence({ tool: "search_published_studies", summary: `${m.quantity} ${m.value} ${m.unit} (${m.applicability.level}: ${m.applicability.field ?? m.applicability.region ?? ""})`, source: { label: doc ? `${doc.authors}, ${doc.title} (${doc.publisher}${doc.published ? `, ${doc.published}` : ""})` : m.source.documentId, sha256: doc?.sha256, locator: `p. ${m.source.reportPage}, ${m.source.locator}` }, scope: { level, subject: m.applicability.field ?? m.applicability.region ?? "" }, data });
+      const e = ctx.ledger.addEvidence({ tool: "search_published_studies", kind: "published", units: { value: m.unit, low: m.unit, high: m.unit }, comparisonOnly: !!m.comparisonOnly, summary: `${m.quantity} ${m.value} ${m.unit} (${m.applicability.level}: ${m.applicability.field ?? m.applicability.region ?? ""})`, source: { label: doc ? `${doc.authors}, ${doc.title} (${doc.publisher}${doc.published ? `, ${doc.published}` : ""})` : m.source.documentId, sha256: doc?.sha256, locator: `p. ${m.source.reportPage}, ${m.source.locator}` }, scope: { level, subject: m.applicability.field ?? m.applicability.region ?? "" }, data });
       ids.push(e.id);
       return { evidence: e.id, ...data };
     });
     let roz: unknown = null;
     if (i.field_name) {
       const ctxRoz = sanAndresRozContext("GAINES", i.field_name);
-      if (ctxRoz) { const e = ctx.ledger.addEvidence({ tool: "search_published_studies", summary: `DOE ROZ context for ${i.field_name}`, source: { label: rozCitation(ctxRoz) }, scope: { level: "regional", subject: i.field_name }, data: ctxRoz }); ids.push(e.id); roz = { evidence: e.id, ...ctxRoz }; }
+      if (ctxRoz) { const e = ctx.ledger.addEvidence({ tool: "search_published_studies", kind: "published", units: {}, summary: `DOE ROZ context for ${i.field_name}`, source: { label: rozCitation(ctxRoz) }, scope: { level: "regional", subject: i.field_name }, data: ctxRoz }); ids.push(e.id); roz = { evidence: e.id, ...ctxRoz }; }
     }
     return { content: json({ measurements: items, rozContext: roz, note: items.length ? undefined : "No registered study measures this. Registry coverage is limited to the studies MineralFlow has verified." }), evidence: ids };
   },
@@ -236,11 +245,11 @@ const structureFromTops: ToolDef = {
     const fit = rows.length >= 3 ? planeFit(rows.map(r => ({ x: r.x, y: r.y, z: r.subseaFt }))) : null;
     const plane = fit ? { dipFtPerMile: Math.round(Math.hypot(fit.b, fit.c) * 5280 * 10) / 10, downDipAzimuthDeg: Math.round(((Math.atan2(-fit.b, -fit.c) * 180) / Math.PI + 360) % 360), rmsMisfitFt: Math.round(fit.rms * 10) / 10 } : null;
     const spanMiles = Math.round((Math.max(...rows.map(r => Math.hypot(r.x - rows[0].x, r.y - rows[0].y))) / 5280) * 100) / 100;
-    const data = { formation: i.formation, wells: rows.map(r => ({ api10: r.api10, evidence: r.evidence, elevationFt: r.elevationFt, elevationDatum: r.datum, topTvdFt: r.topTvdFt, subseaFt: r.subseaFt, lat: r.lat, lng: r.lng })),
+    const data = { formation: i.formation, wellsUsed: rows.length, wells: rows.map(r => ({ api10: r.api10, evidence: r.evidence, elevationFt: r.elevationFt, elevationDatum: r.datum, topTvdFt: r.topTvdFt, subseaFt: r.subseaFt, lat: r.lat, lng: r.lng })),
       highestSubseaFt: Math.max(...sub), lowestSubseaFt: Math.min(...sub), reliefFt: Math.max(...sub) - Math.min(...sub), spanFromFirstWellMiles: spanMiles, plane, skipped,
       method: "subsea = filed elevation − filed top depth (TVD); plane by least squares in local feet (equirectangular projection)",
       flags: ["W-2 filings do not state whether top depths are measured from KB or ground level; where the elevation datum differs from the depth reference, each subsea value carries an error up to the rig's KB height.", "Operator-filed formation tops are picks of unstated method and may not be consistent between operators."] };
-    const e = ctx.ledger.addEvidence({ tool: "structure_from_tops", summary: `${i.formation} top: ${rows.length} wells, subsea ${Math.min(...sub)} to ${Math.max(...sub)} ft${plane ? `, planar dip ${plane.dipFtPerMile} ft/mile toward ${plane.downDipAzimuthDeg}°` : ""}`, source: { label: "MineralFlow structural calculation from TRRC completion filings" }, scope: { level: "calculation", subject: i.formation }, data, derivedFrom: rows.map(r => r.evidence) });
+    const e = ctx.ledger.addEvidence({ tool: "structure_from_tops", kind: "calculated", units: STRUCTURE_UNITS, summary: `${i.formation} top: ${rows.length} wells, subsea ${Math.min(...sub)} to ${Math.max(...sub)} ft${plane ? `, planar dip ${plane.dipFtPerMile} ft/mile toward ${plane.downDipAzimuthDeg}°` : ""}`, source: { label: "MineralFlow structural calculation from TRRC completion filings" }, scope: { level: rows.length > 1 ? "wells" : "well", subject: `${i.formation} top in ${rows.length} well${rows.length > 1 ? "s" : ""}: ${rows.map(r => fmtApi(r.api10)).join(", ")}` }, data, derivedFrom: rows.map(r => r.evidence) });
     return { content: json({ evidence: e.id, ...data }), evidence: [e.id] };
   },
 };
@@ -257,36 +266,44 @@ const fitProductionDecline: ToolDef = {
     if (!fit) return err(`Too little production after ${i.from_month || "the start"} to fit a decline (${reported.length} reported months).`);
     const eur = estimateEur(fit, reported.reduce((s, r) => s + (r.oilBbl ?? 0), 0));
     const data = { lease: d.lease, window: { from: reported[0].month, to: reported.at(-1)!.month, reportedMonths: reported.length, unreportedMonthsSkipped: window.length - reported.length }, fit, forecast: eur, notReserves: NOT_RESERVES };
-    const out = ctx.ledger.addEvidence({ tool: "fit_production_decline", summary: `Arps fit for lease ${d.lease}: b ${fit.b.toFixed(2)}, current decline ${fit.currentAnnualDeclinePct.toFixed(1)}%/yr, R² ${fit.rSquared.toFixed(2)}`, source: { label: "MineralFlow decline engine (Arps)" }, scope: { level: "calculation", subject: d.lease ?? "" }, data, derivedFrom: [i.production_evidence] });
+    const out = ctx.ledger.addEvidence({ tool: "fit_production_decline", kind: "calculated", units: DECLINE_UNITS, summary: `Arps fit for lease ${d.lease}: b ${fit.b.toFixed(2)}, current decline ${fit.currentAnnualDeclinePct.toFixed(1)}%/yr, R² ${fit.rSquared.toFixed(2)}`, source: { label: "MineralFlow decline engine (Arps)" }, scope: { level: "lease", subject: d.lease ?? "" }, data, derivedFrom: [i.production_evidence] });
     return { content: json({ evidence: out.id, ...data }), evidence: [out.id] };
   },
 };
 
 const UNITS: Record<string, Unit[]> = { area: ["acres"], net_pay: ["ft"], porosity: ["fraction", "percent"], water_saturation: ["fraction", "percent"], oil_saturation: ["fraction", "percent"], fvf: ["rb/stb"] };
-const KIND: Record<string, SourceKind> = { search_published_studies: "published_study", get_completion_records: "well_log", get_lease_production: "production_record" };
+const SOURCE_KIND: Record<EvidenceItem["kind"], SourceKind> = { published: "published_study", record: "production_record", measurement: "well_log", calculated: "calculated", index: "user_entry" };
+const WIDTH: Record<EvidenceItem["scope"]["level"], number> = { well: 0, wells: 1, lease: 1, field: 2, regional: 3 };
 
 const oilInPlaceTool: ToolDef = {
-  spec: { name: "oil_in_place", description: "Volumetric oil in place (stb) with a low/central/high envelope, using MineralFlow's volumetric engine. Every input must cite ledger evidence that contains the value; the engine stops and lists what is missing rather than assume anything.",    parameters: obj({
-      inputs: { type: "array", description: "One entry per input you have evidence for", items: obj({ name: { type: "string", enum: Object.keys(UNITS) }, evidence: str("Evidence id containing the value"), value: { type: "number" }, unit: str("acres, ft, fraction, percent or rb/stb") }) },
+  spec: { name: "oil_in_place", description: "Volumetric oil in place (stb) with a low/central/high envelope, using MineralFlow's volumetric engine. Each input names the evidence item and the field path holding the value; the tool reads the value and its unit from the evidence itself, refuses comparison-only values, and flags inputs that are regional analogs. The engine stops and lists what is missing rather than assume anything.", parameters: obj({
+      inputs: { type: "array", description: "One entry per input you have evidence for", items: obj({ name: { type: "string", enum: Object.keys(UNITS) }, evidence: str("Evidence id"), path: str("Field path in that evidence holding the value, e.g. 'value' or 'wells[0].topTvdFt'") }) },
       saturation_basis: { type: "string", enum: ["initial", "present"], description: "Whether the saturation is the original one or a present-day measurement" },
     }) },
-  async run(i: { inputs: { name: string; evidence: string; value: number; unit: string }[]; saturation_basis: "initial" | "present" }, ctx) {
+  async run(i: { inputs: { name: string; evidence: string; path: string }[]; saturation_basis: "initial" | "present" }, ctx) {
     const vi: VolumetricInputs = { saturationBasis: i.saturation_basis };
-    const problems: string[] = [];
+    const problems: string[] = [], flags: string[] = [];
     for (const x of i.inputs) {
       const e = ctx.ledger.evidence.get(x.evidence);
       if (!e) { problems.push(`${x.name}: ${x.evidence} is not in the ledger`); continue; }
-      if (!UNITS[x.name]?.includes(x.unit as Unit)) { problems.push(`${x.name}: unit ${x.unit} is not one of ${UNITS[x.name]?.join(", ")}`); continue; }
-      if (!numbersIn([e.data, e.summary]).some(v => Math.abs(v - x.value) <= Math.abs(v) * 1e-9)) { problems.push(`${x.name}: ${x.value} does not appear in ${x.evidence}`); continue; }
-      const input: Input = { value: x.value, unit: x.unit as Unit, source: { kind: KIND[e.tool] ?? "calculated", citation: `${e.source.label} [${e.id}]`, locator: e.source.locator } };
+      const value = valueAt(e.data, x.path), unit = unitOf(e, x.path);
+      if (typeof value !== "number") { problems.push(`${x.name}: ${x.evidence} has no numeric field at "${x.path}"`); continue; }
+      if (!unit || !UNITS[x.name].some(u => normUnit(u) === normUnit(unit))) { problems.push(`${x.name}: ${x.evidence} "${x.path}" is in ${unit ?? "an undeclared unit"}; ${x.name} needs ${UNITS[x.name].join(" or ")}`); continue; }
+      if (e.comparisonOnly) { problems.push(`${x.name}: ${x.evidence} is a comparison-only published value and cannot be a calculation input`); continue; }
+      if (e.scope.level === "regional") flags.push(`${x.name} is a regional analog (${x.evidence}), not a measurement of this reservoir`);
+      const input: Input = { value, unit: (UNITS[x.name].find(u => normUnit(u) === normUnit(unit)) ?? unit) as Unit, source: { kind: SOURCE_KIND[e.kind], citation: `${e.source.label} [${e.id}]`, locator: `${e.source.locator ? `${e.source.locator}; ` : ""}${x.path}` } };
       const key = ({ area: "area", net_pay: "netPay", porosity: "porosity", water_saturation: "waterSaturation", oil_saturation: "oilSaturation", fvf: "fvf" } as const)[x.name as "area"];
       vi[key] = input;
     }
     if (problems.length) return err(`Inputs refused: ${problems.join("; ")}`);
     const calc = oilInPlace(vi);
     const used = i.inputs.map(x => x.evidence);
-    const e = ctx.ledger.addEvidence({ tool: "oil_in_place", summary: calc.status === "calculated" ? `Oil in place ${Math.round(calc.value.central)} stb (central)` : `Oil in place not calculated: missing ${calc.missing.join(", ") || "—"}`, source: { label: "MineralFlow volumetric engine" }, scope: { level: "calculation", subject: "oil in place" }, data: calc, derivedFrom: used });
-    return { content: json({ evidence: e.id, ...calc }), evidence: [e.id] };
+    const widest = used.map(id => ctx.ledger.evidence.get(id)!.scope.level).reduce<EvidenceItem["scope"]["level"]>((w, l) => WIDTH[l] > WIDTH[w] ? l : w, "well");
+    const data = { ...calc, inputFlags: flags };
+    const e = ctx.ledger.addEvidence({ tool: "oil_in_place", kind: "calculated", units: calc.status === "calculated" ? { "value.central": "stb", "value.low": "stb", "value.high": "stb" } : {},
+      summary: calc.status === "calculated" ? `Oil in place ${Math.round(calc.value.central)} stb (central)${flags.length ? "; includes analog inputs" : ""}` : `Oil in place not calculated: missing ${calc.missing.join(", ") || "—"}`,
+      source: { label: "MineralFlow volumetric engine" }, scope: { level: widest, subject: "volumetric oil in place" }, data, derivedFrom: used });
+    return { content: json({ evidence: e.id, ...data }), evidence: [e.id] };
   },
 };
 
@@ -346,18 +363,27 @@ function reliedOn(ids: string[], ctx: ToolContext): EvidenceItem[] {
 }
 
 const conclude: ToolDef = {
-  spec: { name: "conclude", description: "Submit the finding. Every claim must cite evidence ids; every number a claim states must appear in the evidence it cites; every retrieved evidence item a claim relies on (directly or through a calculation) must have been assessed. A rejected submission returns the problems to fix.",    parameters: obj({
-      finding: str("The independently derived finding, in one or two sentences"),
-      claims: { type: "array", items: obj({ statement: str("One supported statement"), evidence: strs("Evidence ids supporting it") }) },
+  spec: { name: "conclude", description: "Submit the finding as claims. Each claim declares its basis — reported (operator-filed record or index), published (verified study), calculated (a MineralFlow calculation), measured (a direct measurement MineralFlow read), or inferred (an interpretation, with its reasoning) — and its scope (well, wells, lease, field, regional). Every number a claim states must be listed in its quantities, bound to the evidence id and field path it comes from, with that field's unit. The gate rejects a claim whose numbers, units or basis do not match the evidence, whose scope is wider than its evidence covers (one well or a sample of wells is not the field) unless it is inferred with reasoning, that rests on an assumption or a comparison-only value, or that relies on evidence not yet assessed. A rejected submission returns the problems to fix.", parameters: obj({
+      finding: str("The independently derived finding, in one or two sentences; any number in it must be a quantity of one of the claims"),
+      claims: { type: "array", items: obj({
+        statement: str("One supported statement"),
+        basis: { type: "string", enum: ["measured", "reported", "published", "calculated", "inferred", "assumption"], description: "How the statement is known" },
+        scope: { type: "string", enum: ["well", "wells", "lease", "field", "regional"], description: "What the statement speaks for" },
+        quantities: { type: "array", description: "Every number the statement states", items: obj({ value: { type: "number" }, unit: str("The unit of the evidence field"), evidence: str("Evidence id"), path: str("Field path in that evidence, e.g. 'plane.dipFtPerMile' or 'formationTops[0].tvdFt'") }) },
+        evidence: strs("Evidence ids supporting the statement"),
+        reasoning: str("For an inferred claim, how the evidence leads to it; otherwise empty"),
+      }) },
       uncertainty: str("How certain the finding is and why"),
-      limitations: strs("What the finding cannot claim"),
+      limitations: strs("What the finding cannot claim, including any assumptions"),
       further_research: strs("What would strengthen or overturn it"),
     }) },
-  async run(i: { finding: string; claims: { statement: string; evidence: string[] }[]; uncertainty: string; limitations: string[]; further_research: string[] }, ctx) {
+  async run(i: { finding: string; claims: Claim[]; uncertainty: string; limitations: string[]; further_research: string[] }, ctx) {
     const problems = traceClaims(i.claims, ctx.ledger);
-    const unassessed = reliedOn(i.claims.flatMap(c => c.evidence), ctx).filter(e => e.scope.level !== "calculation" && !e.assessment).map(e => e.id);
+    const unassessed = reliedOn(i.claims.flatMap(c => c.evidence), ctx).filter(e => e.kind !== "calculated" && !e.assessment).map(e => e.id);
     if (unassessed.length) problems.push(`Assess the evidence the finding relies on before concluding: ${unassessed.join(", ")}.`);
-    problems.push(...traceClaims([{ statement: i.finding, evidence: [...new Set(i.claims.flatMap(c => c.evidence))] }], ctx.ledger).map(p => p.replace(/^Claim 1/, "The finding sentence")));
+    const bound = i.claims.flatMap(c => c.quantities.map(q => q.value));
+    for (const n of statedNumbers(i.finding)) if (!n.exempt && !bound.some(v => Math.abs(Math.abs(v) - Math.abs(n.value)) <= Math.max(n.tolerance, Math.abs(v) * 1e-9)))
+      problems.push(`The finding sentence states ${n.text}, which is not a quantity of any claim.`);
     if (problems.length) { ctx.ledger.log({ type: "conclusion_rejected", problems }); return { content: json({ accepted: false, problems }), evidence: [], isError: true }; }
     const finding: Finding = { question: ctx.question, finding: i.finding, claims: i.claims, uncertainty: i.uncertainty, limitations: i.limitations, furtherResearch: i.further_research };
     ctx.ledger.log({ type: "finding", finding });

@@ -27,7 +27,9 @@ Rules:
 - Evidence is only what the tools return. Never introduce a reservoir property, depth, rate or other number from memory or general knowledge, as an input or in the finding. If a value you need is not in the evidence, record the gap instead.
 - Keep scope straight: one well's record is not the field, and a regional or other-field value is an analog, to be labelled as one.
 - Prefer a narrower finding the evidence fully supports over a broader one it does not.
-- Every number in the finding and its claims must appear in the evidence those claims cite; a derived number must come from a calculation tool.
+- Distinguish how each statement is known: reported (an operator-filed record or index), published (a verified study), calculated (a calculation tool's result), measured (a direct measurement), inferred (your interpretation, with its reasoning). An assumption is not support; put assumptions in limitations.
+- Bind every number you state to the evidence field it comes from, with that field's unit. A derived number must come from a calculation tool.
+- State each claim for the scope its evidence covers (a well, a sample of wells, a lease, the field, or a region). Extending a well or sample to the whole field is an inference and must be argued.
 - TRRC records are filed by operators. Electronic completion filings exist only for wells filed in roughly the last two decades, so sample recent wells and spread them across the field. Production is lease-level and online only from 1993.
 - The budget is about ${maxTurns} turns. Make several tool calls in one turn when they do not depend on each other.`;
 
