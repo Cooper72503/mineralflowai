@@ -1,0 +1,25 @@
+# MineralFlow self-hosted reasoning model on private infrastructure.
+#   MF_VLLM_API_KEY=$(openssl rand -hex 32) docker compose up -d
+# Then point MineralFlow at it:
+#   MINERALFLOW_MODEL_PROVIDER=self-hosted
+#   MINERALFLOW_MODEL=openai/gpt-oss-120b
+#   MINERALFLOW_MODEL_BASE_URL=http://<host>:8000/v1
+#   MINERALFLOW_MODEL_API_KEY=<the same MF_VLLM_API_KEY>
+services:
+  gpt-oss-120b:
+    image: vllm/vllm-openai:v0.33.0
+    entrypoint: ["/bin/bash", "/opt/mineralflow/serve.sh"]
+    environment:
+      MF_VLLM_API_KEY: ${MF_VLLM_API_KEY:?set MF_VLLM_API_KEY}
+      MF_MAX_MODEL_LEN: "131072"
+    volumes:
+      - ./serve.sh:/opt/mineralflow/serve.sh:ro
+      - hf-cache:/root/.cache/huggingface
+    ports: ["8000:8000", "8001:8001"]
+    ipc: host
+    deploy:
+      resources:
+        reservations:
+          devices: [{ driver: nvidia, count: 1, capabilities: [gpu] }]
+volumes:
+  hf-cache:
