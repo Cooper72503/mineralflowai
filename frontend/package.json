@@ -21,6 +21,7 @@
     "decision:gold2-draft": "node --import tsx scripts/gold2-draft.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.13.0",
     "@napi-rs/canvas": "^0.1.65",
     "@react-pdf/renderer": "^4.5.1",
     "@supabase/ssr": "^0.9.0",
@@ -50,11 +51,11 @@
     "@types/node": "^20.11.0",
     "@types/react": "^18.2.0",
     "@types/react-dom": "^18.2.0",
+    "esbuild": "0.21.5",
     "eslint": "^8.56.0",
     "eslint-config-next": "14.2.5",
     "tsx": "^4.23.13",
     "typescript": "^5.3.0",
-    "vitest": "^2.1.9",
-    "esbuild": "0.21.5"
+    "vitest": "^2.1.9"
   }
 }
