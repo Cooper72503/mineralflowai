@@ -1,7 +1,7 @@
-import type { BetaContentBlock, BetaMessage, BetaMessageParam, MessageCreateParamsNonStreaming } from "@anthropic-ai/sdk/resources/beta/messages";
 import { describe, expect, it } from "vitest";
 import { auditMarkdown } from "../audit";
-import { investigate, type CreateMessage } from "../investigate";
+import { investigate } from "../investigate";
+import type { ModelRequest, ReasoningModel, Turn as ConvTurn } from "../inference/types";
 import { Ledger, statedNumbers, traceClaims } from "../ledger";
 import type { BrainAdapters } from "../tools";
 import type { W2Record } from "../../geology/discovery/w2";
@@ -33,33 +33,34 @@ const adapters = (over: Partial<BrainAdapters> = {}): BrainAdapters => ({
   ...over,
 });
 
-/** A scripted stand-in for the model: each turn is a list of tool calls (or text), optionally computed from the conversation so far. */
-type Turn = ({ tool: string; input: unknown } | { text: string })[] | ((messages: BetaMessageParam[]) => ({ tool: string; input: unknown } | { text: string })[]);
+/** A scripted stand-in for any reasoning model: each turn is a list of tool calls (or text), optionally computed from the conversation so far. */
+type Step = { tool: string; input: unknown } | { text: string };
+type Turn = Step[] | ((conversation: ConvTurn[]) => Step[]);
 function scripted(turns: Turn[], opts: { refuseAt?: number } = {}) {
-  const calls: MessageCreateParamsNonStreaming[] = [];
+  const requests: ModelRequest[] = [];
   let n = 0, id = 0;
-  const create: CreateMessage = async params => {
-    calls.push(structuredClone(params));
+  const model: ReasoningModel = { provider: "scripted", id: "test", async next(req) {
+    requests.push(structuredClone(req));
     const turn = turns[n++] ?? [{ text: "Done." }];
-    const steps = typeof turn === "function" ? turn(params.messages) : turn;
-    const content = steps.map(s => "tool" in s ? { type: "tool_use", id: `tu_${++id}`, name: s.tool, input: s.input } : { type: "text", text: s.text, citations: null }) as BetaContentBlock[];
+    const steps = typeof turn === "function" ? turn(req.turns) : turn;
     const refused = opts.refuseAt === n;
-    return { id: `msg_${n}`, type: "message", role: "assistant", model: "claude-opus-5-5", content: refused ? [] : content, stop_reason: refused ? "refusal" : content.some(c => c.type === "tool_use") ? "tool_use" : "end_turn",
-      stop_details: refused ? { type: "refusal", category: null, explanation: null } : null, stop_sequence: null, usage: { input_tokens: 100, output_tokens: 10, cache_read_input_tokens: 50, cache_creation_input_tokens: 0 } } as unknown as BetaMessage;
-  };
-  return { create, calls };
+    const toolCalls = refused ? [] : steps.flatMap(s => "tool" in s ? [{ id: `tu_${++id}`, name: s.tool, input: s.input }] : []);
+    return { text: refused ? "" : steps.flatMap(s => "text" in s ? [s.text] : []).join("\n"), reasoning: [], toolCalls, stop: refused ? "refusal" : toolCalls.length ? "tool_calls" : "end",
+      stopDetail: refused ? "declined" : undefined, usage: { inputTokens: 100, outputTokens: 10, cachedInputTokens: 50 } };
+  } };
+  return { model, requests };
 }
 
 /** The JSON a tool returned for the most recent result in the conversation that matches `pick`. */
-function lastResult(messages: BetaMessageParam[], pick: (o: Record<string, unknown>) => boolean): Record<string, unknown> {
-  for (const m of [...messages].reverse()) if (m.role === "user" && Array.isArray(m.content))
-    for (const b of m.content) if (b.type === "tool_result" && typeof b.content === "string") { try { const o = JSON.parse(b.content); if (pick(o)) return o; } catch { /* not JSON */ } }
+function lastResult(conversation: ConvTurn[], pick: (o: Record<string, unknown>) => boolean): Record<string, unknown> {
+  for (const t of [...conversation].reverse()) if (t.role === "tool")
+    for (const r of t.results) { try { const o = JSON.parse(r.content); if (pick(o)) return o; } catch { /* not JSON */ } }
   throw Error("no matching tool result");
 }
 
 describe("the reasoning loop", () => {
   it("retrieves evidence, calculates from it, is held to the evidence gates, and concludes with a traceable finding", async () => {
-    const { create, calls } = scripted([
+    const { model, requests } = scripted([
       [{ tool: "find_fields", input: { county: "GAINES", name_contains: "TEST" } }, { tool: "list_field_wells", input: { county: "GAINES", field: FIELD, offset: 0, limit: 10 } }],
       [{ tool: "record_hypothesis", input: { statement: "The field is a structural trap on the Wichita-Albany.", test: "Formation tops should show closure or consistent dip." } },
         ...["4216500001", "4216500002", "4216500003"].map(a => ({ tool: "get_completion_records", input: { api10: a } }))],
@@ -67,8 +68,8 @@ describe("the reasoning loop", () => {
       [{ tool: "conclude", input: { finding: "The Wichita-Albany dips 999 ft/mile.", claims: [{ statement: "The top dips 999 ft/mile toward the east.", evidence: ["E6"] }], uncertainty: "Low.", limitations: [], further_research: [] } }],
       [...["E3", "E4", "E5"].map(e => ({ tool: "assess_evidence", input: { evidence: e, relevance: "high", reliability: "medium", reason: "Operator-filed top on an approved W-2." } })),
         { tool: "update_hypothesis", input: { id: "H1", status: "unresolved", evidence: ["E6"], reason: "Three wells show dip but cannot show closure." } }],
-      messages => {
-        const s = lastResult(messages, o => o.evidence === "E6") as { plane: { dipFtPerMile: number; downDipAzimuthDeg: number }; reliefFt: number };
+      conversation => {
+        const s = lastResult(conversation, o => o.evidence === "E6") as { plane: { dipFtPerMile: number; downDipAzimuthDeg: number }; reliefFt: number };
         return [{ tool: "conclude", input: {
           finding: `Across the three wells with filed tops, the Wichita-Albany top dips about ${s.plane.dipFtPerMile} ft/mile toward azimuth ${s.plane.downDipAzimuthDeg} degrees.`,
           claims: [
@@ -77,7 +78,7 @@ describe("the reasoning loop", () => {
           ], uncertainty: "Three wells; tops are operator picks.", limitations: ["Three wells cannot establish closure."], further_research: ["Tops from more wells."] } }];
       },
     ]);
-    const r = await investigate({ question: "What is the structure of the Wichita-Albany in TEST FIELD?", adapters: adapters(), create, now: () => "2026-11-24T00:00:00Z" });
+    const r = await investigate({ question: "What is the structure of the Wichita-Albany in TEST FIELD?", adapters: adapters(), model, now: () => "2026-11-24T00:00:00Z" });
 
     expect(r.status).toBe("concluded");
     expect(r.turns).toBe(6);
@@ -93,9 +94,10 @@ describe("the reasoning loop", () => {
     expect(r.ledger.finding!.claims).toHaveLength(2);
 
     // every model turn received the tools and system prompt, and each turn's tool results came back in one user message
-    expect(calls.every(c => c.tools?.length === 16 && typeof c.system === "string")).toBe(true);
-    const turn2Results = calls[2].messages.at(-1)!;
-    expect(Array.isArray(turn2Results.content) && turn2Results.content.filter(b => b.type === "tool_result")).toHaveLength(4);
+    expect(requests.every(q => q.tools.length === 16 && q.system.length > 0)).toBe(true);
+    const turn2Results = requests[2].turns.at(-1)!;
+    expect(turn2Results.role === "tool" && turn2Results.results).toHaveLength(4);
+    expect(r.model).toBe("scripted/test");
 
     const md = auditMarkdown(r);
     expect(md).toMatch(/## Finding[\s\S]*\[E6\][\s\S]*## Conclusions rejected by the evidence gates[\s\S]*states 999[\s\S]*\*\*H1\*\*[\s\S]*unresolved[\s\S]*## Evidence register/);
@@ -103,12 +105,12 @@ describe("the reasoning loop", () => {
   });
 
   it("refuses a calculation input that is not in the cited evidence, and stops without a finding when the model will not conclude", async () => {
-    const { create } = scripted([
+    const { model } = scripted([
       [{ tool: "list_field_wells", input: { county: "GAINES", field: FIELD, offset: 0, limit: 10 } }],
       [{ tool: "oil_in_place", input: { inputs: [{ name: "porosity", evidence: "E1", value: 0.12, unit: "fraction" }], saturation_basis: "initial" } }],
       [{ text: "Porosity is typically 12% in this play." }], [{ text: "I cannot continue." }], [{ text: "Stopping." }],
     ]);
-    const r = await investigate({ question: "How much oil is in place?", adapters: adapters(), create });
+    const r = await investigate({ question: "How much oil is in place?", adapters: adapters(), model });
     expect(r.status).toBe("no_finding");
     const refusedCalc = r.ledger.entries.find(e => e.type === "tool_result" && e.tool === "oil_in_place");
     expect(refusedCalc && refusedCalc.type === "tool_result" && !refusedCalc.ok && refusedCalc.note).toMatch(/porosity: 0\.12 does not appear in E1/);
@@ -117,17 +119,17 @@ describe("the reasoning loop", () => {
   });
 
   it("stops on a model refusal without running any tool", async () => {
-    const { create } = scripted([[{ tool: "find_fields", input: { county: "GAINES", name_contains: "" } }]], { refuseAt: 1 });
-    const r = await investigate({ question: "q", adapters: adapters(), create });
+    const { model } = scripted([[{ tool: "find_fields", input: { county: "GAINES", name_contains: "" } }]], { refuseAt: 1 });
+    const r = await investigate({ question: "q", adapters: adapters(), model });
     expect(r.status).toBe("refused");
     expect(r.ledger.evidence.size).toBe(0);
   });
 
   it("records a failed source as a tool error the model sees, not as an empty answer", async () => {
-    const { create, calls } = scripted([[{ tool: "list_field_wells", input: { county: "GAINES", field: FIELD, offset: 0, limit: 5 } }], [{ tool: "get_completion_records", input: { api10: "4216500001" } }], [{ text: "x" }], [{ text: "x" }], [{ text: "x" }]]);
-    await investigate({ question: "q", adapters: adapters({ completions: async api10 => ({ api10, status: "failed", detail: "TRRC timeout", filings: [] }) }), create });
-    const res = calls[2].messages.at(-1)!;
-    expect(Array.isArray(res.content) && res.content[0]).toMatchObject({ type: "tool_result", is_error: true, content: expect.stringMatching(/TRRC completions query failed: TRRC timeout/) });
+    const { model, requests } = scripted([[{ tool: "list_field_wells", input: { county: "GAINES", field: FIELD, offset: 0, limit: 5 } }], [{ tool: "get_completion_records", input: { api10: "4216500001" } }], [{ text: "x" }], [{ text: "x" }], [{ text: "x" }]]);
+    await investigate({ question: "q", adapters: adapters({ completions: async api10 => ({ api10, status: "failed", detail: "TRRC timeout", filings: [] }) }), model });
+    const res = requests[2].turns.at(-1)!;
+    expect(res.role === "tool" && res.results[0]).toMatchObject({ isError: true, content: expect.stringMatching(/TRRC completions query failed: TRRC timeout/) });
   });
 });
 

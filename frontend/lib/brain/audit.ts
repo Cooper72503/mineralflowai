@@ -9,7 +9,7 @@ export function auditMarkdown(r: InvestigationResult): string {
   const L = r.ledger, f = L.finding, ev = [...L.evidence.values()];
   const of = <T extends Entry["type"]>(t: T) => L.entries.filter((e): e is Extract<Entry, { type: T }> => e.type === t);
   const question = of("question")[0]?.text ?? "";
-  const lines: string[] = [`# Investigation audit`, "", `**Question.** ${question}`, "", `**Outcome.** ${r.status} after ${r.turns} model turns (${r.model}). Evidence items: ${ev.length}. Tokens: ${r.usage.inputTokens.toLocaleString("en-US")} input, ${r.usage.outputTokens.toLocaleString("en-US")} output, ${r.usage.cacheReadTokens.toLocaleString("en-US")} read from cache.`, ""];
+  const lines: string[] = [`# Investigation audit`, "", `**Question.** ${question}`, "", `**Outcome.** ${r.status} after ${r.turns} model turns (${r.model}). Evidence items: ${ev.length}. Tokens: ${r.usage.inputTokens.toLocaleString("en-US")} input, ${r.usage.outputTokens.toLocaleString("en-US")} output, ${r.usage.cachedInputTokens.toLocaleString("en-US")} served from cache.`, ""];
 
   if (f) {
     lines.push("## Finding", "", f.finding, "", "### Claims and their evidence", "");

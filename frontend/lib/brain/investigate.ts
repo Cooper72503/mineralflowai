@@ -1,24 +1,16 @@
 /**
- * The reasoning loop. A model (Claude, through the Messages API) is given a
- * geological question and the investigator's tools; it decides what to
+ * The reasoning loop. A reasoning model — any `ReasoningModel` adapter — is
+ * given a geological question and the investigator's tools; it decides what to
  * retrieve, what to calculate, which hypotheses to test and when it can
- * conclude. MineralFlow executes every tool, records every result as cited
- * evidence, and accepts a conclusion only when it passes the traceability and
- * assessment gates in `conclude`. Nothing the model writes becomes evidence.
+ * conclude. MineralFlow owns everything else: it executes every tool, validates
+ * every argument set, records every result as cited evidence, keeps the
+ * conversation in its own form, and accepts a conclusion only when it passes
+ * the traceability and assessment gates in `conclude`. Nothing a model writes
+ * becomes evidence.
  */
-import Anthropic from "@anthropic-ai/sdk";
-import type { BetaMessage, BetaMessageParam, BetaToolResultBlockParam, BetaToolUseBlock, MessageCreateParamsNonStreaming } from "@anthropic-ai/sdk/resources/beta/messages";
+import type { ReasoningModel, ToolResult, Turn } from "./inference/types";
 import { Ledger } from "./ledger";
 import { runTool, toolSpecs, type BrainAdapters, type ToolContext } from "./tools";
-
-export const MODEL = "claude-opus-5-5";
-export type CreateMessage = (params: MessageCreateParamsNonStreaming) => Promise<BetaMessage>;
-
-/** The live model: credentials from ANTHROPIC_API_KEY, ANTHROPIC_AUTH_TOKEN or an `ant auth login` profile. */
-export function claudeMessages(): CreateMessage {
-  const client = new Anthropic();
-  return params => client.beta.messages.create(params);
-}
 
 export const systemPrompt = (maxTurns: number) => `You are MineralFlow's reservoir investigator: an independent petroleum geologist who works only from evidence retrieved with the tools provided. You are given one question about an oil field. Work as a professional geologist would:
 
@@ -40,78 +32,73 @@ Rules:
 - The budget is about ${maxTurns} turns. Make several tool calls in one turn when they do not depend on each other.`;
 
 export interface InvestigationResult {
-  status: "concluded" | "no_finding" | "refused" | "turn_limit" | "truncated";
+  status: "concluded" | "no_finding" | "refused" | "turn_limit" | "truncated" | "model_error";
   ledger: Ledger;
+  /** provider/model that reasoned, e.g. "self-hosted/Qwen3-235B-A22B" */
   model: string;
   turns: number;
-  usage: { inputTokens: number; outputTokens: number; cacheReadTokens: number; cacheWriteTokens: number };
+  /** The whole conversation in MineralFlow's own form: storable, auditable, replayable on another model. */
+  conversation: Turn[];
+  usage: { inputTokens: number; outputTokens: number; cachedInputTokens: number };
 }
 
 export interface InvestigateOptions {
   question: string;
   adapters: BrainAdapters;
-  create: CreateMessage;
-  model?: string;
+  model: ReasoningModel;
   maxTurns?: number;
+  maxOutputTokens?: number;
   onEvent?: (line: string) => void;
+  /** Called after every turn with the current state, so it can be persisted. */
+  onTurn?: (state: { conversation: Turn[]; ledger: Ledger; turn: number }) => void;
   now?: () => string;
 }
 
 export async function investigate(o: InvestigateOptions): Promise<InvestigationResult> {
-  const model = o.model ?? MODEL, maxTurns = o.maxTurns ?? 40, say = o.onEvent ?? (() => {});
+  const maxTurns = o.maxTurns ?? 40, say = o.onEvent ?? (() => {});
   const ledger = new Ledger(o.now);
   ledger.log({ type: "question", text: o.question });
   const ctx: ToolContext = { ledger, adapters: o.adapters, question: o.question, wells: new Map(), cache: {} };
-  const messages: BetaMessageParam[] = [{ role: "user", content: o.question }];
-  const usage = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 };
+  const conversation: Turn[] = [{ role: "user", text: o.question }];
+  const usage = { inputTokens: 0, outputTokens: 0, cachedInputTokens: 0 };
   const done = (status: InvestigationResult["status"], turns: number, reason?: string): InvestigationResult => {
     if (reason) ledger.log({ type: "stopped", reason });
-    return { status, ledger, model, turns, usage };
+    return { status, ledger, model: `${o.model.provider}/${o.model.id}`, turns, conversation, usage };
   };
   let nudges = 0;
 
   for (let turn = 1; turn <= maxTurns; turn++) {
-    const res = await o.create({
-      model, max_tokens: 16000,
-      betas: ["server-side-fallback-2026-07-01"], fallbacks: "default",
-      thinking: { type: "adaptive", display: "summarized" },
-      output_config: { effort: "high" },
-      cache_control: { type: "ephemeral" },
-      system: systemPrompt(maxTurns), tools: toolSpecs(), messages,
-    });
-    usage.inputTokens += res.usage.input_tokens; usage.outputTokens += res.usage.output_tokens;
-    usage.cacheReadTokens += res.usage.cache_read_input_tokens ?? 0; usage.cacheWriteTokens += res.usage.cache_creation_input_tokens ?? 0;
-    for (const b of res.content) {
-      if (b.type === "thinking" && b.thinking.trim()) ledger.log({ type: "reasoning", text: b.thinking });
-      if (b.type === "text" && b.text.trim()) { ledger.log({ type: "model_text", text: b.text }); say(b.text); }
-    }
-    if (res.stop_reason === "refusal") return done("refused", turn, `The model declined (${res.stop_details?.category ?? "no category"}).`);
-    messages.push({ role: "assistant", content: res.content });
-    const uses = res.content.filter((b): b is BetaToolUseBlock => b.type === "tool_use");
-    if (res.stop_reason === "max_tokens") return done("truncated", turn, "The response reached max_tokens; no tool was run on a possibly truncated input.");
+    let reply;
+    try { reply = await o.model.next({ system: systemPrompt(maxTurns), tools: toolSpecs(), turns: conversation, maxOutputTokens: o.maxOutputTokens ?? 16000 }); }
+    catch (e) { return done("model_error", turn, `The reasoning model failed: ${e instanceof Error ? e.message : String(e)}`); }
+    usage.inputTokens += reply.usage.inputTokens; usage.outputTokens += reply.usage.outputTokens; usage.cachedInputTokens += reply.usage.cachedInputTokens;
+    for (const r of reply.reasoning) ledger.log({ type: "reasoning", text: r });
+    if (reply.text) { ledger.log({ type: "model_text", text: reply.text }); say(reply.text); }
+    if (reply.stop === "refusal") return done("refused", turn, `The model ${reply.stopDetail ?? "declined"}.`);
+    conversation.push({ role: "assistant", text: reply.text, reasoning: reply.reasoning, toolCalls: reply.toolCalls, provider: o.model.provider, providerState: reply.providerState });
+    if (reply.stop === "length") return done("truncated", turn, "The response reached its output limit; no tool was run on a possibly truncated call.");
 
-    if (!uses.length) {
+    if (!reply.toolCalls.length) {
       if (ledger.finding) return done("concluded", turn);
       if (nudges++ >= 2) return done("no_finding", turn, "The model stopped without submitting a finding.");
-      messages.push({ role: "user", content: "Continue the investigation. Record gaps for evidence you cannot obtain, and finish by calling conclude." });
+      conversation.push({ role: "user", text: "Continue the investigation. Record gaps for evidence you cannot obtain, and finish by calling conclude." });
+      o.onTurn?.({ conversation, ledger, turn });
       continue;
     }
 
-    const results: BetaToolResultBlockParam[] = [];
+    const results: ToolResult[] = [];
     let concluded = false;
-    for (const u of uses) {
-      say(`→ ${u.name} ${JSON.stringify(u.input).slice(0, 160)}`);
-      ledger.log({ type: "tool_call", tool: u.name, input: u.input });
-      const r = await runTool(u.name, u.input, ctx);
-      ledger.log({ type: "tool_result", tool: u.name, ok: !r.isError, evidence: r.evidence, note: r.content.slice(0, 400) });
+    for (const c of reply.toolCalls) {
+      say(`→ ${c.name} ${JSON.stringify(c.input).slice(0, 160)}`);
+      ledger.log({ type: "tool_call", tool: c.name, input: c.inputError ? { unparsed: c.inputError } : c.input });
+      const r = c.inputError ? { content: `${c.inputError} Call ${c.name} again with valid JSON arguments.`, evidence: [], isError: true } : await runTool(c.name, c.input, ctx);
+      ledger.log({ type: "tool_result", tool: c.name, ok: !r.isError, evidence: r.evidence, note: r.content.slice(0, 400) });
       say(`  ${r.isError ? "✗" : "✓"} ${r.evidence.join(", ") || r.content.slice(0, 120)}`);
-      results.push({ type: "tool_result", tool_use_id: u.id, content: r.content, ...(r.isError ? { is_error: true } : {}) });
-      concluded ||= !!r.concluded;
+      results.push({ callId: c.id, name: c.name, content: r.content, isError: !!r.isError });
+      concluded ||= "concluded" in r && !!r.concluded;
     }
-    const content: BetaMessageParam["content"] = turn === maxTurns - 3 && !concluded
-      ? [...results, { type: "text", text: "Three turns remain. Record any remaining gaps and submit your finding with conclude." }]
-      : results;
-    messages.push({ role: "user", content });
+    conversation.push({ role: "tool", results, ...(turn === maxTurns - 3 && !concluded ? { note: "Three turns remain. Record any remaining gaps and submit your finding with conclude." } : {}) });
+    o.onTurn?.({ conversation, ledger, turn });
     if (concluded) return done("concluded", turn);
   }
   return done("turn_limit", maxTurns, `No accepted finding within ${maxTurns} turns.`);

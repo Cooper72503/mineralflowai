@@ -7,7 +7,7 @@
  * own. Reasoning tools write hypotheses, assessments, gaps, contradictions and
  * the conclusion to the ledger.
  */
-import type { BetaTool } from "@anthropic-ai/sdk/resources/beta/messages";
+import { validateArgs, type JsonSchema, type ToolSpec } from "./schema";
 import { fitArpsDecline, estimateEur } from "../trrc/decline-curve";
 import { oilInPlace, type VolumetricInputs } from "../engineering/volumetrics";
 import type { Input, SourceKind, Unit } from "../engineering/evidence";
@@ -33,13 +33,13 @@ export interface ToolContext {
 }
 
 export interface ToolOutcome { content: string; evidence: string[]; isError?: boolean; concluded?: boolean }
-interface ToolDef { spec: BetaTool; run(input: never, ctx: ToolContext): Promise<ToolOutcome> }
+interface ToolDef { spec: ToolSpec; run(input: never, ctx: ToolContext): Promise<ToolOutcome> }
 
-const obj = (properties: Record<string, unknown>) => ({ type: "object" as const, properties, required: Object.keys(properties), additionalProperties: false });
-const str = (description: string) => ({ type: "string", description });
-const strs = (description: string) => ({ type: "array", items: { type: "string" }, description });
-const int = (description: string) => ({ type: "integer", description });
-const grade = (description: string) => ({ type: "string", enum: ["high", "medium", "low"], description });
+const obj = (properties: Record<string, JsonSchema>): JsonSchema => ({ type: "object", properties, required: Object.keys(properties), additionalProperties: false });
+const str = (description: string): JsonSchema => ({ type: "string", description });
+const strs = (description: string): JsonSchema => ({ type: "array", items: { type: "string" }, description });
+const int = (description: string): JsonSchema => ({ type: "integer", description });
+const grade = (description: string): JsonSchema => ({ type: "string", enum: ["high", "medium", "low"], description });
 const fmtApi = (a: string) => a.replace(/^42(\d{3})(\d{5})$/, "42-$1-$2");
 const json = (v: unknown) => JSON.stringify(v);
 const err = (content: string): ToolOutcome => ({ content, evidence: [], isError: true });
@@ -60,8 +60,7 @@ function evidenceOf(ctx: ToolContext, id: string): EvidenceItem {
 // ─── Retrieval ────────────────────────────────────────────────────────────
 
 const findFields: ToolDef = {
-  spec: { name: "find_fields", description: "Search the TRRC well index (Mineral Finder county index) for field names in a county. Returns matching fields with their indexed well counts. Coverage: counties the index holds (currently Gaines).", strict: true,
-    input_schema: obj({ county: str("Texas county name, e.g. GAINES"), name_contains: str("Case-insensitive text the field name contains; empty for all fields") }) },
+  spec: { name: "find_fields", description: "Search the TRRC well index (Mineral Finder county index) for field names in a county. Returns matching fields with their indexed well counts. Coverage: counties the index holds (currently Gaines).",    parameters: obj({ county: str("Texas county name, e.g. GAINES"), name_contains: str("Case-insensitive text the field name contains; empty for all fields") }) },
   async run(i: { county: string; name_contains: string }, ctx) {
     const rows = await countyIndex(ctx, i.county);
     if (!rows.length) return err(`The well index holds no wells for ${i.county}.`);
@@ -74,8 +73,7 @@ const findFields: ToolDef = {
 };
 
 const listFieldWells: ToolDef = {
-  spec: { name: "list_field_wells", description: "List the wells TRRC assigns to a field (exact field name from find_fields): API, status, leases and location. Paged.", strict: true,
-    input_schema: obj({ county: str("County"), field: str("Exact field name"), offset: int("Rows to skip"), limit: int("Rows to return, at most 100") }) },
+  spec: { name: "list_field_wells", description: "List the wells TRRC assigns to a field (exact field name from find_fields): API, status, leases and location. Paged.",    parameters: obj({ county: str("County"), field: str("Exact field name"), offset: int("Rows to skip"), limit: int("Rows to return, at most 100") }) },
   async run(i: { county: string; field: string; offset: number; limit: number }, ctx) {
     const rows = (await countyIndex(ctx, i.county)).filter(r => r.field.toUpperCase() === i.field.toUpperCase());
     if (!rows.length) return err(`No wells are assigned to "${i.field}" in ${i.county}. Use find_fields for exact names.`);
@@ -98,8 +96,7 @@ const listFieldWells: ToolDef = {
 };
 
 const getCompletionRecords: ToolDef = {
-  spec: { name: "get_completion_records", description: "Retrieve and read a well's electronic TRRC completion filings (Form W-2/G-1, 2000s onward): depths, perforated intervals, formation tops, elevation, logs run, initial potential test, packet attachments. Paper-era wells have none on file.", strict: true,
-    input_schema: obj({ api10: str("10-digit API without dashes, e.g. 4216537711") }) },
+  spec: { name: "get_completion_records", description: "Retrieve and read a well's electronic TRRC completion filings (Form W-2/G-1, 2000s onward): depths, perforated intervals, formation tops, elevation, logs run, initial potential test, packet attachments. Paper-era wells have none on file.",    parameters: obj({ api10: str("10-digit API without dashes, e.g. 4216537711") }) },
   async run(i: { api10: string }, ctx) {
     if (!/^42\d{8}$/.test(i.api10)) return err("api10 must be 10 digits starting with 42.");
     const c = await ctx.adapters.completions(i.api10);
@@ -122,8 +119,7 @@ const getCompletionRecords: ToolDef = {
 };
 
 const getLeaseProduction: ToolDef = {
-  spec: { name: "get_lease_production", description: "Monthly lease production from the TRRC Production Data Query (online history begins 1993; lease-level, never allocated to wells). Returns a summary; the monthly series stays in the ledger for decline analysis.", strict: true,
-    input_schema: obj({ district: str("RRC district, e.g. 8A"), lease: str("RRC oil lease number") }) },
+  spec: { name: "get_lease_production", description: "Monthly lease production from the TRRC Production Data Query (online history begins 1993; lease-level, never allocated to wells). Returns a summary; the monthly series stays in the ledger for decline analysis.",    parameters: obj({ district: str("RRC district, e.g. 8A"), lease: str("RRC oil lease number") }) },
   async run(i: { district: string; lease: string }, ctx) {
     const p = await ctx.adapters.leaseProduction(i.lease, i.district);
     if (!p || !p.rows.length) {
@@ -144,8 +140,7 @@ const getLeaseProduction: ToolDef = {
 };
 
 const findScannedLogs: ToolDef = {
-  spec: { name: "find_scanned_logs", description: "Locate wells' TRRC survey sections and find historical scanned logs (USGS public release, 1918–2020) in those sections, with log type and depth range. Scans are raster images: MineralFlow cannot yet read curve values from them.", strict: true,
-    input_schema: obj({ api10s: strs("Wells (10-digit API) previously listed with list_field_wells") }) },
+  spec: { name: "find_scanned_logs", description: "Locate wells' TRRC survey sections and find historical scanned logs (USGS public release, 1918–2020) in those sections, with log type and depth range. Scans are raster images: MineralFlow cannot yet read curve values from them.",    parameters: obj({ api10s: strs("Wells (10-digit API) previously listed with list_field_wells") }) },
   async run(i: { api10s: string[] }, ctx) {
     const wells = i.api10s.map(a => ctx.wells.get(a)).filter((w): w is NonNullable<typeof w> => !!w);
     if (!wells.length) return err("None of these wells has been listed yet; call list_field_wells first so their locations are known.");
@@ -160,8 +155,7 @@ const findScannedLogs: ToolDef = {
 };
 
 const checkTrrcWellLogs: ToolDef = {
-  spec: { name: "check_trrc_well_logs", description: "Check which wells have log images on file with TRRC (public Well Logs index). TRRC serves these images only through a records portal that refuses scripted retrieval, so MineralFlow can report their existence but not read them.", strict: true,
-    input_schema: obj({ api10s: strs("Wells, 10-digit API") }) },
+  spec: { name: "check_trrc_well_logs", description: "Check which wells have log images on file with TRRC (public Well Logs index). TRRC serves these images only through a records portal that refuses scripted retrieval, so MineralFlow can report their existence but not read them.",    parameters: obj({ api10s: strs("Wells, 10-digit API") }) },
   async run(i: { api10s: string[] }, ctx) {
     const counts = await ctx.adapters.trrcLogIndex(i.api10s.map(a => a.slice(2)));
     const wells = i.api10s.map(a => ({ api10: a, logRecords: counts.get(a.slice(2)) ?? 0 }));
@@ -171,8 +165,7 @@ const checkTrrcWellLogs: ToolDef = {
 };
 
 const searchPublishedStudies: ToolDef = {
-  spec: { name: "search_published_studies", description: "Search MineralFlow's registry of verified published measurements (government and university reports, each hashed and page-cited) by field, formation, quantity or region. Also returns the DOE San Andres residual-oil-zone context for a Gaines field name. A regional or other-field value is an analog, not a measurement of this reservoir.", strict: true,
-    input_schema: obj({ terms: str("Words to match, e.g. 'Wichita Albany porosity' or a field name"), field_name: str("TRRC field name for the ROZ context lookup, or empty") }) },
+  spec: { name: "search_published_studies", description: "Search MineralFlow's registry of verified published measurements (government and university reports, each hashed and page-cited) by field, formation, quantity or region. Also returns the DOE San Andres residual-oil-zone context for a Gaines field name. A regional or other-field value is an analog, not a measurement of this reservoir.",    parameters: obj({ terms: str("Words to match, e.g. 'Wichita Albany porosity' or a field name"), field_name: str("TRRC field name for the ROZ context lookup, or empty") }) },
   async run(i: { terms: string; field_name: string }, ctx) {
     const words = i.terms.toUpperCase().split(/[\s,]+/).filter(w => w.length > 2);
     const hits = MEASUREMENTS.filter(m => {
@@ -220,8 +213,7 @@ function planeFit(pts: { x: number; y: number; z: number }[]) {
 }
 
 const structureFromTops: ToolDef = {
-  spec: { name: "structure_from_tops", description: "Structural analysis of a formation top from completion-filing evidence: subsea depth per well (filed elevation minus filed top depth), relief, and with three or more non-collinear wells a least-squares planar dip (ft/mile and down-dip azimuth) with RMS misfit. Coordinates come from the well index.", strict: true,
-    input_schema: obj({ formation: str("Text the formation-top name contains, e.g. 'WICHITA' or 'SAN ANDRES'"), completion_evidence: strs("Evidence ids from get_completion_records") }) },
+  spec: { name: "structure_from_tops", description: "Structural analysis of a formation top from completion-filing evidence: subsea depth per well (filed elevation minus filed top depth), relief, and with three or more non-collinear wells a least-squares planar dip (ft/mile and down-dip azimuth) with RMS misfit. Coordinates come from the well index.",    parameters: obj({ formation: str("Text the formation-top name contains, e.g. 'WICHITA' or 'SAN ANDRES'"), completion_evidence: strs("Evidence ids from get_completion_records") }) },
   async run(i: { formation: string; completion_evidence: string[] }, ctx) {
     const rows: { api10: string; evidence: string; elevationFt: number; datum: string; topTvdFt: number; subseaFt: number; x: number; y: number; lat: number; lng: number }[] = [];
     const skipped: string[] = [];
@@ -254,8 +246,7 @@ const structureFromTops: ToolDef = {
 };
 
 const fitProductionDecline: ToolDef = {
-  spec: { name: "fit_production_decline", description: "Fit an Arps decline to a lease's monthly oil history held in the ledger (from get_lease_production) and estimate the remaining volume to a 150 bbl/month limit. Lease-level, technical, not reserves.", strict: true,
-    input_schema: obj({ production_evidence: str("Evidence id from get_lease_production"), from_month: str("YYYY-MM to start the fit window, or empty for the whole online history") }) },
+  spec: { name: "fit_production_decline", description: "Fit an Arps decline to a lease's monthly oil history held in the ledger (from get_lease_production) and estimate the remaining volume to a 150 bbl/month limit. Lease-level, technical, not reserves.",    parameters: obj({ production_evidence: str("Evidence id from get_lease_production"), from_month: str("YYYY-MM to start the fit window, or empty for the whole online history") }) },
   async run(i: { production_evidence: string; from_month: string }, ctx) {
     const e = evidenceOf(ctx, i.production_evidence);
     const d = e.data as { monthly?: MonthlyProduction[]; lease?: string };
@@ -275,8 +266,7 @@ const UNITS: Record<string, Unit[]> = { area: ["acres"], net_pay: ["ft"], porosi
 const KIND: Record<string, SourceKind> = { search_published_studies: "published_study", get_completion_records: "well_log", get_lease_production: "production_record" };
 
 const oilInPlaceTool: ToolDef = {
-  spec: { name: "oil_in_place", description: "Volumetric oil in place (stb) with a low/central/high envelope, using MineralFlow's volumetric engine. Every input must cite ledger evidence that contains the value; the engine stops and lists what is missing rather than assume anything.", strict: true,
-    input_schema: obj({
+  spec: { name: "oil_in_place", description: "Volumetric oil in place (stb) with a low/central/high envelope, using MineralFlow's volumetric engine. Every input must cite ledger evidence that contains the value; the engine stops and lists what is missing rather than assume anything.",    parameters: obj({
       inputs: { type: "array", description: "One entry per input you have evidence for", items: obj({ name: { type: "string", enum: Object.keys(UNITS) }, evidence: str("Evidence id containing the value"), value: { type: "number" }, unit: str("acres, ft, fraction, percent or rb/stb") }) },
       saturation_basis: { type: "string", enum: ["initial", "present"], description: "Whether the saturation is the original one or a present-day measurement" },
     }) },
@@ -303,13 +293,12 @@ const oilInPlaceTool: ToolDef = {
 // ─── Reasoning record ─────────────────────────────────────────────────────
 
 const recordHypothesis: ToolDef = {
-  spec: { name: "record_hypothesis", description: "State a hypothesis about the reservoir and how the evidence could test it.", strict: true, input_schema: obj({ statement: str("The hypothesis"), test: str("What evidence would support or refute it") }) },
+  spec: { name: "record_hypothesis", description: "State a hypothesis about the reservoir and how the evidence could test it.", parameters: obj({ statement: str("The hypothesis"), test: str("What evidence would support or refute it") }) },
   async run(i: { statement: string; test: string }, ctx) { return { content: json({ hypothesis: ctx.ledger.hypothesis(i.statement, i.test) }), evidence: [] }; },
 };
 
 const updateHypothesis: ToolDef = {
-  spec: { name: "update_hypothesis", description: "Mark a hypothesis supported, refuted or unresolved, citing the evidence that decided it.", strict: true,
-    input_schema: obj({ id: str("Hypothesis id, e.g. H1"), status: { type: "string", enum: ["supported", "refuted", "unresolved"] }, evidence: strs("Evidence ids"), reason: str("Why") }) },
+  spec: { name: "update_hypothesis", description: "Mark a hypothesis supported, refuted or unresolved, citing the evidence that decided it.",    parameters: obj({ id: str("Hypothesis id, e.g. H1"), status: { type: "string", enum: ["supported", "refuted", "unresolved"] }, evidence: strs("Evidence ids"), reason: str("Why") }) },
   async run(i: { id: string; status: "supported" | "refuted" | "unresolved"; evidence: string[]; reason: string }, ctx) {
     if (!ctx.ledger.hasHypothesis(i.id)) return err(`${i.id} was never recorded.`);
     const unknown = i.evidence.filter(id => !ctx.ledger.evidence.has(id));
@@ -320,8 +309,7 @@ const updateHypothesis: ToolDef = {
 };
 
 const assessEvidence: ToolDef = {
-  spec: { name: "assess_evidence", description: "Grade one evidence item's relevance to the question and its reliability, with the reason. Evidence a finding relies on must be assessed.", strict: true,
-    input_schema: obj({ evidence: str("Evidence id"), relevance: grade("How directly it bears on the question"), reliability: grade("How trustworthy the source and value are"), reason: str("Why") }) },
+  spec: { name: "assess_evidence", description: "Grade one evidence item's relevance to the question and its reliability, with the reason. Evidence a finding relies on must be assessed.",    parameters: obj({ evidence: str("Evidence id"), relevance: grade("How directly it bears on the question"), reliability: grade("How trustworthy the source and value are"), reason: str("Why") }) },
   async run(i: { evidence: string; relevance: Grade; reliability: Grade; reason: string }, ctx) {
     const e = ctx.ledger.evidence.get(i.evidence);
     if (!e) return err(`${i.evidence} is not in the ledger.`);
@@ -332,8 +320,7 @@ const assessEvidence: ToolDef = {
 };
 
 const recordGap: ToolDef = {
-  spec: { name: "record_gap", description: "Record evidence the investigation needs but cannot obtain, the alternatives tried, and how its absence limits the conclusion.", strict: true,
-    input_schema: obj({ missing: str("What is missing"), why_needed: str("What it would establish"), alternatives_tried: str("What else was searched or used"), effect_on_conclusion: str("How the conclusion is limited") }) },
+  spec: { name: "record_gap", description: "Record evidence the investigation needs but cannot obtain, the alternatives tried, and how its absence limits the conclusion.",    parameters: obj({ missing: str("What is missing"), why_needed: str("What it would establish"), alternatives_tried: str("What else was searched or used"), effect_on_conclusion: str("How the conclusion is limited") }) },
   async run(i: { missing: string; why_needed: string; alternatives_tried: string; effect_on_conclusion: string }, ctx) {
     ctx.ledger.log({ type: "gap", missing: i.missing, why: i.why_needed, alternatives: i.alternatives_tried, effect: i.effect_on_conclusion });
     return { content: json({ recorded: true }), evidence: [] };
@@ -341,8 +328,7 @@ const recordGap: ToolDef = {
 };
 
 const recordContradiction: ToolDef = {
-  spec: { name: "record_contradiction", description: "Record evidence that disagrees, and how it is resolved or why it cannot be.", strict: true,
-    input_schema: obj({ evidence: strs("Evidence ids in conflict"), description: str("The disagreement"), resolution: str("How it is resolved, or why it remains open") }) },
+  spec: { name: "record_contradiction", description: "Record evidence that disagrees, and how it is resolved or why it cannot be.",    parameters: obj({ evidence: strs("Evidence ids in conflict"), description: str("The disagreement"), resolution: str("How it is resolved, or why it remains open") }) },
   async run(i: { evidence: string[]; description: string; resolution: string }, ctx) {
     const unknown = i.evidence.filter(id => !ctx.ledger.evidence.has(id));
     if (unknown.length) return err(`Unknown evidence: ${unknown.join(", ")}`);
@@ -360,8 +346,7 @@ function reliedOn(ids: string[], ctx: ToolContext): EvidenceItem[] {
 }
 
 const conclude: ToolDef = {
-  spec: { name: "conclude", description: "Submit the finding. Every claim must cite evidence ids; every number a claim states must appear in the evidence it cites; every retrieved evidence item a claim relies on (directly or through a calculation) must have been assessed. A rejected submission returns the problems to fix.", strict: true,
-    input_schema: obj({
+  spec: { name: "conclude", description: "Submit the finding. Every claim must cite evidence ids; every number a claim states must appear in the evidence it cites; every retrieved evidence item a claim relies on (directly or through a calculation) must have been assessed. A rejected submission returns the problems to fix.",    parameters: obj({
       finding: str("The independently derived finding, in one or two sentences"),
       claims: { type: "array", items: obj({ statement: str("One supported statement"), evidence: strs("Evidence ids supporting it") }) },
       uncertainty: str("How certain the finding is and why"),
@@ -383,11 +368,13 @@ const conclude: ToolDef = {
 export const TOOLS: readonly ToolDef[] = [findFields, listFieldWells, getCompletionRecords, getLeaseProduction, findScannedLogs, checkTrrcWellLogs, searchPublishedStudies,
   structureFromTops, fitProductionDecline, oilInPlaceTool, recordHypothesis, updateHypothesis, assessEvidence, recordGap, recordContradiction, conclude];
 
-export const toolSpecs = (): BetaTool[] => TOOLS.map(t => t.spec);
+export const toolSpecs = (): ToolSpec[] => TOOLS.map(t => t.spec);
 
 export async function runTool(name: string, input: unknown, ctx: ToolContext): Promise<ToolOutcome> {
   const t = TOOLS.find(x => x.spec.name === name);
-  if (!t) return err(`Unknown tool ${name}.`);
+  if (!t) return err(`Unknown tool ${name}. Available: ${TOOLS.map(x => x.spec.name).join(", ")}.`);
+  const problems = validateArgs(t.spec.parameters, input);
+  if (problems.length) return err(`Invalid arguments for ${name}: ${problems.join("; ")}. Call it again with arguments that match its schema.`);
   try { return await t.run(input as never, ctx); }
   catch (e) { return err(`${name} failed: ${e instanceof Error ? e.message : String(e)}`); }
 }
