@@ -44,7 +44,7 @@ describe("Anthropic adapter (benchmark option)", () => {
       { role: "tool", results: [{ callId: "tu_1", name: "find_fields", content: "boom", isError: true }] }]));
     expect(sent[1].messages[1].content).toEqual(response.content);
     expect(sent[1].messages[2].content).toEqual([{ type: "tool_result", tool_use_id: "tu_1", content: "boom", is_error: true }]);
-    expect(sent[0].tools![0]).toMatchObject({ name: "find_fields", input_schema: tools[0].parameters, strict: true });
+    expect(sent[0].tools![0]).toEqual({ name: "find_fields", description: tools[0].description, input_schema: tools[0].parameters });
   });
   it("continues a conversation another provider started, rebuilding its turns from MineralFlow's record", async () => {
     const sent: MessageCreateParamsNonStreaming[] = [];

@@ -41,7 +41,9 @@ export function anthropicModel(o: AnthropicOptions = {}): ReasoningModel {
     provider: PROVIDER, id,
     async next(req: ModelRequest): Promise<ModelReply> {
       if (!create) { const client = new Anthropic(); create = params => client.beta.messages.create(params); }
-      const tools: BetaTool[] = req.tools.map(t => ({ name: t.name, description: t.description, input_schema: t.parameters as BetaTool["input_schema"], strict: true }));
+      // Not strict: the API refuses a grammar compiled from all the investigator's tools, and
+      // MineralFlow validates every argument set itself (schema.ts), so strict mode adds nothing.
+      const tools: BetaTool[] = req.tools.map(t => ({ name: t.name, description: t.description, input_schema: t.parameters as BetaTool["input_schema"] }));
       const res = await create({
         model: id, max_tokens: req.maxOutputTokens,
         betas: ["server-side-fallback-2026-07-01"], fallbacks: "default",
