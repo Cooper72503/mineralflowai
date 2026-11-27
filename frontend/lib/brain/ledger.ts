@@ -45,8 +45,14 @@ export interface EvidenceItem {
 export type Basis = "measured" | "reported" | "published" | "calculated" | "inferred" | "assumption";
 /** A number a claim states, bound to the exact evidence field it comes from. */
 export interface Quantity { value: number; unit: string; evidence: string; path: string }
-export interface Claim { statement: string; basis: Basis; scope: Level; quantities: Quantity[]; evidence: string[]; reasoning: string }
-export interface Finding { question: string; finding: string; claims: Claim[]; uncertainty: string; limitations: string[]; furtherResearch: string[] }
+/**
+ * standing: established (direct evidence), interpretation (inferred from evidence) or hypothesis (proposed, not
+ * demonstrated). hypothesis names the recorded hypothesis the claim states or rests on.
+ */
+export interface Claim { statement: string; basis: Basis; scope: Level; quantities: Quantity[]; evidence: string[]; reasoning: string; standing?: "established" | "interpretation" | "hypothesis"; hypothesis?: string }
+export type Recommendation = "pursue" | "investigate_further" | "reject" | "not_applicable";
+export interface Finding { question: string; finding: string; claims: Claim[]; uncertainty: string; limitations: string[]; furtherResearch: string[];
+  recommendation?: Recommendation; recommendationReasoning?: string; recommendationClaims?: number[]; nextSteps?: string[] }
 
 export type Entry =
   | { seq: number; at: string; type: "question"; text: string }
@@ -57,7 +63,8 @@ export type Entry =
   | { seq: number; at: string; type: "hypothesis"; id: string; statement: string; test: string }
   | { seq: number; at: string; type: "hypothesis_update"; id: string; status: "supported" | "refuted" | "unresolved"; evidence: string[]; reason: string }
   | { seq: number; at: string; type: "assessment"; evidence: string; relevance: Grade; reliability: Grade; reason: string }
-  | { seq: number; at: string; type: "gap"; missing: string; why: string; alternatives: string; effect: string }
+  | { seq: number; at: string; type: "gap"; missing: string; why: string; alternatives: string; effect: string; toolsTried?: string[] }
+  | { seq: number; at: string; type: "step_declined"; step: string; reason: string }
   | { seq: number; at: string; type: "contradiction"; evidence: string[]; description: string; resolution: string }
   | { seq: number; at: string; type: "conclusion_rejected"; problems: string[] }
   | { seq: number; at: string; type: "finding"; finding: Finding }
@@ -120,6 +127,7 @@ export function statedNumbers(sentence: string): NumberUse[] {
   for (const m of sentence.matchAll(/(?<![A-Za-z\d.-])-?\d[\d,]*(?:\.\d+)?/g)) {
     const raw = m[0].replace(/,$/, ""), after = sentence.slice((m.index ?? 0) + raw.length);
     if (/^[A-Za-z]-?\d/.test(after) || /^-\d/.test(after)) continue; // part of an identifier such as 42-165-37711 or 8A-60509
+    if (/^\d{8,}$/.test(raw)) continue; // an API (4216538158), API8 or TRRC field number, not a quantity
     const decimals = raw.split(".")[1]?.length ?? 0;
     const scale = SCALE.find(([re]) => re.test(after))?.[1] ?? 1;
     const value = Number(raw.replace(/,/g, "")) * scale;
@@ -141,7 +149,8 @@ export function valueAt(data: unknown, path: string): unknown {
 }
 
 const UNIT_ALIASES: Record<string, string> = { feet: "ft", foot: "ft", "ft/mi": "ft/mile", "feet/mile": "ft/mile", degrees: "deg", degree: "deg", "°": "deg", barrels: "bbl", "bbl/mo": "bbl/month",
-  "percent": "%", "pct": "%", "%/yr": "%/year", "%/y": "%/year", "fraction": "fraction", "v/v": "fraction", "miles": "mi", "mile": "mi", "acre": "acres", "mcf/d": "mcf/day", "bopd": "bbl/day", "bbl/d": "bbl/day" };
+  "percent": "%", "pct": "%", "%/yr": "%/year", "%/y": "%/year", "fraction": "fraction", "v/v": "fraction", "miles": "mi", "mile": "mi", "acre": "acres", "mcf/d": "mcf/day", "bopd": "bbl/day", "bbl/d": "bbl/day",
+  wells: "count", well: "count", wellbores: "count", tests: "count", filings: "count", records: "count", picks: "count", months: "count", number: "count", "#": "count" };
 export const normUnit = (u: string) => { const s = u.trim().toLowerCase().replace(/\s+/g, ""); return UNIT_ALIASES[s] ?? s; };
 export const unitOf = (e: EvidenceItem, path: string) => e.units[path.replace(/\[\d+\]/g, "[]")];
 

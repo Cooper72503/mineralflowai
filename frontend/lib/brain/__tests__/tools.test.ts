@@ -1,0 +1,183 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import { categorize, parseFieldSearch, parseWellboreTable, wellboreResultCount, type GisWell } from "../../geology/discovery/trrc-wells";
+import { Ledger, statedNumbers } from "../ledger";
+import { feasibleStepsRemaining, qualitativeProblems, recommendationProblems, type ClaimV2 } from "../gates";
+import { runTool, type BrainAdapters, type ToolContext } from "../tools";
+import { fPValue, spearman } from "../tools-analysis";
+import type { WellSources } from "../tool-kit";
+import { normalizeApi, questionFor } from "../requests";
+
+const fixture = (f: string) => readFileSync(path.join(__dirname, "../../geology/discovery/__tests__/fixtures", f), "utf8");
+
+describe("statewide TRRC well sources", () => {
+  it("reads the Wellbore Query grid without lease names, and the field search answer", () => {
+    const html = fixture("ewa-wellbore-165-00002.html");
+    const rows = parseWellboreTable(html);
+    expect(wellboreResultCount(html)).toBe(5);
+    expect(rows).toHaveLength(5);
+    expect(rows[0]).toEqual({ api10: "4216500002", district: "8A", leaseNumber: "60717", wellNumber: "46W", field: "SEMINOLE, EAST (SAN ANDRES)", operator: 'BLOCK "T" PETROLEUM, INC.', county: "GAINES", onSchedule: true, apiDepthFt: 5556 });
+    expect(JSON.stringify(rows)).not.toMatch(/UNIT"/); // lease names are dropped
+    expect(parseFieldSearch('<rrcResponse type="queryContent"> <FieldVO FldNm_OgFld="TEX-MEX, SE. (WICHITA ALBANY)" FldNmbr_OgFld="89010700"/> </rrcResponse>')).toEqual([{ name: "TEX-MEX, SE. (WICHITA ALBANY)", number: "89010700" }]);
+  });
+  it("maps TRRC map symbols to categories", () => {
+    expect(["Oil Well", "Dry Hole", "Plugged Oil Well", "Plugged Oil / Gas Well", "Injection / Disposal from Oil", "Permitted Location", "Shut-In Oil", "Gas Well", "Canceled / Abandoned Location"].map(categorize))
+      .toEqual(["oil", "dry", "plugged_oil", "plugged_oil_gas", "injection", "location_only", "shut_in", "gas", "location_only"]);
+  });
+  it("normalizes API input and builds the product's questions", () => {
+    expect(["42-165-00002", "4216500002", "165-00002", "16500002"].map(normalizeApi)).toEqual(Array(4).fill("4216500002"));
+    expect(normalizeApi("12345")).toBeNull();
+    const q = questionFor({ kind: "prospect", api10: "4216500002", finderRunId: "r", screening: { field: "SEMINOLE, EAST (SAN ANDRES)", score: 65 } });
+    expect(q).toMatch(/API 42-165-00002[\s\S]*bypassed pay[\s\S]*pursue, investigate further, or reject[\s\S]*context to verify, not evidence/);
+  });
+  it("does not treat an API number or field number as a stated quantity", () => {
+    expect(statedNumbers("In well 4216538158 (field 89010700) the top is at 7,386 ft").filter(n => !n.exempt).map(n => n.value)).toEqual([7386]);
+  });
+});
+
+// ─── a synthetic field for the calculation tools ──────────────────────────
+const LAT = 31.9, LNG = -102.3, MI_LAT = 364_000 / 5280, MI_LNG = MI_LAT * Math.cos((LAT * Math.PI) / 180);
+const at = (xMi: number, yMi: number) => ({ lat: LAT + yMi / MI_LAT, lng: LNG + xMi / MI_LNG });
+type Spec = { api10: string; x: number; y: number; elev: number; datum: string; tops: [string, number][]; perfs?: [number, number][]; test?: { oil: number; water: number; date?: string } ; td?: number };
+
+function ctxWith(specs: Spec[], sources?: Partial<WellSources>): ToolContext {
+  const ledger = new Ledger(() => "2026-11-27T00:00:00Z");
+  const ctx: ToolContext = { ledger, adapters: { wellIndex: async () => [], surveyCell: async () => null, completions: async () => ({ api10: "", status: "none_on_file", detail: "", filings: [] }), leaseProduction: async () => null, usgsIndex: async () => null, trrcLogIndex: async () => new Map(), begAllowed: false, ...(sources ? { wells: sources as WellSources } : {}) } as BrainAdapters, question: "What traps the reservoir?", wells: new Map(), cache: {} };
+  for (const s of specs) {
+    const p = at(s.x, s.y);
+    ctx.wells.set(s.api10, { api10: s.api10, ...p, status: "oil", county: "ECTOR", field: "F", leases: [] });
+    ledger.addEvidence({ tool: "get_completion_records", kind: "record", units: { "elevation.ft": "ft", "formationTops[].tvdFt": "ft" }, summary: `W-2 ${s.api10}`, source: { label: "W-2" }, scope: { level: "well", subject: s.api10 },
+      data: { api10: s.api10, elevation: { ft: s.elev, datum: s.datum }, filedOn: s.test?.date ?? "2015-01-01", totalDepthTvdFt: s.td ?? null, formationTops: s.tops.map(([formation, tvdFt]) => ({ formation, tvdFt })), perforations: (s.perfs ?? []).map(([fromFt, toFt]) => ({ fromFt, toFt })), potentialTest: s.test ? { oilBopd: s.test.oil, waterBwpd: s.test.water, gasMcfd: null, testedOn: s.test.date ?? null } : null } });
+  }
+  return ctx;
+}
+const ids = (n: number) => Array.from({ length: n }, (_, i) => `E${i + 1}`);
+const out = async (ctx: ToolContext, tool: string, input: unknown) => { const r = await runTool(tool, input, ctx); if (r.isError) throw Error(r.content); return JSON.parse(r.content); };
+
+describe("structure with datum normalization, uncertainty and a closure test", () => {
+  // A plane rising 20 ft/mile to the west; ground-datum wells read 15 ft deep (depths measured from an unrecorded rig floor).
+  const grid: [number, number][] = [[0, 0], [1, 0], [2, 0], [0, 1], [1, 1], [2, 1], [0, 2], [1, 2], [2, 2]];
+  const plane = (x: number, y: number) => -4000 - 20 * x + 0 * y;
+  const specs: Spec[] = grid.map(([x, y], k) => { const ground = k % 2 === 0; const sub = plane(x, y) - (ground ? 15 : 0); return { api10: `42135000${String(k).padStart(2, "0")}`, x, y, elev: 3000, datum: ground ? "GL" : "RKB", tops: [["SAN ANDRES", 3000 - sub]] }; });
+  it("estimates the ground-vs-rig offset from the data, normalizes, and reports dip with its standard error", async () => {
+    const ctx = ctxWith(specs);
+    const s = await out(ctx, "structure_from_tops", { formation: "SAN ANDRES", completion_evidence: ids(9) });
+    expect(s.datum.applied).toBe(true);
+    expect(s.datum.offsetFt).toBeCloseTo(-15, 0);
+    expect(s.plane.dipFtPerMile).toBeCloseTo(20, 0);
+    expect(s.plane.downDipAzimuthDeg).toBe(90);
+    expect(s.plane.rmsMisfitFt).toBeLessThan(1);
+    expect(s.leaveOneOut.dipMinFtPerMile).toBeCloseTo(20, 0);
+    expect(s.quadratic.betterThanPlane).toBe(false);
+  });
+  it("finds a closure when the tops form a dome inside the wells", async () => {
+    const dome = (x: number, y: number) => -4000 - 30 * ((x - 1) ** 2 + (y - 1) ** 2) + 5 * x;
+    const ctx = ctxWith(grid.map(([x, y], k) => ({ api10: `42135001${String(k).padStart(2, "0")}`, x, y, elev: 3000, datum: "RKB", tops: [["SAN ANDRES", 3000 - dome(x, y)]] as [string, number][] })));
+    const s = await out(ctx, "structure_from_tops", { formation: "SAN ANDRES", completion_evidence: ids(9) });
+    expect(s.quadratic.betterThanPlane).toBe(true);
+    expect(s.quadratic.crest.insideWells).toBe(true);
+    expect(s.quadratic.closure.present).toBe(true);
+    expect(s.quadratic.closure.amplitudeFt).toBeGreaterThan(20);
+  });
+  it("computes F-test p-values and Spearman correlations", () => {
+    expect(fPValue(10, 3, 10)).toBeLessThan(0.01);
+    expect(fPValue(0.5, 3, 10)).toBeGreaterThan(0.5);
+    expect(spearman([1, 2, 3, 4, 5], [5, 4, 3, 2, 1])).toBe(-1);
+    expect(spearman([1, 2, 3], [1, 2, 3])).toBeNull();
+  });
+});
+
+describe("pick reconciliation, test rates, interval inventory and edge wells", () => {
+  // Six wells pick the top on one convention; two pick the base (200 ft deeper) under the same name.
+  const pickSpecs: Spec[] = Array.from({ length: 8 }, (_, k) => {
+    const x = k % 4, y = Math.floor(k / 4), top = 7000 + 10 * x, deep = k >= 6;
+    return { api10: `42165002${String(k).padStart(2, "0")}`, x, y, elev: 3500, datum: "RKB", tops: deep ? [["WICHITA ALBANY", top + 200]] : [["WICHITA ALBANY", top], ["BASE WICHITA ALBANY", top + 200]],
+      perfs: [[top + 50, top + 150]], test: { oil: 100, water: 20 + 60 * x, date: `20${10 + k}-06-01` } };
+  });
+  it("flags picks on another convention and names the top they behave like", async () => {
+    const r = await out(ctxWith(pickSpecs), "reconcile_formation_picks", { formation: "WICHITA ALBANY", completion_evidence: ids(8) });
+    expect(r.conforming.count).toBe(6);
+    expect(r.outliers.map((o: { api10: string }) => o.api10)).toEqual(["4216500206", "4216500207"]);
+    expect(r.outliers[0].behavesLike.name).toBe("BASE WICHITA ALBANY");
+    expect(r.isopachs[0]).toMatchObject({ upper: "WICHITA ALBANY", lower: "BASE WICHITA ALBANY", meanFt: 200 });
+  });
+  it("relates water cut to structural position", async () => {
+    const ctx = ctxWith(pickSpecs.slice(0, 6));
+    await out(ctx, "structure_from_tops", { formation: "WICHITA ALBANY", completion_evidence: ids(6) });
+    const t = await out(ctx, "analyze_test_rates", { completion_evidence: ids(6), structure_evidence: "E7" });
+    expect(t.tests).toBe(6);
+    expect(t.stats.waterCutVsStructuralElevation.rho).toBeLessThan(-0.8); // wetter down-dip (east)
+    expect(t.stats.waterCutVsStructuralElevation.significantAt95).toBe(true);
+  });
+  it("lists behind-pipe and deeper candidates for a subject well", async () => {
+    const ctx = ctxWith([
+      { api10: "4216500300", x: 0, y: 0, elev: 3500, datum: "KB", tops: [["SAN ANDRES", 4500], ["GLORIETA", 5800], ["CLEARFORK", 6200]], perfs: [[4520, 4600]], test: { oil: 30, water: 300 }, td: 6400 },
+      { api10: "4216500301", x: 1, y: 0, elev: 3500, datum: "KB", tops: [["SAN ANDRES", 4500], ["GLORIETA", 5800], ["CLEARFORK", 6200]], perfs: [[6250, 6350]], test: { oil: 80, water: 40 } },
+      { api10: "4216500302", x: 0, y: 1, elev: 3500, datum: "KB", tops: [["SAN ANDRES", 4500], ["CLEARFORK", 6200], ["WICHITA ALBANY", 7000]], perfs: [[7050, 7150]], test: { oil: 60, water: 20 } },
+    ]);
+    const r = await out(ctx, "interval_inventory", { completion_evidence: ids(3), subject_api10: "4216500300", subject_lookup_evidence: "" });
+    expect(r.subject.behindPipeCandidates.map((c: { formation: string }) => c.formation)).toEqual(["CLEARFORK"]);
+    expect(r.subject.deeperUndevelopedCandidates).toEqual(["WICHITA ALBANY"]);
+  });
+  it("finds wells around a field with statewide sources and places them on structure", async () => {
+    const field: Spec[] = Array.from({ length: 6 }, (_, k) => ({ api10: `42165005${String(k).padStart(2, "0")}`, x: k % 3, y: Math.floor(k / 3), elev: 3500, datum: "RKB", tops: [["WICHITA ALBANY", 7000 + 40 * (k % 3)]] }));
+    const sources: Partial<WellSources> = {
+      searchFields: async () => [{ name: "TEST (WICHITA ALBANY)", number: "12345678" }],
+      countyCode: async () => "165",
+      fieldWells: async () => ({ rows: field.map(s => ({ api10: s.api10, district: "8A", leaseNumber: "1", wellNumber: "1", field: "TEST (WICHITA ALBANY)", operator: "OP", county: "GAINES", onSchedule: true, apiDepthFt: 7500 })), reported: 6 }),
+      locate: async apis => new Map(apis.map(a => { const s = field.find(f => f.api10 === a)!; return [a, { api10: a, ...at(s.x, s.y), symbol: "Oil Well", category: "oil", locationSource: null, layer: 1 } as GisWell]; })),
+      inBox: async () => [{ api10: "4216599901", ...at(-0.5, 0.5), symbol: "Dry Hole", category: "dry", locationSource: null, layer: 1 }, { api10: "4216599902", ...at(2.6, 0.5), symbol: "Oil Well", category: "oil", locationSource: null, layer: 1 }] as GisWell[],
+      wellbore: async () => [],
+    };
+    const ctx = ctxWith(field, sources);
+    const around = await out(ctx, "find_wells_around_field", { county: "GAINES", field: "TEST (WICHITA ALBANY)", buffer_miles: 1, with_fields: 0 });
+    expect(around.outsideWells).toBe(2);
+    const s = await out(ctx, "structure_from_tops", { formation: "WICHITA ALBANY", completion_evidence: ids(6) });
+    const edge = await out(ctx, "classify_edge_wells", { around_evidence: around.evidence, structure_evidence: s.evidence });
+    expect(edge.wells.find((w: { api10: string }) => w.api10 === "4216599901").position).toBe("updip");   // west, where the top is shallower
+    expect(edge.wells.find((w: { api10: string }) => w.api10 === "4216599902").position).toBe("downdip");
+  });
+});
+
+describe("qualitative, standing and recommendation gates", () => {
+  const ledger = new Ledger();
+  const w2 = ledger.addEvidence({ tool: "get_completion_records", kind: "record", units: { "formationTops[].tvdFt": "ft" }, summary: "W-2", source: { label: "W-2" }, scope: { level: "well", subject: "4216538158" }, data: { formationTops: [{ formation: "TOP WICHITA ALBANY ANHYDRITE", tvdFt: 7386 }] } });
+  const ok = (over: Partial<ClaimV2>): ClaimV2 => ({ statement: "", basis: "reported", scope: "well", quantities: [], evidence: [w2.id], reasoning: "", standing: "established", ...over });
+  it("requires lithology and age words to be in the cited evidence", () => {
+    const p = qualitativeProblems([ok({ statement: "The well reached an anhydrite top." }), ok({ statement: "The pay is a Leonardian carbonate." })], "x", ledger).join(" ");
+    expect(p).not.toMatch(/"anhydrite"/);
+    expect(p).toMatch(/states "Leonardian", which no evidence it cites contains/);
+    expect(p).toMatch(/states "carbonate", which no evidence it cites contains/);
+  });
+  it("keeps interpretations in inferred claims, and the finding sentence within the claims", () => {
+    const p = qualitativeProblems([ok({ statement: "The field is a homocline with no closure." })], "A stratigraphic trap holds the oil.", ledger).join(" ");
+    expect(p).toMatch(/marked reported but uses the interpretive term "homocline"/);
+    expect(p).toMatch(/The finding sentence states "stratigraphic trap", which no claim states/);
+    expect(qualitativeProblems([ok({ statement: "The field is a homocline with no closure.", basis: "inferred", standing: "interpretation", reasoning: "Eight tops fit one plane with small misfit." })], "The field is a homocline.", ledger)).toEqual([]);
+  });
+  it("ties claim standing to basis and to the state of the hypothesis", () => {
+    const L = new Ledger(); const e = L.addEvidence({ ...w2, id: undefined } as never); L.hypothesis("Updip porosity loss seals the trap.", "logs");
+    const p = qualitativeProblems([{ statement: "Updip porosity loss seals the trap.", basis: "inferred", scope: "field", quantities: [], evidence: [e.id], reasoning: "No closure is resolvable on the structure.", standing: "interpretation", hypothesis: "H1" },
+      { statement: "The top is at 7,386 ft.", basis: "inferred", scope: "well", quantities: [], evidence: [e.id], reasoning: "Read from the filing directly.", standing: "established" }], "x", L).join(" ");
+    expect(p).toMatch(/rests on H1, which is untested; its standing must be hypothesis/);
+    expect(p).toMatch(/is established but its basis is inferred/);
+  });
+  it("holds a recommendation to the claims it rests on", () => {
+    const ctx = { request: { kind: "well", api10: "4216500002" } } as ToolContext;
+    const hyp: ClaimV2 = ok({ basis: "inferred", standing: "hypothesis", hypothesis: "H1", reasoning: "r".repeat(30) });
+    expect(recommendationProblems({ recommendation: "pursue", reasoning: "Offsets produce from an interval this well penetrated and never completed.", claims: [1] }, [hyp], ctx).join(" ")).toMatch(/cannot rest on hypotheses alone/);
+    expect(recommendationProblems({ recommendation: "not_applicable", reasoning: "x".repeat(50) }, [], ctx).join(" ")).toMatch(/recommend pursue, investigate_further or reject/);
+    expect(recommendationProblems({ recommendation: "investigate_further", reasoning: "x".repeat(50), nextSteps: [] }, [], ctx).join(" ")).toMatch(/list the specific next steps/);
+  });
+  it("lists feasible steps not yet taken, and drops the ones declined", async () => {
+    const ctx = ctxWith(Array.from({ length: 3 }, (_, k) => ({ api10: `421650040${k}`, x: k, y: 0, elev: 3500, datum: "KB", tops: [["SAN ANDRES", 4500]] as [string, number][], test: { oil: 10, water: 10 } })));
+    ctx.request = { kind: "well", api10: "4216500400" };
+    const steps = feasibleStepsRemaining(ctx).map(s => s.id);
+    expect(steps).toEqual(expect.arrayContaining(["published_studies", "well_logs", "structure", "test_rates", "subject_lookup", "offsets", "interval_inventory", "production"]));
+    await out(ctx, "decline_step", { step: "production", reason: "The subject's leases were consolidated into a unit with no online history." });
+    expect(feasibleStepsRemaining(ctx).map(s => s.id)).not.toContain("production");
+    const gap = await runTool("record_gap", { missing: "Logs", why_needed: "Porosity", tools_tried: ["find_scanned_logs"], alternatives_tried: "none", effect_on_conclusion: "e" }, ctx);
+    expect(gap.isError && gap.content).toMatch(/lists tools this investigation has not called: find_scanned_logs/);
+  });
+});

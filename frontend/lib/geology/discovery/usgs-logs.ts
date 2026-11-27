@@ -16,7 +16,17 @@ export const USGS_LOG_RELEASE = {
   indexFile: "Log_Scan_Database.csv",
 } as const;
 
-export interface UsgsLogRow { scanId: string; county: string; wellName: string; owner: string; recorded: string | null; category: string; type: string; topFt: number | null; bottomFt: number | null; totalDepthFt: number | null; kbFt: number | null; section: string | null; block: string | null; survey: string | null; location: string; archive: string; row: number }
+/**
+ * MineralFlow's archived copy of the release's index (Log_Scan_Database.csv), retrieved from ScienceBase on
+ * 2026-11-23. Used when ScienceBase is unreachable (since late November 2026 it answers scripted requests with a
+ * bot challenge, which MineralFlow does not work around). The scans themselves remain on the release's public S3
+ * archive. SHA-256 of the uncompressed CSV below.
+ */
+export const ARCHIVED_INDEX = { file: "data/usgs-log-index.csv.gz", sha256: "dcebc193fb536c616d27cd5e803ffdba27d067f067b387ef7dcef5104d01feeb", retrieved: "2026-11-23" } as const;
+/** Public S3 location of a county archive in the release. */
+export const archiveUrl = (name: string) => `https://prod-is-usgs-sb-prod-publish.s3.amazonaws.com/${USGS_LOG_RELEASE.itemId}/${name}.zip`;
+
+export interface UsgsLogRow { scanId: string; county: string; wellName: string; owner: string; recorded: string | null; category: string; type: string; topFt: number | null; bottomFt: number | null; totalDepthFt: number | null; kbFt: number | null; dfFt?: number | null; glFt?: number | null; lat?: number | null; lng?: number | null; section: string | null; block: string | null; survey: string | null; location: string; archive: string; row: number }
 export interface SurveyCell { survey: string; block: string; section: string }
 
 /** "W. T. RR.", "WTRR", "WT RR CO", "W.T.R.R. Co." → "WTRR". */
@@ -39,10 +49,11 @@ export function parseUsgsIndex(text: string): UsgsLogRow[] {
   const [head, ...body] = csvRows(text.replace(/^﻿/, ""));
   const col = (n: string) => { const i = head.indexOf(n); if (i < 0) throw Error(`USGS index lacks the ${n} column; its layout changed.`); return i; };
   const ix = Object.fromEntries(["county_scan_id", "County", "Well_Name", "Owner", "Record_Date", "Log_Category", "Log_Type", "Top_Depth", "Bottom_Depth", "Well_Total_Depth", "Elev_KB", "Survey_Section", "Survey_Block", "Survey_Name", "Location_Of_Well", "Scan_File_Location"].map(n => [n, col(n)]));
-  const val = (r: string[], n: string) => { const v = (r[ix[n]] ?? "").trim(); return v === "" || v === "-999" ? null : v; };
+  for (const n of ["Elev_DF", "Elev_GL", "Latitude", "Longitude"]) { const i = head.indexOf(n); if (i >= 0) ix[n] = i; }
+  const val = (r: string[], n: string) => { if (ix[n] === undefined) return null; const v = (r[ix[n]] ?? "").trim(); return v === "" || v === "-999" ? null : v; };
   const n = (r: string[], k: string) => { const v = Number(val(r, k)); return Number.isFinite(v) && val(r, k) !== null ? v : null; };
   return body.filter(r => r.length > 1).map((r, i) => ({ scanId: val(r, "county_scan_id") ?? "", county: val(r, "County") ?? "", wellName: val(r, "Well_Name") ?? "", owner: val(r, "Owner") ?? "", recorded: val(r, "Record_Date"),
-    category: val(r, "Log_Category") ?? "", type: val(r, "Log_Type") ?? "", topFt: n(r, "Top_Depth"), bottomFt: n(r, "Bottom_Depth"), totalDepthFt: n(r, "Well_Total_Depth"), kbFt: n(r, "Elev_KB"),
+    category: val(r, "Log_Category") ?? "", type: val(r, "Log_Type") ?? "", topFt: n(r, "Top_Depth"), bottomFt: n(r, "Bottom_Depth"), totalDepthFt: n(r, "Well_Total_Depth"), kbFt: n(r, "Elev_KB"), dfFt: n(r, "Elev_DF"), glFt: n(r, "Elev_GL"), lat: n(r, "Latitude"), lng: n(r, "Longitude"),
     section: val(r, "Survey_Section"), block: val(r, "Survey_Block"), survey: val(r, "Survey_Name"), location: val(r, "Location_Of_Well") ?? "", archive: val(r, "Scan_File_Location") ?? "", row: i + 2 }));
 }
 

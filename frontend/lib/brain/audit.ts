@@ -13,7 +13,8 @@ export function auditMarkdown(r: InvestigationResult): string {
 
   if (f) {
     lines.push("## Finding", "", f.finding, "", "### Claims, their basis and their evidence", "", "Basis: reported = operator-filed record or index; published = verified study; calculated = MineralFlow calculation; measured = direct measurement; inferred = interpretation (reasoning stated).", "");
-    f.claims.forEach((c, i) => lines.push(`${i + 1}. ${c.basis}, ${c.scope}: ${c.statement}${c.quantities.length ? ` — bound values: ${c.quantities.map(q => `${q.evidence} ${q.path} = ${q.value} ${q.unit}`).join("; ")}` : ""} — evidence ${c.evidence.map(id => `[${id}]`).join(" ")}${c.reasoning ? ` — reasoning: ${c.reasoning}` : ""}`));
+    f.claims.forEach((c, i) => lines.push(`${i + 1}. ${c.basis}, ${c.scope}${c.standing ? `, ${c.standing}` : ""}${c.hypothesis ? ` (${c.hypothesis})` : ""}: ${c.statement}${c.quantities.length ? ` — bound values: ${c.quantities.map(q => `${q.evidence} ${q.path} = ${q.value} ${q.unit}`).join("; ")}` : ""} — evidence ${c.evidence.map(id => `[${id}]`).join(" ")}${c.reasoning ? ` — reasoning: ${c.reasoning}` : ""}`));
+    if (f.recommendation) lines.push("", `**Recommendation: ${f.recommendation.replace(/_/g, " ")}.** ${f.recommendationReasoning ?? ""}${f.recommendationClaims?.length ? ` (rests on claims ${f.recommendationClaims.join(", ")})` : ""}`, ...(f.nextSteps?.length ? ["", "**Next steps**", "", ...f.nextSteps.map(x => `- ${x}`)] : []));
     lines.push("", `**Uncertainty.** ${f.uncertainty}`, "", "**Limitations**", "", ...f.limitations.map(x => `- ${x}`), "", "**Further research**", "", ...f.furtherResearch.map(x => `- ${x}`), "");
   } else lines.push("## Finding", "", "No finding was accepted.", "");
 
@@ -23,7 +24,9 @@ export function auditMarkdown(r: InvestigationResult): string {
   const hyp = of("hypothesis"), upd = of("hypothesis_update");
   if (hyp.length) lines.push("## Hypotheses", "", ...hyp.map(h => { const u = upd.filter(x => x.id === h.id).at(-1); return `- **${h.id}** ${h.statement} _Test:_ ${h.test} → ${u ? `**${u.status}** (${u.evidence.map(id => `[${id}]`).join(" ")}): ${u.reason}` : "not resolved"}`; }), "");
   const gaps = of("gap");
-  if (gaps.length) lines.push("## Evidence gaps", "", ...gaps.map(g => `- **${g.missing}.** Needed for: ${g.why} Alternatives tried: ${g.alternatives} Effect: ${g.effect}`), "");
+  if (gaps.length) lines.push("## Evidence gaps", "", ...gaps.map(g => `- **${g.missing}.** Needed for: ${g.why}${g.toolsTried?.length ? ` Tools tried: ${g.toolsTried.join(", ")}.` : ""} Alternatives tried: ${g.alternatives} Effect: ${g.effect}`), "");
+  const declined = of("step_declined");
+  if (declined.length) lines.push("## Steps declined", "", ...declined.map(d => `- **${d.step}**: ${d.reason}`), "");
   const con = of("contradiction");
   if (con.length) lines.push("## Contradictions", "", ...con.map(c => `- ${c.evidence.map(id => `[${id}]`).join(" ")} ${c.description} Resolution: ${c.resolution}`), "");
 

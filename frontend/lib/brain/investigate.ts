@@ -5,32 +5,40 @@
  * conclude. MineralFlow owns everything else: it executes every tool, validates
  * every argument set, records every result as cited evidence, keeps the
  * conversation in its own form, and accepts a conclusion only when it passes
- * the traceability and assessment gates in `conclude`. Nothing a model writes
- * becomes evidence.
+ * the traceability, qualitative, standing, recommendation and completeness
+ * gates in `conclude`. Nothing a model writes becomes evidence.
  */
 import type { ReasoningModel, ToolResult, Turn } from "./inference/types";
 import { Ledger } from "./ledger";
+import { questionFor, type InvestigationRequest } from "./requests";
 import { runTool, toolSpecs, type BrainAdapters, type ToolContext } from "./tools";
 
-export const systemPrompt = (maxTurns: number) => `You are MineralFlow's reservoir investigator: an independent petroleum geologist who works only from evidence retrieved with the tools provided. You are given one question about an oil field. Work as a professional geologist would:
+export const systemPrompt = (maxTurns: number) => `You are MineralFlow's reservoir investigator: an independent petroleum geologist who works only from evidence retrieved with the tools provided. You are given one question about a Texas well, field or area. Work as a professional geologist would:
 
 1. Restate the geological question and decide what evidence would answer it.
 2. Search the available sources. Before relying on an item, judge its relevance and reliability (assess_evidence).
-3. When the preferred evidence is unavailable, record the gap (record_gap) and pursue alternatives: other wells in the field, comparable offset wells, published studies, production behaviour, structure.
-4. Form hypotheses (record_hypothesis) and test them against the evidence (update_hypothesis).
-5. Calculate only through the calculation tools, on evidence already retrieved.
+3. When the preferred evidence is unavailable, pursue it through every alternative before recording a gap: other wells in the field, offset wells and dry holes, wells around the field's edges, neighbouring fields, scanned logs and their headers, published studies, test rates, production behaviour, structure. record_gap requires the tools you tried.
+4. Form hypotheses (record_hypothesis) and test them against the evidence (update_hypothesis). Consider more than one explanation, including structural, stratigraphic, diagenetic and combination traps, and faults.
+5. Calculate only through the calculation tools, on evidence already retrieved: structure (with its uncertainty and closure test), pick reconciliation when operators' tops disagree, test rates against structure, interval inventories, edge-well positions, decline and volumes.
 6. Interpret results in geological context, and record evidence that disagrees (record_contradiction).
-7. Decide whether more research would change the answer; if it would and the budget allows, do it.
-8. Conclude with one finding the evidence fully supports (conclude).
+7. Do not stop early. While turns and budget remain, keep testing your hypotheses with the evidence you can still obtain. The conclusion gate lists material steps you have not taken; take them or decline them with a reason.
+8. Conclude with the finding the evidence supports, separating established findings, interpretations and unproven hypotheses, and give a recommendation (conclude).
+
+Method for a single well or prospect: look the well up (lookup_well); retrieve its filings; find its offsets, dry holes and neighbouring fields (find_nearby_wells, with fields for the nearest); retrieve filings for several offsets on different sides; inventory completed and uncompleted intervals (interval_inventory); map the structure of the candidate formations from offset tops; analyze offset test rates; check logs and published studies, including residual-oil-zone context; look at lease production. An old well often has no electronic filing: reason from its offsets and its recorded depth, and say what only its paper records or logs could confirm.
+
+Method for a field: list its wells; sample recent wells spread across it; map structure; reconcile picks; analyze test rates; examine its edges (find_wells_around_field, classify_edge_wells) before deciding the trapping mechanism.
+
+Method for opportunity discovery: screen the field for candidate wells (find_candidate_wells), investigate the strongest few in depth, and rank them.
 
 Rules:
-- Evidence is only what the tools return. Never introduce a reservoir property, depth, rate or other number from memory or general knowledge, as an input or in the finding. If a value you need is not in the evidence, record the gap instead.
+- Evidence is only what the tools return. Never introduce a reservoir property, depth, rate, lithology, age or other fact from memory or general knowledge, as an input or in the finding. If a property you need is not in the evidence, pursue it, then record the gap.
 - Keep scope straight: one well's record is not the field, and a regional or other-field value is an analog, to be labelled as one.
-- Prefer a narrower finding the evidence fully supports over a broader one it does not.
+- Prefer a narrower finding the evidence fully supports over a broader one it does not. Never estimate reserves or economics the evidence does not support.
 - Distinguish how each statement is known: reported (an operator-filed record or index), published (a verified study), calculated (a calculation tool's result), measured (a direct measurement), inferred (your interpretation, with its reasoning). An assumption is not support; put assumptions in limitations.
+- Give each claim a standing: established (direct evidence), interpretation (inferred), or hypothesis (proposed, not demonstrated, tied to a recorded hypothesis that is unresolved).
 - Bind every number you state to the evidence field it comes from, with that field's unit. A derived number must come from a calculation tool.
-- State each claim for the scope its evidence covers (a well, a sample of wells, a lease, the field, or a region). Extending a well or sample to the whole field is an inference and must be argued.
-- TRRC records are filed by operators. Electronic completion filings exist only for wells filed in roughly the last two decades, so sample recent wells and spread them across the field. Production is lease-level and online only from 1993.
+- Geological interpretation words (closure, homocline, seal, pinch-out, stratigraphic trap, bypassed pay …) belong to inferred claims. Lithology and age words must appear in the evidence you cite.
+- TRRC records are filed by operators. Electronic completion filings exist only for wells filed in roughly the last two decades. Production is lease-level and online only from 1993. TRRC's imaged paper records and log images are browser-only; do not expect to read them.
 - The budget is about ${maxTurns} turns. Make several tool calls in one turn when they do not depend on each other.`;
 
 export interface InvestigationResult {
@@ -45,23 +53,31 @@ export interface InvestigationResult {
 }
 
 export interface InvestigateOptions {
-  question: string;
+  /** Free-text question; or give `request` and the question is built from it. */
+  question?: string;
+  request?: InvestigationRequest;
   adapters: BrainAdapters;
   model: ReasoningModel;
   maxTurns?: number;
   maxOutputTokens?: number;
   onEvent?: (line: string) => void;
   /** Called after every turn with the current state, so it can be persisted. */
-  onTurn?: (state: { conversation: Turn[]; ledger: Ledger; turn: number }) => void;
+  onTurn?: (state: { conversation: Turn[]; ledger: Ledger; turn: number }) => void | Promise<void>;
+  /** A line on spending so far ("$1.20 of $5.00 spent"), shown to the model each turn. */
+  budgetStatus?: () => string | null;
+  /** Stops the investigation between turns when aborted. */
+  signal?: AbortSignal;
   now?: () => string;
 }
 
 export async function investigate(o: InvestigateOptions): Promise<InvestigationResult> {
   const maxTurns = o.maxTurns ?? 40, say = o.onEvent ?? (() => {});
+  const question = o.question ?? (o.request ? questionFor(o.request) : "");
+  if (!question) throw Error("An investigation needs a question or a request.");
   const ledger = new Ledger(o.now);
-  ledger.log({ type: "question", text: o.question });
-  const ctx: ToolContext = { ledger, adapters: o.adapters, question: o.question, wells: new Map(), cache: {} };
-  const conversation: Turn[] = [{ role: "user", text: o.question }];
+  ledger.log({ type: "question", text: question });
+  const ctx: ToolContext = { ledger, adapters: o.adapters, question, request: o.request, wells: new Map(), cache: {}, turn: 0, maxTurns };
+  const conversation: Turn[] = [{ role: "user", text: question }];
   const usage = { inputTokens: 0, outputTokens: 0, cachedInputTokens: 0 };
   const done = (status: InvestigationResult["status"], turns: number, reason?: string): InvestigationResult => {
     if (reason) ledger.log({ type: "stopped", reason });
@@ -70,6 +86,8 @@ export async function investigate(o: InvestigateOptions): Promise<InvestigationR
   let nudges = 0;
 
   for (let turn = 1; turn <= maxTurns; turn++) {
+    if (o.signal?.aborted) return done("model_error", turn - 1, "The investigation was stopped before it concluded.");
+    ctx.turn = turn;
     let reply;
     try { reply = await o.model.next({ system: systemPrompt(maxTurns), tools: toolSpecs(), turns: conversation, maxOutputTokens: o.maxOutputTokens ?? 16000 }); }
     catch (e) { return done("model_error", turn, `The reasoning model failed: ${e instanceof Error ? e.message : String(e)}`); }
@@ -83,8 +101,8 @@ export async function investigate(o: InvestigateOptions): Promise<InvestigationR
     if (!reply.toolCalls.length) {
       if (ledger.finding) return done("concluded", turn);
       if (nudges++ >= 2) return done("no_finding", turn, "The model stopped without submitting a finding.");
-      conversation.push({ role: "user", text: "Continue the investigation. Record gaps for evidence you cannot obtain, and finish by calling conclude." });
-      o.onTurn?.({ conversation, ledger, turn });
+      conversation.push({ role: "user", text: "Continue the investigation. Pursue the evidence you still can, record gaps for what you cannot obtain after trying, and finish by calling conclude." });
+      await o.onTurn?.({ conversation, ledger, turn });
       continue;
     }
 
@@ -99,8 +117,11 @@ export async function investigate(o: InvestigateOptions): Promise<InvestigationR
       results.push({ callId: c.id, name: c.name, content: r.content, isError: !!r.isError });
       concluded ||= "concluded" in r && !!r.concluded;
     }
-    conversation.push({ role: "tool", results, ...(turn === maxTurns - 3 && !concluded ? { note: "Three turns remain. Record any remaining gaps and submit your finding with conclude." } : {}) });
-    o.onTurn?.({ conversation, ledger, turn });
+    const spend = o.budgetStatus?.() ?? null;
+    const notes = [`Turn ${turn} of ${maxTurns}${spend ? `; ${spend}` : ""}.`];
+    if (turn === maxTurns - 3 && !concluded) notes.push("Three turns remain. Record any remaining gaps and submit your finding with conclude.");
+    conversation.push({ role: "tool", results, note: notes.join(" ") });
+    await o.onTurn?.({ conversation, ledger, turn });
     if (concluded) return done("concluded", turn);
   }
   return done("turn_limit", maxTurns, `No accepted finding within ${maxTurns} turns.`);

@@ -3,7 +3,7 @@ import { auditMarkdown } from "../audit";
 import { investigate } from "../investigate";
 import type { ModelRequest, ReasoningModel, Turn as ConvTurn } from "../inference/types";
 import { Ledger, statedNumbers, traceClaims, type Claim } from "../ledger";
-import type { BrainAdapters } from "../tools";
+import { TOOLS, type BrainAdapters } from "../tools";
 import type { W2Record } from "../../geology/discovery/w2";
 import type { FieldWell } from "../../geology/discovery/research-field";
 
@@ -51,6 +51,8 @@ function scripted(turns: Turn[], opts: { refuseAt?: number } = {}) {
   return { model, requests };
 }
 
+const NA = { recommendation: "not_applicable", recommendation_reasoning: "A structural question about a field; there is no prospect to recommend.", recommendation_claims: [], next_steps: [] };
+
 /** The JSON a tool returned for the most recent result in the conversation that matches `pick`. */
 function lastResult(conversation: ConvTurn[], pick: (o: Record<string, unknown>) => boolean): Record<string, unknown> {
   for (const t of [...conversation].reverse()) if (t.role === "tool")
@@ -65,20 +67,21 @@ describe("the reasoning loop", () => {
       [{ tool: "record_hypothesis", input: { statement: "The field is a structural trap on the Wichita-Albany.", test: "Formation tops should show closure or consistent dip." } },
         ...["4216500001", "4216500002", "4216500003"].map(a => ({ tool: "get_completion_records", input: { api10: a } }))],
       [{ tool: "structure_from_tops", input: { formation: "WICHITA", completion_evidence: ["E3", "E4", "E5"] } }],
-      [{ tool: "conclude", input: { finding: "The Wichita-Albany dips 999 ft/mile.", claims: [{ statement: "The top dips 999 ft/mile toward the east.", basis: "calculated", scope: "field",
-        quantities: [{ value: 999, unit: "ft/mile", evidence: "E6", path: "plane.dipFtPerMile" }], evidence: ["E6"], reasoning: "" }], uncertainty: "Low.", limitations: [], further_research: [] } }],
+      [{ tool: "conclude", input: { finding: "The Wichita-Albany dips 999 ft/mile.", claims: [{ statement: "The top dips 999 ft/mile toward the east.", basis: "calculated", scope: "field", standing: "established", hypothesis: "",
+        quantities: [{ value: 999, unit: "ft/mile", evidence: "E6", path: "plane.dipFtPerMile" }], evidence: ["E6"], reasoning: "" }], uncertainty: "Low.", limitations: [], further_research: [], ...NA } }],
       [...["E3", "E4", "E5"].map(e => ({ tool: "assess_evidence", input: { evidence: e, relevance: "high", reliability: "medium", reason: "Operator-filed top on an approved W-2." } })),
-        { tool: "update_hypothesis", input: { id: "H1", status: "unresolved", evidence: ["E6"], reason: "Three wells show dip but cannot show closure." } }],
+        { tool: "update_hypothesis", input: { id: "H1", status: "unresolved", evidence: ["E6"], reason: "Three wells show dip but cannot show closure." } },
+        ...["published_studies", "well_logs", "field_edges"].map(step => ({ tool: "decline_step", input: { step, reason: "This scripted test field has no studies, logs or edge wells to retrieve." } }))],
       conversation => {
         const s = lastResult(conversation, o => o.evidence === "E6") as { plane: { dipFtPerMile: number; downDipAzimuthDeg: number }; reliefFt: number };
         return [{ tool: "conclude", input: {
           finding: `Across the three wells with filed tops, the Wichita-Albany top dips about ${s.plane.dipFtPerMile} ft/mile toward azimuth ${s.plane.downDipAzimuthDeg} degrees.`,
           claims: [
-            { statement: `In these three wells the top lies between 3,000 and 3,100 ft below sea level, a relief of ${s.reliefFt} ft.`, basis: "calculated", scope: "wells", evidence: ["E6"], reasoning: "",
+            { statement: `In these three wells the top lies between 3,000 and 3,100 ft below sea level, a relief of ${s.reliefFt} ft.`, basis: "calculated", scope: "wells", standing: "established", hypothesis: "", evidence: ["E6"], reasoning: "",
               quantities: [{ value: -3000, unit: "ft", evidence: "E6", path: "highestSubseaFt" }, { value: -3100, unit: "ft", evidence: "E6", path: "lowestSubseaFt" }, { value: s.reliefFt, unit: "ft", evidence: "E6", path: "reliefFt" }] },
-            { statement: `A plane through the three tops dips ${s.plane.dipFtPerMile} ft/mile toward azimuth ${s.plane.downDipAzimuthDeg} degrees.`, basis: "calculated", scope: "wells", evidence: ["E6"], reasoning: "",
+            { statement: `A plane through the three tops dips ${s.plane.dipFtPerMile} ft/mile toward azimuth ${s.plane.downDipAzimuthDeg} degrees.`, basis: "calculated", scope: "wells", standing: "established", hypothesis: "", evidence: ["E6"], reasoning: "",
               quantities: [{ value: s.plane.dipFtPerMile, unit: "ft/mile", evidence: "E6", path: "plane.dipFtPerMile" }, { value: s.plane.downDipAzimuthDeg, unit: "deg", evidence: "E6", path: "plane.downDipAzimuthDeg" }] },
-          ], uncertainty: "Three wells; tops are operator picks.", limitations: ["Three wells cannot establish closure."], further_research: ["Tops from more wells."] } }];
+          ], uncertainty: "Three wells; tops are operator picks.", limitations: ["Three wells cannot establish closure."], further_research: ["Tops from more wells."], ...NA } }];
       },
     ]);
     const r = await investigate({ question: "What is the structure of the Wichita-Albany in TEST FIELD?", adapters: adapters(), model, now: () => "2026-11-24T00:00:00Z" });
@@ -97,17 +100,18 @@ describe("the reasoning loop", () => {
     expect(why).toMatch(/E6 "plane\.dipFtPerMile" is 1\d\d(\.\d)?, not 999/);   // the fabricated number is not what the calculation says
     expect(why).toMatch(/speaks for the field but E6 covers only a sample of wells/); // three wells are not the field
     expect(why).toMatch(/Assess the evidence the finding relies on before concluding: E3, E4, E5/);
+    expect(why).toMatch(/Material steps remain[\s\S]*\[published_studies\][\s\S]*\[well_logs\]/); // concluding early with feasible steps untaken is refused
     expect(r.ledger.finding!.claims).toHaveLength(2);
 
     // every model turn received the tools and system prompt, and each turn's tool results came back in one user message
-    expect(requests.every(q => q.tools.length === 16 && q.system.length > 0)).toBe(true);
+    expect(requests.every(q => q.tools.length === TOOLS.length && q.system.length > 0)).toBe(true);
     const turn2Results = requests[2].turns.at(-1)!;
     expect(turn2Results.role === "tool" && turn2Results.results).toHaveLength(4);
     expect(r.model).toBe("scripted/test");
 
     const md = auditMarkdown(r);
     expect(md).toMatch(/## Finding[\s\S]*\[E6\][\s\S]*## Conclusions rejected by the evidence gates[\s\S]*not 999[\s\S]*\*\*H1\*\*[\s\S]*unresolved[\s\S]*## Evidence register/);
-    expect(md).toMatch(/calculated, wells: In these three wells the top lies between 3,000 and 3,100 ft below sea level.*E6 highestSubseaFt = -3000 ft/);
+    expect(md).toMatch(/calculated, wells, established: In these three wells the top lies between 3,000 and 3,100 ft below sea level.*E6 highestSubseaFt = -3000 ft/);
     expect(md).toMatch(/\| E3 \| record \| TRRC W-2 filing, packet P1; https:\/\/webapps\.rrc\.texas\.gov\/CMPL\/x\?packetSummaryId=1; sha256 abc… \| well: 4216500001 .* relevance high, reliability medium/);
   });
 

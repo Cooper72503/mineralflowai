@@ -32,7 +32,7 @@ export interface Adapters {
   completions(api10: string): Promise<CompletionDiscovery>;
   /** Monthly lease production, or null when the source holds no rows for the lease. Throws when the source cannot be read. */
   leaseProduction(lease: string, district: string): Promise<{ rows: MonthlyProduction[]; detail: string } | null>;
-  usgsIndex(): Promise<{ rows: UsgsLogRow[]; sha256: string } | null>;
+  usgsIndex(): Promise<{ rows: UsgsLogRow[]; sha256: string; source?: string } | null>;
   /** Retrieve one scanned log from its public archive (byte ranges, CRC-checked). Throws when it cannot be read. */
   usgsScan?(log: UsgsLogRow): Promise<ScanRetrieval>;
   /** Log records TRRC holds per API (8-digit, no state code), from its public Well Logs layer. */

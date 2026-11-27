@@ -1,0 +1,75 @@
+/** Shared types and schema helpers for the investigator's tools. */
+import type { JsonSchema, ToolSpec } from "./schema";
+import type { EvidenceItem, Ledger } from "./ledger";
+import type { Adapters, FieldWell } from "../geology/discovery/research-field";
+import type { UsgsLogRow } from "../geology/discovery/usgs-logs";
+import type { GisWell, TrrcField, WellboreRow } from "../geology/discovery/trrc-wells";
+import type { InvestigationRequest } from "./requests";
+
+/** Statewide TRRC well sources (GIS locations and map status, Wellbore Query, field search). */
+export interface WellSources {
+  locate(api10s: string[]): Promise<Map<string, GisWell>>;
+  near(lat: number, lng: number, radiusMiles: number): Promise<(GisWell & { distanceMiles: number; bearingDeg: number })[]>;
+  inBox(box: { latMin: number; latMax: number; lngMin: number; lngMax: number }): Promise<GisWell[]>;
+  wellbore(api10: string): Promise<WellboreRow[]>;
+  fieldWells(fieldNumber: string, countyCode: string | null): Promise<{ rows: WellboreRow[]; reported: number | null }>;
+  searchFields(name: string, rule: "beginsWith" | "contains" | "exactMatch"): Promise<TrrcField[]>;
+  countyCode(county: string): Promise<string | null>;
+  countyName(code: string): Promise<string | null>;
+}
+
+/** A scanned log's first-page header, read by OCR. */
+export interface LogHeaderReading { scanId: string; sha256: string | null; bytes: number | null; imageSha256: string | null; text: string; confidence: number | null; detail: string }
+
+export interface BrainAdapters extends Adapters {
+  /** Every indexed well in a county, one row per well–lease association (the Mineral Finder index; Gaines and Fisher). */
+  wellIndex(county: string): Promise<FieldWell[]>;
+  /** Statewide well sources. */
+  wells?: WellSources;
+  /** Retrieve a scanned log and read its header by OCR. */
+  logHeader?(log: UsgsLogRow): Promise<LogHeaderReading>;
+}
+
+export interface KnownWell { api10: string; county: string; lat: number; lng: number; status: string; field: string; leases: { lease: string; district: string }[]; category?: string }
+
+export interface ToolContext {
+  ledger: Ledger;
+  adapters: BrainAdapters;
+  question: string;
+  /** The structured request, when the investigation came from the product rather than free text. */
+  request?: InvestigationRequest;
+  /** Wells seen in well results, by API — the only source of coordinates. */
+  wells: Map<string, KnownWell>;
+  cache: { index?: Map<string, FieldWell[]>; usgs?: UsgsLogRow[] | null; usgsSource?: string; fieldWells?: Map<string, FieldWellSet> };
+  /** The current model turn and the turn budget, maintained by the reasoning loop. */
+  turn?: number;
+  maxTurns?: number;
+}
+
+export interface FieldWellSet { field: string; fieldNumber: string | null; county: string | null; source: string; wells: { api10: string; lat: number | null; lng: number | null; category: string; symbol: string | null; leases: { district: string; lease: string }[]; operators: string[]; apiDepthFt: number | null; onSchedule: boolean | null }[]; reported: number | null }
+
+export interface ToolOutcome { content: string; evidence: string[]; isError?: boolean; concluded?: boolean }
+export interface ToolDef { spec: ToolSpec; run(input: never, ctx: ToolContext): Promise<ToolOutcome> }
+
+export const obj = (properties: Record<string, JsonSchema>): JsonSchema => ({ type: "object", properties, required: Object.keys(properties), additionalProperties: false });
+export const str = (description: string): JsonSchema => ({ type: "string", description });
+export const strs = (description: string): JsonSchema => ({ type: "array", items: { type: "string" }, description });
+export const int = (description: string): JsonSchema => ({ type: "integer", description });
+export const num = (description: string): JsonSchema => ({ type: "number", description });
+export const grade = (description: string): JsonSchema => ({ type: "string", enum: ["high", "medium", "low"], description });
+export const fmtApi = (a: string) => a.replace(/^42(\d{3})(\d{5})$/, "42-$1-$2");
+export const json = (v: unknown) => JSON.stringify(v);
+export const err = (content: string): ToolOutcome => ({ content, evidence: [], isError: true });
+export const round = (v: number, d = 1) => Math.round(v * 10 ** d) / 10 ** d;
+
+export function evidenceOf(ctx: ToolContext, id: string): EvidenceItem {
+  const e = ctx.ledger.evidence.get(id);
+  if (!e) throw Error(`${id} is not in the ledger.`);
+  return e;
+}
+
+/** Normalized formation name for grouping picks across operators ("TOP CLEAR FORK LOWER" ≈ "LOWER CLEARFORK"). */
+export const formationKey = (name: string) => name.toUpperCase().replace(/\bTOP( OF)?\b/g, "").replace(/[^A-Z0-9]/g, "");
+
+export const W2_UNITS = { "elevation.ft": "ft", totalDepthTvdFt: "ft", plugBackTvdFt: "ft", "perforations[].fromFt": "ft", "perforations[].toFt": "ft", "formationTops[].tvdFt": "ft", "formationTops[].mdFt": "ft",
+  leaseAcres: "acres", "potentialTest.oilBopd": "bbl/day", "potentialTest.gasMcfd": "mcf/day", "potentialTest.waterBwpd": "bbl/day", "potentialTest.gravityApi": "degAPI", "potentialTest.gor": "scf/bbl", "potentialTest.hours": "hours" };

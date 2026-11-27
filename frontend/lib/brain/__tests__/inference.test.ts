@@ -24,7 +24,8 @@ describe("MineralFlow's own tool contract", () => {
     expect(validateArgs(listWells.parameters, { county: "GAINES", offset: "0", limit: 5.5, extra: 1 })).toEqual([
       "arguments.field is required", "arguments.offset must be an integer", "arguments.limit must be an integer", "arguments.extra is not an allowed field"]);
     const conclude = tools.find(t => t.name === "conclude")!;
-    expect(validateArgs(conclude.parameters, { finding: "f", claims: [{ statement: "s", basis: "reported", scope: "well", quantities: [], evidence: [1], reasoning: "" }], uncertainty: "u", limitations: [], further_research: [] })).toEqual(["arguments.claims[0].evidence[0] must be a string"]);
+    expect(validateArgs(conclude.parameters, { finding: "f", claims: [{ statement: "s", basis: "reported", scope: "well", standing: "established", hypothesis: "", quantities: [], evidence: [1], reasoning: "" }], uncertainty: "u", limitations: [], further_research: [],
+      recommendation: "not_applicable", recommendation_reasoning: "r", recommendation_claims: [], next_steps: [] })).toEqual(["arguments.claims[0].evidence[0] must be a string"]);
   });
   it("no tool definition or core module refers to a provider", () => {
     expect(JSON.stringify(tools)).not.toMatch(/input_schema|"strict"|anthropic|openai|claude/i);

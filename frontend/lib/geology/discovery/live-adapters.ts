@@ -13,11 +13,15 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { gunzipSync } from "node:zlib";
 import { fetchAnalogProduction } from "../../trrc/offset-analytics/production-loader";
 import type { Adapters, FieldWell } from "./research-field";
 import { extractZipEntry, readZipDirectory, type ZipDirectory } from "./remote-zip";
 import { discoverCompletionFilings } from "./trrc-completions";
-import { parseUsgsIndex, USGS_LOG_RELEASE } from "./usgs-logs";
+import { ARCHIVED_INDEX, archiveUrl, parseUsgsIndex, USGS_LOG_RELEASE, type UsgsLogRow } from "./usgs-logs";
+import { countyCode, countyName, gisWellsByApi, gisWellsInBox, gisWellsNear, searchFields, wellboreByApi, wellboreByField } from "./trrc-wells";
+import { headerFields, readLogHeader } from "./log-header";
+import type { BrainAdapters } from "../../brain/tool-kit";
 
 const GIS = "https://gis.rrc.texas.gov/server/rest/services/rrc_public/RRC_Public_Viewer_Srvs/MapServer";
 const PAGE = 1000; // PostgREST returns at most 1,000 rows per request
@@ -46,7 +50,14 @@ export async function countyWellAssociations(db: SupabaseClient, county: string)
 
 export interface LiveOptions { outDir: string; maxScanMb?: number; log?: (line: string) => void }
 
-export function liveAdapters(o: LiveOptions): Adapters {
+/** The archived USGS index, wherever this build placed it. */
+function archivedIndex(): { bytes: Buffer; where: string } | null {
+  const candidates = [process.env.MINERALFLOW_USGS_INDEX_PATH, path.join(process.cwd(), "lib/geology/discovery", ARCHIVED_INDEX.file), path.join(process.cwd(), "frontend/lib/geology/discovery", ARCHIVED_INDEX.file), path.join(process.cwd(), "dist", ARCHIVED_INDEX.file), path.join(process.cwd(), ARCHIVED_INDEX.file)].filter((p): p is string => !!p);
+  for (const p of candidates) if (existsSync(p)) return { bytes: gunzipSync(readFileSync(p)), where: p };
+  return null;
+}
+
+export function liveAdapters(o: LiveOptions): Adapters & Pick<Required<BrainAdapters>, "wells" | "logHeader"> {
   const docsDir = path.join(o.outDir, "documents");
   mkdirSync(docsDir, { recursive: true });
   const log = o.log ?? (() => {});
@@ -54,9 +65,9 @@ export function liveAdapters(o: LiveOptions): Adapters {
   let usgsItem: { files: { name: string; publishedS3Uri?: string }[] } | null = null;
   const archives = new Map<string, Promise<ZipDirectory>>();
   const archive = async (name: string) => {
-    usgsItem ??= await (await fetch(`https://www.sciencebase.gov/catalog/item/${USGS_LOG_RELEASE.itemId}?format=json`)).json();
-    const url = usgsItem!.files.find(f => f.name === `${name}.zip`)?.publishedS3Uri;
-    if (!url) throw Error(`The USGS release lists no public archive named ${name}.zip.`);
+    if (usgsItem === null) usgsItem = await fetch(`https://www.sciencebase.gov/catalog/item/${USGS_LOG_RELEASE.itemId}?format=json`).then(r => r.ok ? r.json() : { files: [] }).catch(() => ({ files: [] }));
+    // ScienceBase may refuse scripted requests; the release's county archives stay on its public S3 location.
+    const url = usgsItem!.files.find(f => f.name === `${name}.zip`)?.publishedS3Uri ?? archiveUrl(name);
     if (!archives.has(name)) archives.set(name, readZipDirectory(url));
     return archives.get(name)!;
   };
@@ -79,13 +90,26 @@ export function liveAdapters(o: LiveOptions): Adapters {
     },
     async usgsIndex() {
       const cache = path.join(o.outDir, "usgs-log-index.csv");
+      let source = `USGS ScienceBase item ${USGS_LOG_RELEASE.itemId}`;
       if (!existsSync(cache)) {
-        const item = await (await fetch(`https://www.sciencebase.gov/catalog/item/${USGS_LOG_RELEASE.itemId}?format=json`)).json();
-        const url = item.files.find((f: { name: string }) => f.name === USGS_LOG_RELEASE.indexFile).url;
-        writeFileSync(cache, Buffer.from(await (await fetch(url)).arrayBuffer()));
-      }
+        try {
+          const r = await fetch(`https://www.sciencebase.gov/catalog/item/${USGS_LOG_RELEASE.itemId}?format=json`);
+          if (!r.ok || !/json/.test(r.headers.get("content-type") ?? "")) throw Error(`ScienceBase answered ${r.status} ${r.headers.get("content-type") ?? ""}`);
+          const item = await r.json();
+          const url = item.files.find((f: { name: string }) => f.name === USGS_LOG_RELEASE.indexFile).url;
+          const csv = await fetch(url);
+          if (!csv.ok || !/csv|text|octet/.test(csv.headers.get("content-type") ?? "")) throw Error(`ScienceBase file answered ${csv.status}`);
+          writeFileSync(cache, Buffer.from(await csv.arrayBuffer()));
+        } catch (e) {
+          const a = archivedIndex();
+          if (!a) throw Error(`The USGS index could not be read from ScienceBase (${e instanceof Error ? e.message : String(e)}) and no archived copy is installed.`);
+          writeFileSync(cache, a.bytes);
+          source = `MineralFlow archived copy of the release index (retrieved ${ARCHIVED_INDEX.retrieved}); ScienceBase unreachable: ${e instanceof Error ? e.message : String(e)}`;
+          log(`USGS index: ${source}`);
+        }
+      } else source = "cached for this investigation";
       const bytes = readFileSync(cache);
-      return { rows: parseUsgsIndex(bytes.toString("utf8")), sha256: createHash("sha256").update(bytes).digest("hex") };
+      return { rows: parseUsgsIndex(bytes.toString("utf8")), sha256: createHash("sha256").update(bytes).digest("hex"), source };
     },
     async usgsScan(scan) {
       const dir = await archive(scan.archive);
@@ -110,5 +134,30 @@ export function liveAdapters(o: LiveOptions): Adapters {
       return counts;
     },
     begAllowed: process.env.MINERAL_FINDER_BEG_METADATA_ACCESS === "approved",
+    wells: {
+      locate: apis => gisWellsByApi(apis),
+      near: (lat, lng, r) => gisWellsNear(lat, lng, r),
+      inBox: box => gisWellsInBox(box),
+      wellbore: api => wellboreByApi(api),
+      fieldWells: (n, c) => wellboreByField(n, c),
+      searchFields: (name, rule) => searchFields(name, rule),
+      countyCode: c => countyCode(c),
+      countyName: c => countyName(c),
+    },
+    async logHeader(row: UsgsLogRow) {
+      const dir = await archive(row.archive);
+      const entry = dir.entries.find(e => e.name.endsWith(`/${row.scanId}.pdf`));
+      if (!entry) throw Error(`${row.scanId}.pdf is not in ${row.archive}.zip.`);
+      const limit = Number(process.env.MINERALFLOW_LOG_HEADER_MAX_MB ?? 10);
+      if (entry.size > limit * 1e6) return { scanId: row.scanId, sha256: null, bytes: entry.size, imageSha256: null, text: "", confidence: null, detail: `The scan is ${(entry.size / 1e6).toFixed(1)} MB; header reading is limited to ${limit} MB on this server.` };
+      const pdf = await extractZipEntry(dir, entry);
+      const sha256 = createHash("sha256").update(pdf).digest("hex");
+      writeFileSync(path.join(docsDir, `${sha256}.pdf`), pdf);
+      const h = await readLogHeader(new Uint8Array(pdf), { maxBytes: limit * 1e6 });
+      const imageSha256 = createHash("sha256").update(h.png).digest("hex");
+      writeFileSync(path.join(docsDir, `${imageSha256}.png`), h.png);
+      log(`USGS ${row.scanId} header: OCR confidence ${h.confidence}`);
+      return { scanId: row.scanId, sha256, bytes: pdf.length, imageSha256, text: h.text, confidence: h.confidence, detail: `${row.archive}.zip → ${entry.name}; header ${h.widthPx}×${h.heightPx} px; fields ${JSON.stringify(headerFields(h.text))}` };
+    },
   };
 }

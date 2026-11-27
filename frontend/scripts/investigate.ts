@@ -2,6 +2,8 @@
  * Run the reasoning engine on one question against live independent sources.
  *
  *   npm run investigate -- "<question>" [--out <dir>] [--max-turns N] [--max-usd N]
+ *   npm run investigate -- --well 42-165-00002 ["<extra question>"] [...]
+ *   npm run investigate -- --field "TEX-MEX, SE. (WICHITA ALBANY)" --county GAINES [...]
  *
  * Results go to ~/mineralflow-investigations/<date-time>-<question words>/ unless --out is given.
  *
@@ -24,6 +26,7 @@ import { reasoningModelFromEnv } from "../lib/brain/inference/from-env";
 import type { ReasoningModel } from "../lib/brain/inference/types";
 import { costOf, KNOWN_PRICES, withBudget, type TokenPrices } from "../lib/brain/inference/budget";
 import { investigate } from "../lib/brain/investigate";
+import { normalizeApi, questionFor, type InvestigationRequest } from "../lib/brain/requests";
 import { countyWellAssociations, liveAdapters, serviceClient } from "../lib/geology/discovery/live-adapters";
 
 /** Commercial AI inference APIs; the self-hosted run must contact none of them. */
@@ -59,9 +62,17 @@ function timed(model: ReasoningModel, log: CallRecord[], prices: TokenPrices | n
 }
 
 async function main() {
-  const [question, ...rest] = process.argv.slice(2);
-  if (!question || question.startsWith("--")) throw Error('usage: npm run investigate -- "<question>" [--out <dir>] [--max-turns N] [--max-usd N]');
-  const flag = (n: string) => rest.includes(n) ? Number(rest[rest.indexOf(n) + 1]) : undefined;
+  const args = process.argv.slice(2);
+  const opt = (n: string) => args.includes(n) ? args[args.indexOf(n) + 1] : undefined;
+  const flag = (n: string) => opt(n) !== undefined ? Number(opt(n)) : undefined;
+  const valued = new Set(["--out", "--max-turns", "--max-usd", "--well", "--field", "--county"]);
+  const free = args.filter((a, k) => !a.startsWith("--") && !valued.has(args[k - 1] ?? "")).join(" ").trim();
+  let request: InvestigationRequest | undefined;
+  if (opt("--well")) { const api10 = normalizeApi(opt("--well")!); if (!api10) throw Error("--well needs a Texas API, e.g. 42-165-00002"); request = { kind: "well", api10, question: free || undefined }; }
+  else if (opt("--field")) { if (!opt("--county")) throw Error("--field needs --county"); request = { kind: "field", field: opt("--field")!, county: opt("--county")!, question: free || undefined }; }
+  const question = request ? questionFor(request) : free;
+  const rest = args;
+  if (!question) throw Error('usage: npm run investigate -- "<question>" | --well <API> | --field <name> --county <county>  [--out <dir>] [--max-turns N] [--max-usd N]');
   const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-");
   const slug = question.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 48);
   const outDir = rest.includes("--out") ? path.resolve(rest[rest.indexOf("--out") + 1]) : path.join(os.homedir(), "mineralflow-investigations", `${stamp}-${slug}`);
@@ -79,8 +90,9 @@ async function main() {
   const live = liveAdapters({ outDir, log: line => process.stdout.write(`    ${line}\n`) });
   const started = new Date().toISOString();
   console.log(`Reasoning model: ${model.provider}/${model.id}${inferenceHost ? ` at ${inferenceHost}` : ""}${capped ? `; spending cap $${maxUsd}` : ""}`);
+  const spent = () => prices ? calls.reduce((t, c) => t + (c.costUsd ?? 0), 0) : null;
   const result = await investigate({
-    question, maxTurns, model,
+    question, request, maxTurns, model, budgetStatus: () => { const v = spent(); return v === null ? null : `$${v.toFixed(2)} of the $${maxUsd} limit spent`; },
     adapters: { ...live, wellIndex: county => countyWellAssociations(db, county) },
     onEvent: line => process.stdout.write(`${line}\n`),
     onTurn: s => writeFileSync(path.join(outDir, "state.json"), JSON.stringify({ question, model: `${model.provider}/${model.id}`, started, turn: s.turn, conversation: s.conversation, ...s.ledger.toJSON() }, null, 2)),
