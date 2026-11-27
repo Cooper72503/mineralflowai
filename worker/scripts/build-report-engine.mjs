@@ -13,3 +13,10 @@ await build({entryPoints:[fileURLToPath(new URL('../../frontend/lib/trrc/portfol
 await build({entryPoints:[fileURLToPath(new URL('../../frontend/lib/trrc/title/process-job.ts',import.meta.url))],outfile:fileURLToPath(new URL('../dist/title-engine.mjs',import.meta.url)),bundle:true,platform:'node',format:'esm',target:'node22',logLevel:'info',
  external:['tesseract.js','pdfjs-dist','pdfjs-dist/*','pdf-parse','pdf-parse/*','@napi-rs/canvas'],
  banner:{js:"import {createRequire as __cr} from 'node:module'; const require=__cr(import.meta.url);"}});
+// The MineralFlow Brain (deep geological investigations). PDF and OCR readers stay external (worker runtime
+// dependencies); the archived USGS log index ships beside the bundle.
+await build({entryPoints:[fileURLToPath(new URL('../../frontend/lib/brain/job.ts',import.meta.url))],outfile:fileURLToPath(new URL('../dist/brain-engine.mjs',import.meta.url)),bundle:true,platform:'node',format:'esm',target:'node22',logLevel:'info',
+ external:['tesseract.js','pdfjs-dist','pdfjs-dist/*','@napi-rs/canvas'],
+ banner:{js:"import {createRequire as __cr} from 'node:module'; const require=__cr(import.meta.url);"}});
+{const {mkdirSync,copyFileSync}=await import('node:fs');mkdirSync(fileURLToPath(new URL('../dist/data/',import.meta.url)),{recursive:true});
+ copyFileSync(fileURLToPath(new URL('../../frontend/lib/geology/discovery/data/usgs-log-index.csv.gz',import.meta.url)),fileURLToPath(new URL('../dist/data/usgs-log-index.csv.gz',import.meta.url)));}

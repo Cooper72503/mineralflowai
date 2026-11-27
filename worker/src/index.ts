@@ -31,6 +31,7 @@ import { processRetrievedTitleJob } from "./title-processing.js";
 import { runTitleResearchJob } from "./title-sequencer.js";
 import {processPackages} from "./package-jobs.js";
 import {processMineralFinder} from "./mineral-finder-jobs.js";
+import {processBrainInvestigation} from "./brain-jobs.js";
 import { closeBrowser } from "./tools/browser.js";
 
 const SUPABASE_URL             = process.env.SUPABASE_URL             ?? "";
@@ -298,6 +299,13 @@ async function pollMineralFinder(){
  finderPollActive=true;
  try{await processMineralFinder(supabase);}finally{finderPollActive=false;}
 }
+let brainPollActive=false;
+/** Deep geological investigations: one at a time, only when enabled and an inference provider is configured. */
+async function pollBrain(){
+ if(process.env.MINERALFLOW_BRAIN_ENABLED!=="true"||brainPollActive)return;
+ brainPollActive=true;
+ try{await processBrainInvestigation(supabase);}finally{brainPollActive=false;}
+}
 async function pollPackages(){
  if(packagePollActive)return;
  packagePollActive=true;
@@ -340,6 +348,8 @@ async function main() {
   await pollPackages().catch(console.error);
   setInterval(()=>{pollMineralFinder().catch(console.error);},POLL_INTERVAL_MS);
   await pollMineralFinder().catch(console.error);
+  setInterval(()=>{pollBrain().catch(console.error);},POLL_INTERVAL_MS);
+  await pollBrain().catch(console.error);
 }
 
 main().catch(err => {
