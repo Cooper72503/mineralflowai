@@ -10,6 +10,7 @@
  * are TRRC imaged records, a separate source.
  */
 import { parseW2, type W2Record } from "./w2";
+import { retrying } from "./trrc-wells";
 
 const EWA = "https://webapps2.rrc.texas.gov/EWA/wellboreQueryAction.do";
 const CMPL = "https://webapps.rrc.texas.gov/CMPL/";
@@ -60,7 +61,9 @@ async function sha256(bytes: Uint8Array): Promise<string> {
   return [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, "0")).join("");
 }
 
-export async function discoverCompletionFilings(api10: string, fetcher: Fetcher = fetch, maxFilings = 10): Promise<CompletionDiscovery> {
+export async function discoverCompletionFilings(api10: string, rawFetcher: Fetcher = fetch, maxFilings = 10): Promise<CompletionDiscovery> {
+  // TRRC stalls and resets connections under load: every request gets a time limit and retries.
+  const fetcher = retrying(rawFetcher);
   const api8 = api10.slice(2);
   try {
     const g = await fetcher(EWA, { headers: HEADERS });

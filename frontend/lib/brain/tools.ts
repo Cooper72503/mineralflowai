@@ -354,6 +354,10 @@ export async function runTool(name: string, input: unknown, ctx: ToolContext): P
   if (!t) return err(`Unknown tool ${name}. Available: ${TOOLS.map(x => x.spec.name).join(", ")}.`);
   const problems = validateArgs(t.spec.parameters, input);
   if (problems.length) return err(`Invalid arguments for ${name}: ${problems.join("; ")}. Call it again with arguments that match its schema.`);
-  try { return await t.run(input as never, ctx); }
+  // A source that stalls must not stall the investigation: the model gets an error it can work around.
+  const limitMs = Number(process.env.MINERALFLOW_TOOL_TIMEOUT_MS ?? 240_000);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try { return await Promise.race([t.run(input as never, ctx), new Promise<never>((_, reject) => { timer = setTimeout(() => reject(Error(`no answer within ${limitMs / 1000} s; the source may be slow or unavailable`)), limitMs); })]); }
   catch (e) { return err(`${name} failed: ${e instanceof Error ? e.message : String(e)}`); }
+  finally { clearTimeout(timer); }
 }

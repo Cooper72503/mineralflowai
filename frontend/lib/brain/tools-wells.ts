@@ -4,7 +4,7 @@
  * candidate wells for opportunity discovery. TRRC Wellbore Query and field search
  * give the associations; TRRC GIS gives locations and map status.
  */
-import { bufferBox, milesBetween, type GisWell, type WellboreRow } from "../geology/discovery/trrc-wells";
+import { bufferBox, mapLimit, milesBetween, type GisWell, type WellboreRow } from "../geology/discovery/trrc-wells";
 import { err, fmtApi, int, json, num, obj, str, type FieldWellSet, type ToolContext, type ToolDef, type WellSources } from "./tool-kit";
 
 const sources = (ctx: ToolContext): WellSources => {
@@ -140,11 +140,13 @@ export const findNearbyWells: ToolDef = {
     for (const w of all) remember(ctx, { api10: w.api10, lat: w.lat, lng: w.lng, category: w.category });
     const lookups = Math.min(30, Math.max(0, i.with_fields));
     const fields = new Map<string, { fields: string[]; operator: string | null; apiDepthFt: number | null }>();
-    for (const w of all.filter(w => w.category !== "location_only").slice(0, lookups)) {
-      const rows = await s.wellbore(w.api10).catch(() => [] as WellboreRow[]);
+    const targets = all.filter(w => w.category !== "location_only").slice(0, lookups);
+    const found = await mapLimit(targets, 2, w => s.wellbore(w.api10).catch(() => [] as WellboreRow[]));
+    targets.forEach((w, k) => {
+      const rows = found[k];
       fields.set(w.api10, { fields: [...new Set(rows.map(r => r.field))], operator: rows[0]?.operator ?? null, apiDepthFt: Math.max(0, ...rows.map(r => r.apiDepthFt ?? 0)) || null });
-      const k = ctx.wells.get(w.api10); if (k && rows[0]) ctx.wells.set(w.api10, { ...k, field: rows[0].field, county: rows[0].county ?? k.county, leases: rows.filter(r => r.leaseNumber).map(r => ({ lease: r.leaseNumber!, district: r.district })) });
-    }
+      const known = ctx.wells.get(w.api10); if (known && rows[0]) ctx.wells.set(w.api10, { ...known, field: rows[0].field, county: rows[0].county ?? known.county, leases: rows.filter(r => r.leaseNumber).map(r => ({ lease: r.leaseNumber!, district: r.district })) });
+    });
     const wells = all.slice(0, Math.min(200, Math.max(1, i.limit))).map(w => ({ api10: w.api10, status: w.category, symbol: w.symbol, distanceMiles: w.distanceMiles, bearingDeg: w.bearingDeg, lat: +w.lat.toFixed(5), lng: +w.lng.toFixed(5), ...(fields.get(w.api10) ?? {}) }));
     const counts = countBy(all, w => w.category);
     const e = ctx.ledger.addEvidence({ tool: "find_nearby_wells", kind: "index", units: { radiusMiles: "mi", total: "count", "wells[].distanceMiles": "mi", "wells[].bearingDeg": "deg", "wells[].lat": "deg", "wells[].lng": "deg", "wells[].apiDepthFt": "ft" }, summary: `${all.length} mapped wells within ${radius} mi of ${fmtApi(i.api10)}: ${Object.entries(counts).map(([k, v]) => `${v} ${k.replace(/_/g, " ")}`).join(", ")}`, source: { label: "TRRC GIS Well Locations (layers 1 and 9)" + (lookups ? " and TRRC Wellbore Query" : "") }, scope: { level: "wells", subject: `wells within ${radius} mi of ${fmtApi(i.api10)}` }, data: { centre: i.api10, radiusMiles: radius, total: all.length, counts, wells } });
@@ -166,10 +168,9 @@ export const findWellsAroundField: ToolDef = {
       .filter(w => w.distanceToFieldMiles <= buffer).sort((a, b) => a.distanceToFieldMiles - b.distanceToFieldMiles);
     for (const w of outside) remember(ctx, { api10: w.api10, lat: w.lat, lng: w.lng, category: w.category });
     const fields = new Map<string, { fields: string[]; operator: string | null; apiDepthFt: number | null }>();
-    for (const w of outside.filter(w => w.category !== "location_only").slice(0, Math.min(30, Math.max(0, i.with_fields)))) {
-      const rows = await s.wellbore(w.api10).catch(() => [] as WellboreRow[]);
-      fields.set(w.api10, { fields: [...new Set(rows.map(r => r.field))], operator: rows[0]?.operator ?? null, apiDepthFt: Math.max(0, ...rows.map(r => r.apiDepthFt ?? 0)) || null });
-    }
+    const targets = outside.filter(w => w.category !== "location_only").slice(0, Math.min(30, Math.max(0, i.with_fields)));
+    const found = await mapLimit(targets, 2, w => s.wellbore(w.api10).catch(() => [] as WellboreRow[]));
+    targets.forEach((w, k) => fields.set(w.api10, { fields: [...new Set(found[k].map(r => r.field))], operator: found[k][0]?.operator ?? null, apiDepthFt: Math.max(0, ...found[k].map(r => r.apiDepthFt ?? 0)) || null }));
     const counts = countBy(outside, w => w.category);
     const order = ["dry", "plugged_oil", "plugged_gas", "plugged_oil_gas", "plugged", "oil", "gas", "oil_gas", "shut_in", "injection", "water_supply", "location_only", "other"];
     const listed = [...outside].sort((a, b) => order.indexOf(a.category) - order.indexOf(b.category) || a.distanceToFieldMiles - b.distanceToFieldMiles).slice(0, 150)

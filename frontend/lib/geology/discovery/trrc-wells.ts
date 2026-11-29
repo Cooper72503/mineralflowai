@@ -22,6 +22,23 @@ const FIELD_QUERY = "https://webapps2.rrc.texas.gov/EWA/fieldQueryAction.do";
 const HEADERS = { "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36", Accept: "text/html,application/xhtml+xml,application/xml,application/json" };
 export type Fetcher = (url: string, init?: RequestInit) => Promise<Response>;
 
+/** A TRRC request with a time limit, retried twice after a pause on a dropped connection or server error. TRRC can stall or reset connections under load. */
+export async function request(fetcher: Fetcher, url: string, init: RequestInit = {}, timeoutMs = 45_000): Promise<Response> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const r = await fetcher(url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
+      if (r.status >= 500 && attempt < 3) { await new Promise(res => setTimeout(res, 2000 * attempt)); continue; }
+      return r;
+    } catch (e) {
+      if (attempt >= 3) throw Error(`TRRC did not answer ${new URL(url).host} after three attempts (${e instanceof Error ? e.message : String(e)}).`);
+      await new Promise(res => setTimeout(res, 2000 * attempt));
+    }
+  }
+}
+
+/** A fetcher whose every request gets the same time limit and retries. */
+export const retrying = (fetcher: Fetcher, timeoutMs = 60_000): Fetcher => (url, init) => request(fetcher, url, init, timeoutMs);
+
 export type WellCategory = "oil" | "gas" | "oil_gas" | "dry" | "plugged_oil" | "plugged_gas" | "plugged_oil_gas" | "plugged" | "shut_in" | "injection" | "water_supply" | "location_only" | "other";
 /** TRRC map symbol → category. "Location only" is a permitted, cancelled or abandoned location that was never drilled. */
 export function categorize(symbol: string): WellCategory {
@@ -59,7 +76,7 @@ async function arcQuery(layer: 1 | 9, params: Record<string, string>, fetcher: F
   for (let offset = 0; offset < 20_000; offset += 1000) {
     const body = new URLSearchParams({ outFields: layer === 1 ? "API,GIS_SYMBOL_DESCRIPTION,GIS_LOCATION_SOURCE,GIS_LAT83,GIS_LONG83" : "API,GIS_SYMBOL_DESCRIPTION,GIS_LOCATION_SOURCE,GIS_LAT83,GIS_LONG83",
       returnGeometry: "false", f: "json", resultOffset: String(offset), resultRecordCount: "1000", orderByFields: "OBJECTID", ...params });
-    const r = await fetcher(`${GIS}/${layer}/query`, { method: "POST", headers: { ...HEADERS, "Content-Type": "application/x-www-form-urlencoded" }, body });
+    const r = await request(fetcher, `${GIS}/${layer}/query`, { method: "POST", headers: { ...HEADERS, "Content-Type": "application/x-www-form-urlencoded" }, body });
     if (!r.ok) throw Error(`TRRC GIS layer ${layer} answered ${r.status}.`);
     const d = await r.json() as { error?: { message?: string }; features?: ArcFeature[]; exceededTransferLimit?: boolean };
     if (d.error || !Array.isArray(d.features)) throw Error(`TRRC GIS layer ${layer}: ${d.error?.message ?? "no features in the answer"}`);
@@ -138,23 +155,29 @@ export function parseWellboreTable(html: string): WellboreRow[] {
 }
 export const wellboreResultCount = (html: string) => { const m = html.match(/([\d,]+)\s+results?/); return m ? Number(m[1].replace(/,/g, "")) : null; };
 
-async function ewaSession(fetcher: Fetcher): Promise<{ cookie: string; form: string }> {
-  const g = await fetcher(EWA, { headers: HEADERS });
-  const session = g.headers.get("set-cookie")?.match(/JSESSIONID=([^;]+)/)?.[1];
+/** A Wellbore Query session, reused for a few minutes: opening one is the slowest TRRC call. */
+let session: { cookie: string; form: string; at: number; fetcher: Fetcher } | null = null;
+async function ewaSession(fetcher: Fetcher, fresh = false): Promise<{ cookie: string; form: string }> {
+  if (!fresh && session && session.fetcher === fetcher && Date.now() - session.at < 5 * 60_000) return session;
+  const g = await request(fetcher, EWA, { headers: HEADERS });
+  const id = g.headers.get("set-cookie")?.match(/JSESSIONID=([^;]+)/)?.[1];
   const form = await g.text();
-  if (!session) throw Error("TRRC did not open a wellbore-query session.");
-  return { cookie: `JSESSIONID=${session}`, form };
+  if (!id) throw Error("TRRC did not open a wellbore-query session.");
+  session = { cookie: `JSESSIONID=${id}`, form, at: Date.now(), fetcher };
+  return session;
 }
 /** One search, every page: TRRC serves at most 200 rows a page and pages by offset. */
-async function ewaSearch(args: Record<string, string>, fetcher: Fetcher, maxRows = 5000): Promise<{ rows: WellboreRow[]; reported: number | null }> {
-  const { cookie } = await ewaSession(fetcher);
+async function ewaSearch(args: Record<string, string>, fetcher: Fetcher, maxRows = 5000, retried = false): Promise<{ rows: WellboreRow[]; reported: number | null }> {
+  const { cookie } = await ewaSession(fetcher, retried);
   const rows: WellboreRow[] = [];
   let reported: number | null = null;
   for (let offset = 0; offset < maxRows; offset += 200) {
     const body = new URLSearchParams({ "searchArgs.scheduleTypeArg": "Both", methodToCall: "search", "pager.pageSize": "200", "pager.offset": String(offset), ...args });
-    const r = await fetcher(EWA, { method: "POST", headers: { ...HEADERS, "Content-Type": "application/x-www-form-urlencoded", Cookie: cookie }, body });
+    const r = await request(fetcher, EWA, { method: "POST", headers: { ...HEADERS, "Content-Type": "application/x-www-form-urlencoded", Cookie: cookie }, body });
     if (!r.ok) throw Error(`TRRC wellbore query answered ${r.status}.`);
     const html = await r.text();
+    // An expired reused session returns the search form instead of a result grid: open a new one once.
+    if (offset === 0 && !/DataGrid|results?\b/i.test(html) && !retried) return ewaSearch(args, fetcher, maxRows, true);
     reported ??= wellboreResultCount(html);
     const page = parseWellboreTable(html);
     rows.push(...page);
@@ -166,7 +189,11 @@ async function ewaSearch(args: Record<string, string>, fetcher: Fetcher, maxRows
 /** The Wellbore Query's rows for one API (every lease and field the wellbore is associated with). */
 export async function wellboreByApi(api10: string, fetcher: Fetcher = fetch): Promise<WellboreRow[]> {
   if (!/^42\d{8}$/.test(api10)) throw Error("A Texas API is 10 digits beginning 42.");
-  return (await ewaSearch({ "searchArgs.apiNoPrefixArg": api10.slice(2, 5), "searchArgs.apiNoSuffixArg": api10.slice(5) }, fetcher, 200)).rows;
+  const args = { "searchArgs.apiNoPrefixArg": api10.slice(2, 5), "searchArgs.apiNoSuffixArg": api10.slice(5) };
+  const first = (await ewaSearch(args, fetcher, 200)).rows;
+  // Lookups can share one session concurrently; keep only rows for this API, and if another search's rows came back, ask again on a new session.
+  const mine = first.filter(r => r.api10 === api10);
+  return mine.length || !first.length ? mine : (await ewaSearch(args, fetcher, 200, true)).rows.filter(r => r.api10 === api10);
 }
 
 /** Every wellbore TRRC associates with a field, optionally within one county (3-digit county code). */
@@ -182,7 +209,7 @@ export function parseFieldSearch(xml: string): TrrcField[] {
 /** TRRC oil and gas fields whose names begin with, contain or equal `name` (statewide). */
 export async function searchFields(name: string, rule: "beginsWith" | "contains" | "exactMatch" = "contains", fetcher: Fetcher = fetch): Promise<TrrcField[]> {
   const q = new URLSearchParams({ methodToCall: "searchByName", name: name.trim().toUpperCase(), wildcard: rule, searchType: "" });
-  const r = await fetcher(`${FIELD_QUERY}?${q}`, { headers: HEADERS });
+  const r = await request(fetcher, `${FIELD_QUERY}?${q}`, { headers: HEADERS });
   if (!r.ok) throw Error(`TRRC field search answered ${r.status}.`);
   const text = await r.text();
   if (!/<rrcResponse/.test(text)) throw Error("TRRC field search returned an unexpected page.");
@@ -205,4 +232,12 @@ export async function countyName(code: string, fetcher: Fetcher = fetch): Promis
   for (const [name, c] of countyCodes ?? []) if (c === code) return name;
   return null;
 }
-export const _resetCountyCodes = () => { countyCodes = null; };
+export const _resetCountyCodes = () => { countyCodes = null; session = null; };
+
+/** Run `task` over `items` with at most `limit` in flight, keeping order. */
+export async function mapLimit<T, R>(items: T[], limit: number, task: (item: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = new Array(items.length);
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, async () => { while (next < items.length) { const k = next++; out[k] = await task(items[k]); } }));
+  return out;
+}
