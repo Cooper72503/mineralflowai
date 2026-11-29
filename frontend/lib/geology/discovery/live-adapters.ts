@@ -84,9 +84,16 @@ export function liveAdapters(o: LiveOptions): Adapters & Pick<Required<BrainAdap
       return c;
     },
     async leaseProduction(lease, district) {
-      const p = await fetchAnalogProduction(lease, district, undefined, { startYear: 1993 });
-      if (!p.found) return null;
-      return { rows: p.rows.map(r => ({ month: r.productionMonth, oilBbl: r.oilBbl, gasMcf: r.gasMcf, casingheadGasMcf: r.casingheadGasMcf })), detail: `TRRC Production Data Query (${p.scope}, ${p.allocationMethod})` };
+      // The shared loader reports a failed or timed-out query as "not found". A source that could not be read is a
+      // failure, never an absence: retry, and if TRRC still cannot be read, throw so the investigation records an error.
+      for (let attempt = 1; ; attempt++) {
+        const p = await fetchAnalogProduction(lease, district, undefined, { startYear: 1993 });
+        if (p.found) return { rows: p.rows.map(r => ({ month: r.productionMonth, oilBbl: r.oilBbl, gasMcf: r.gasMcf, casingheadGasMcf: r.casingheadGasMcf })), detail: `TRRC Production Data Query (${p.scope}, ${p.allocationMethod})` };
+        const failed = p.warnings.filter(w => w.code === "PRODUCTION_FETCH_FAILED");
+        if (!failed.length) return null;
+        if (attempt >= 3) throw Error(`TRRC Production Data Query could not be read for lease ${district}-${lease} after three attempts (${failed.map(w => w.message).join("; ")}); whether it has production online is unknown.`);
+        await new Promise(r => setTimeout(r, 4000 * attempt));
+      }
     },
     async usgsIndex() {
       const cache = path.join(o.outDir, "usgs-log-index.csv");

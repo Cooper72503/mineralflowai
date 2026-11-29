@@ -60,7 +60,9 @@ const getCompletionRecords: ToolDef = {
 const getLeaseProduction: ToolDef = {
   spec: { name: "get_lease_production", description: "Monthly lease production from the TRRC Production Data Query (online history begins 1993; lease-level, never allocated to wells). Returns a summary; the monthly series stays in the ledger for decline analysis.", parameters: obj({ district: str("RRC district, e.g. 8A"), lease: str("RRC oil lease number") }) },
   async run(i: { district: string; lease: string }, ctx) {
-    const p = await ctx.adapters.leaseProduction(i.lease, i.district);
+    let p: Awaited<ReturnType<typeof ctx.adapters.leaseProduction>>;
+    try { p = await ctx.adapters.leaseProduction(i.lease, i.district); }
+    catch (e) { return err(`${e instanceof Error ? e.message : String(e)} This is a source failure, not evidence that the lease has no production; try again later in the investigation or record the gap.`); }
     if (!p || !p.rows.length) {
       const e = ctx.ledger.addEvidence({ tool: "get_lease_production", kind: "index", units: { months: "count" }, summary: `No online production rows for lease ${i.district}-${i.lease}`, source: { label: "TRRC Production Data Query" }, scope: { level: "lease", subject: `${i.district}-${i.lease}` }, data: { months: 0 } });
       return { content: json({ evidence: e.id, months: 0, note: "No rows online: the lease may predate 1993 or have been consolidated into a unit lease." }), evidence: [e.id] };
