@@ -322,56 +322,78 @@ export const analyzeTestRates: ToolDef = {
 // ─── interval_inventory ───────────────────────────────────────────────────
 
 export const intervalInventory: ToolDef = {
-  spec: { name: "interval_inventory", description: "Which formations each well penetrated, which it perforated (with the test result of each completion) and which it never completed, from completion filings; then, for a subject well, the formations it penetrated but never completed that offsets perforated and tested oil from (behind-pipe or bypassed candidates), and formations offsets produce below its depth (undeveloped candidates). Candidates need log confirmation; this is an inventory, not proof of pay.", parameters: obj({ completion_evidence: strs("Evidence ids from get_completion_records (subject and offsets)"), subject_api10: str("Subject well 10-digit API, or empty for a field inventory"), subject_lookup_evidence: str("Evidence id from lookup_well for the subject (gives its API depth when it has no filings), or empty") }) },
+  spec: { name: "interval_inventory", description: "Which formations each well penetrated, which it perforated (with the test result of each completion) and which it never completed, from completion filings. A well without filed tops is given the nearest located well's tops (within 1.5 mi, shifted for elevation), labelled as correlated. Then, for a subject well, the formations it penetrated but never completed that offsets perforated and tested oil from (behind-pipe or bypassed candidates), and formations offsets produce below its depth (undeveloped candidates). Oil on a commingled test is counted separately from oil on a test that isolated the formation. Candidates need log confirmation; this is an inventory, not proof of pay.", parameters: obj({ completion_evidence: strs("Evidence ids from get_completion_records (subject and offsets)"), subject_api10: str("Subject well 10-digit API, or empty for a field inventory"), subject_lookup_evidence: str("Evidence id from lookup_well for the subject (gives its API depth when it has no filings), or empty") }) },
   async run(i: { completion_evidence: string[]; subject_api10: string; subject_lookup_evidence: string }, ctx) {
-    type Perf = { fromFt: number; toFt: number; formations: string[]; oilBopd: number | null; waterBwpd: number | null; filed: string | null; evidence: string };
-    type Inv = { api10: string; tops: Map<string, { name: string; tvdFt: number }>; perfs: Perf[]; tdFt: number | null; evidence: string[] };
-    const wells = new Map<string, Inv>();
-    const skipped: string[] = [];
+    type Top = { name: string; tvdFt: number };
+    type Raw = { api10: string; elevFt: number | null; tops: Map<string, Top>; perfs: { fromFt: number; toFt: number; oilBopd: number | null; waterBwpd: number | null; filed: string | null; evidence: string }[]; tdFt: number | null; evidence: string[] };
+    const raw = new Map<string, Raw>(), skipped: string[] = [];
     for (const id of i.completion_evidence) {
       const c = completion(ctx, id); if (typeof c === "string") { skipped.push(c); continue; }
       const { d } = c; if (!d.api10) continue;
-      const w: Inv = wells.get(d.api10) ?? { api10: d.api10, tops: new Map(), perfs: [], tdFt: null, evidence: [] };
+      const w: Raw = raw.get(d.api10) ?? { api10: d.api10, elevFt: null, tops: new Map(), perfs: [], tdFt: null, evidence: [] };
+      w.elevFt ??= d.elevation?.ft ?? null;
       for (const t of d.formationTops ?? []) if (t.tvdFt && t.tvdFt > 0 && !/^BASE/i.test(t.formation.trim())) { const k = formationKey(t.formation); if (!w.tops.has(k) || w.tops.get(k)!.tvdFt > t.tvdFt) w.tops.set(k, { name: t.formation, tvdFt: t.tvdFt }); }
       w.tdFt = Math.max(w.tdFt ?? 0, d.totalDepthTvdFt ?? 0) || w.tdFt;
       w.evidence.push(id);
-      wells.set(d.api10, w);
-      const sorted = () => [...w.tops.values()].sort((a, b) => a.tvdFt - b.tvdFt);
-      for (const p of d.perforations ?? []) {
-        if (!(p.fromFt > 0) || p.toFt < p.fromFt) continue;
-        const tops = sorted(), within = tops.filter((t, k) => t.tvdFt <= p.toFt && (tops[k + 1]?.tvdFt ?? Infinity) > p.fromFt).map(t => t.name);
-        w.perfs.push({ fromFt: p.fromFt, toFt: p.toFt, formations: within.length ? within : ["(above the shallowest filed top)"], oilBopd: d.potentialTest?.oilBopd ?? null, waterBwpd: d.potentialTest?.waterBwpd ?? null, filed: d.filedOn ?? null, evidence: id });
-      }
+      for (const p of d.perforations ?? []) if (p.fromFt > 0 && p.toFt >= p.fromFt) w.perfs.push({ fromFt: p.fromFt, toFt: p.toFt, oilBopd: d.potentialTest?.oilBopd ?? null, waterBwpd: d.potentialTest?.waterBwpd ?? null, filed: d.filedOn ?? null, evidence: id });
+      raw.set(d.api10, w);
     }
-    if (!wells.size) return err(`No completion filings to inventory: ${skipped.join("; ")}`);
-    const perWell = [...wells.values()].map(w => {
-      const perforated = new Set(w.perfs.flatMap(p => p.formations.map(formationKey)));
-      return { api10: w.api10, evidence: w.evidence, totalDepthFt: w.tdFt, formationsPenetrated: [...w.tops.values()].sort((a, b) => a.tvdFt - b.tvdFt).map(t => ({ name: t.name, tvdFt: t.tvdFt, perforated: perforated.has(formationKey(t.name)) })),
-        completions: w.perfs.map(p => ({ fromFt: p.fromFt, toFt: p.toFt, formations: p.formations, testOilBopd: p.oilBopd, testWaterBwpd: p.waterBwpd, filed: p.filed, evidence: p.evidence })) };
+    if (!raw.size) return err(`No completion filings to inventory: ${skipped.join("; ")}`);
+    // A well without filed tops borrows the nearest well's tops (within 1.5 mi), shifted by the difference in filed elevation.
+    const withTops = [...raw.values()].filter(w => w.tops.size);
+    const columnFor = (api10: string, elevFt: number | null): { tops: Top[]; basis: string; from: string | null; miles: number | null } => {
+      const own = raw.get(api10);
+      if (own?.tops.size) return { tops: [...own.tops.values()].sort((a, b) => a.tvdFt - b.tvdFt), basis: "the well's own filed tops", from: null, miles: null };
+      const here = ctx.wells.get(api10);
+      if (!here) return { tops: [], basis: "no filed tops and no location to correlate from", from: null, miles: null };
+      const ref = withTops.map(w => ({ w, k: ctx.wells.get(w.api10) })).filter(x => x.k).map(x => ({ ...x, miles: Math.hypot((x.k!.lat - here.lat) * MI_PER_DEG_LAT, (x.k!.lng - here.lng) * MI_PER_DEG_LAT * Math.cos((here.lat * Math.PI) / 180)) }))
+        .filter(x => x.miles <= 1.5).sort((a, b) => a.miles - b.miles)[0];
+      if (!ref) return { tops: [], basis: "no filed tops in this well or in a located well within 1.5 mi", from: null, miles: null };
+      const shift = elevFt !== null && ref.w.elevFt !== null ? elevFt - ref.w.elevFt : 0;
+      return { tops: [...ref.w.tops.values()].map(t => ({ name: t.name, tvdFt: Math.round(t.tvdFt + shift) })).sort((a, b) => a.tvdFt - b.tvdFt),
+        basis: `correlated from ${ref.w.api10}'s filed tops (${round(ref.miles, 2)} mi away${shift ? `, shifted ${shift > 0 ? "+" : ""}${shift} ft for elevation` : ""})`, from: ref.w.api10, miles: round(ref.miles, 2) };
+    };
+    const attribute = (tops: Top[], fromFt: number, toFt: number) => { const within = tops.filter((t, k) => t.tvdFt <= toFt && (tops[k + 1]?.tvdFt ?? Infinity) > fromFt).map(t => t.name); return within.length ? within : tops.length ? ["(above the shallowest known top)"] : ["(formation not identifiable)"]; };
+    const perWell = [...raw.values()].map(w => {
+      const col = columnFor(w.api10, w.elevFt);
+      const completions = w.perfs.map(p => ({ fromFt: p.fromFt, toFt: p.toFt, formations: attribute(col.tops, p.fromFt, p.toFt), testOilBopd: p.oilBopd, testWaterBwpd: p.waterBwpd, filed: p.filed, evidence: p.evidence }));
+      const perforated = new Set(completions.flatMap(c => c.formations.map(formationKey)));
+      const deepestPerf = Math.max(0, ...w.perfs.map(p => p.toFt)), reach = w.tdFt ?? (deepestPerf || null);
+      return { api10: w.api10, evidence: w.evidence, totalDepthFt: w.tdFt, topsBasis: col.basis, correlatedFrom: col.from,
+        formationsPenetrated: col.tops.filter(t => reach === null || t.tvdFt <= reach).map(t => ({ name: t.name, tvdFt: t.tvdFt, perforated: perforated.has(formationKey(t.name)), depthBasis: col.from ? "correlated" : "filed" })), completions };
     });
-    // Across offsets: formations perforated and with oil on test.
     const subject = i.subject_api10 || null;
-    const tally = new Map<string, { name: string; wellsPerforated: Set<string>; wellsWithOilOnTest: Set<string>; depthsFt: number[] }>();
-    for (const w of perWell) { if (w.api10 === subject) continue; for (const c of w.completions) for (const f of c.formations) { const k = formationKey(f); const t = tally.get(k) ?? { name: f, wellsPerforated: new Set(), wellsWithOilOnTest: new Set(), depthsFt: [] }; t.wellsPerforated.add(w.api10); if ((c.testOilBopd ?? 0) > 0) t.wellsWithOilOnTest.add(w.api10); t.depthsFt.push(c.fromFt, c.toFt); tally.set(k, t); } }
-    const offsetFormations = [...tally.values()].map(t => ({ formation: t.name, wellsPerforated: t.wellsPerforated.size, wellsWithOilOnTest: t.wellsWithOilOnTest.size, perforatedFromFt: Math.min(...t.depthsFt), perforatedToFt: Math.max(...t.depthsFt) })).sort((a, b) => a.perforatedFromFt - b.perforatedFromFt);
+    const tally = new Map<string, { name: string; wellsPerforated: Set<string>; wellsWithOilOnTest: Set<string>; wellsWithIsolatedOilTest: Set<string>; depthsFt: number[] }>();
+    for (const w of perWell) {
+      if (w.api10 === subject) continue;
+      // A test isolates a formation only when every perforation of that filing lies in it.
+      const perFiling = new Map<string, Set<string>>();
+      for (const c of w.completions) { const f = perFiling.get(c.evidence) ?? new Set<string>(); c.formations.forEach(x => f.add(formationKey(x))); perFiling.set(c.evidence, f); }
+      for (const c of w.completions) for (const f of c.formations) { if (f.startsWith("(")) continue; const k = formationKey(f); const t = tally.get(k) ?? { name: f, wellsPerforated: new Set(), wellsWithOilOnTest: new Set(), wellsWithIsolatedOilTest: new Set(), depthsFt: [] }; t.wellsPerforated.add(w.api10); if ((c.testOilBopd ?? 0) > 0) { t.wellsWithOilOnTest.add(w.api10); if (perFiling.get(c.evidence)!.size === 1) t.wellsWithIsolatedOilTest.add(w.api10); } t.depthsFt.push(c.fromFt, c.toFt); tally.set(k, t); }
+    }
+    const unattributed = perWell.filter(w => w.api10 !== subject && w.completions.some(c => c.formations.some(f => f.startsWith("(")))).map(w => w.api10);
+    const offsetFormations = [...tally.values()].map(t => ({ formation: t.name, wellsPerforated: t.wellsPerforated.size, wellsWithOilOnTest: t.wellsWithOilOnTest.size, wellsWithIsolatedOilTest: t.wellsWithIsolatedOilTest.size, perforatedFromFt: Math.min(...t.depthsFt), perforatedToFt: Math.max(...t.depthsFt) })).sort((a, b) => a.perforatedFromFt - b.perforatedFromFt);
     let subjectSummary: Record<string, unknown> | null = null;
     if (subject) {
       const s = perWell.find(w => w.api10 === subject);
       let apiDepthFt: number | null = null;
       if (i.subject_lookup_evidence) { const l = evidenceOf(ctx, i.subject_lookup_evidence).data as { associations?: { apiDepthFt: number | null }[] }; apiDepthFt = Math.max(0, ...(l.associations ?? []).map(a => a.apiDepthFt ?? 0)) || null; }
       const reached = s?.totalDepthFt ?? apiDepthFt;
-      const penetrated = new Map((s?.formationsPenetrated ?? []).map(f => [formationKey(f.name), f]));
+      const col = s ? { tops: s.formationsPenetrated.map(f => ({ name: f.name, tvdFt: f.tvdFt })), basis: s.topsBasis, from: s.correlatedFrom } : columnFor(subject, null);
+      const perforated = new Set((s?.completions ?? []).flatMap(c => c.formations.map(formationKey)));
+      const column = col.tops.map(t => ({ name: t.name, depthFt: t.tvdFt, depthBasis: col.from ? `correlated from ${col.from}` : "filed", penetrated: reached === null ? null : t.tvdFt <= reached, perforated: perforated.has(formationKey(t.name)) }));
       const productive = offsetFormations.filter(f => f.wellsWithOilOnTest > 0);
-      subjectSummary = { api10: subject, hasFilings: !!s, depthReachedFt: reached, depthSource: s?.totalDepthFt ? "completion filing total depth" : apiDepthFt ? "TRRC API depth" : null,
-        behindPipeCandidates: productive.filter(f => penetrated.has(formationKey(f.formation)) && !penetrated.get(formationKey(f.formation))!.perforated).map(f => ({ ...f, subjectTopFt: penetrated.get(formationKey(f.formation))!.tvdFt })),
-        penetratedPerDepthOnly: !s && reached ? productive.filter(f => f.perforatedToFt <= reached).map(f => f.formation) : [],
+      const inColumn = new Map(column.map(c => [formationKey(c.name), c]));
+      subjectSummary = { api10: subject, hasFilings: !!s, depthReachedFt: reached, depthSource: s?.totalDepthFt ? "completion filing total depth" : apiDepthFt ? "TRRC API depth" : null, topsBasis: col.basis, column,
+        behindPipeCandidates: productive.filter(f => { const c = inColumn.get(formationKey(f.formation)); return c && c.penetrated === true && !c.perforated; }).map(f => ({ ...f, subjectTopFt: inColumn.get(formationKey(f.formation))!.depthFt, topBasis: inColumn.get(formationKey(f.formation))!.depthBasis })),
+        unconfirmedCandidates: productive.filter(f => { const c = inColumn.get(formationKey(f.formation)); return reached === null && (!s || (c && !c.perforated)); }).map(f => f.formation),
         deeperUndevelopedCandidates: reached ? productive.filter(f => f.perforatedFromFt > reached).map(f => f.formation) : [],
-        note: s ? "Behind-pipe candidates: formations the subject penetrated and never perforated that offsets perforated and tested oil from." : "The subject has no electronic completion filing, so its tops are unknown; formations offsets produce above its recorded depth were probably penetrated, which only a log or paper record can confirm." };
+        note: s ? "Behind-pipe candidates: formations the subject penetrated and never perforated that offsets perforated and tested oil from." : reached === null ? "The subject has no electronic completion filing and no recorded depth, so which formations it penetrated is unknown; the column shows the nearest offset's tops, and every productive offset formation is an unconfirmed candidate until the subject's own records or log are read." : "The subject has no electronic completion filing; formations offsets produce above its recorded depth were probably penetrated, which only a log or paper record can confirm." };
     }
-    const data = { wells: perWell.length, perWell, offsetFormations, subject: subjectSummary, skipped };
+    const data = { wells: perWell.length, perWell, offsetFormations, unattributedWells: unattributed, subject: subjectSummary, skipped };
     const e = ctx.ledger.addEvidence({ tool: "interval_inventory", kind: "calculated", units: { wells: "count", "perWell[].totalDepthFt": "ft", "perWell[].formationsPenetrated[].tvdFt": "ft", "perWell[].completions[].fromFt": "ft", "perWell[].completions[].toFt": "ft", "perWell[].completions[].testOilBopd": "bbl/day", "perWell[].completions[].testWaterBwpd": "bbl/day",
-      "offsetFormations[].wellsPerforated": "count", "offsetFormations[].wellsWithOilOnTest": "count", "offsetFormations[].perforatedFromFt": "ft", "offsetFormations[].perforatedToFt": "ft", "subject.depthReachedFt": "ft", "subject.behindPipeCandidates[].subjectTopFt": "ft", "subject.behindPipeCandidates[].wellsPerforated": "count", "subject.behindPipeCandidates[].wellsWithOilOnTest": "count", "subject.behindPipeCandidates[].perforatedFromFt": "ft", "subject.behindPipeCandidates[].perforatedToFt": "ft" },
-      summary: `Interval inventory of ${perWell.length} wells; ${offsetFormations.filter(f => f.wellsWithOilOnTest).length} formations tested oil in offsets${subjectSummary ? `; ${(subjectSummary.behindPipeCandidates as unknown[]).length} behind-pipe and ${(subjectSummary.deeperUndevelopedCandidates as unknown[]).length} deeper candidates for the subject` : ""}`,
+      "offsetFormations[].wellsPerforated": "count", "offsetFormations[].wellsWithOilOnTest": "count", "offsetFormations[].wellsWithIsolatedOilTest": "count", "offsetFormations[].perforatedFromFt": "ft", "offsetFormations[].perforatedToFt": "ft", "subject.depthReachedFt": "ft", "subject.column[].depthFt": "ft", "subject.behindPipeCandidates[].subjectTopFt": "ft", "subject.behindPipeCandidates[].wellsPerforated": "count", "subject.behindPipeCandidates[].wellsWithOilOnTest": "count", "subject.behindPipeCandidates[].perforatedFromFt": "ft", "subject.behindPipeCandidates[].perforatedToFt": "ft" },
+      summary: `Interval inventory of ${perWell.length} wells; ${offsetFormations.filter(f => f.wellsWithOilOnTest).length} formations tested oil in offsets${unattributed.length ? `; ${unattributed.length} wells' perforations not attributable to a formation` : ""}${subjectSummary ? `; ${(subjectSummary.behindPipeCandidates as unknown[]).length} behind-pipe, ${(subjectSummary.unconfirmedCandidates as unknown[]).length} unconfirmed and ${(subjectSummary.deeperUndevelopedCandidates as unknown[]).length} deeper candidates for the subject` : ""}`,
       source: { label: "MineralFlow interval inventory from TRRC completion filings" }, scope: { level: perWell.length > 1 ? "wells" : "well", subject: subject ? `${subject} and offsets` : `${perWell.length} wells` }, data, derivedFrom: [...new Set(perWell.flatMap(w => w.evidence)), ...(i.subject_lookup_evidence ? [i.subject_lookup_evidence] : [])] });
     return { content: json({ evidence: e.id, ...data }), evidence: [e.id] };
   },

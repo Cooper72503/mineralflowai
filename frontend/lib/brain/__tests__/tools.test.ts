@@ -119,6 +119,19 @@ describe("pick reconciliation, test rates, interval inventory and edge wells", (
     const r = await out(ctx, "interval_inventory", { completion_evidence: ids(3), subject_api10: "4216500300", subject_lookup_evidence: "" });
     expect(r.subject.behindPipeCandidates.map((c: { formation: string }) => c.formation)).toEqual(["CLEARFORK"]);
     expect(r.subject.deeperUndevelopedCandidates).toEqual(["WICHITA ALBANY"]);
+    expect(r.offsetFormations.find((f: { formation: string }) => f.formation === "CLEARFORK")).toMatchObject({ wellsWithOilOnTest: 1, wellsWithIsolatedOilTest: 1 });
+  });
+  it("attributes a top-less well's perforations by correlation with the nearest well's tops", async () => {
+    const ctx = ctxWith([
+      { api10: "4216500310", x: 0, y: 0, elev: 3500, datum: "GL", tops: [["SPRABERRY", 7000], ["WOLFCAMP", 8500]], perfs: [[7100, 7200]], test: { oil: 50, water: 50 } },
+      { api10: "4216500311", x: 0.3, y: 0, elev: 3510, datum: "GL", tops: [], perfs: [[7100, 7200], [8600, 8700]], test: { oil: 20, water: 80 } },
+    ]);
+    const r = await out(ctx, "interval_inventory", { completion_evidence: ids(2), subject_api10: "", subject_lookup_evidence: "" });
+    const w = r.perWell.find((x: { api10: string }) => x.api10 === "4216500311");
+    expect(w.topsBasis).toMatch(/correlated from 4216500310's filed tops \(0\.3 mi away, shifted \+10 ft/);
+    expect(w.completions.map((c: { formations: string[] }) => c.formations)).toEqual([["SPRABERRY"], ["WOLFCAMP"]]);
+    expect(r.unattributedWells).toEqual([]);
+    expect(r.offsetFormations.find((f: { formation: string }) => f.formation === "WOLFCAMP")).toMatchObject({ wellsWithOilOnTest: 1, wellsWithIsolatedOilTest: 0 }); // commingled
   });
   it("finds wells around a field with statewide sources and places them on structure", async () => {
     const field: Spec[] = Array.from({ length: 6 }, (_, k) => ({ api10: `42165005${String(k).padStart(2, "0")}`, x: k % 3, y: Math.floor(k / 3), elev: 3500, datum: "RKB", tops: [["WICHITA ALBANY", 7000 + 40 * (k % 3)]] }));
