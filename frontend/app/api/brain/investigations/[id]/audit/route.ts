@@ -3,6 +3,9 @@ import { createSupabaseFromRouteRequest } from "@/lib/supabase/from-route-reques
 
 /** The investigation's complete audit as a Markdown file. */
 export const dynamic = "force-dynamic";
+// Never serve a cached database read: status, progress and results change while the page polls.
+export const fetchCache = "force-no-store";
+export const revalidate = 0;
 export async function GET(request: NextRequest, { params }: { params: { id: string } }) {
   const db = await createSupabaseFromRouteRequest(request);
   const { data: { user }, error } = await db.auth.getUser();

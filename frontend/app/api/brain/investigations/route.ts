@@ -9,6 +9,9 @@ import { fmtApi, normalizeApi, type InvestigationRequest } from "@/lib/brain/req
  * The work runs on the worker; this route only validates and queues it.
  */
 export const dynamic = "force-dynamic";
+// Never serve a cached database read: status, progress and results change while the page polls.
+export const fetchCache = "force-no-store";
+export const revalidate = 0;
 const headers = { "Cache-Control": "private, no-store" };
 const text = (max: number) => z.string().trim().min(1).max(max);
 const Input = z.object({
