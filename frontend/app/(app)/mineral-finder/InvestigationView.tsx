@@ -137,7 +137,7 @@ export default function InvestigationView({ id }: { id: string }) {
 }
 
 /** The subject well: identity, formation column, completed and uncompleted intervals, and candidate targets. */
-function WellProfile({ evidence, subject }: { evidence: Ev[]; subject: string | null }) {
+export function WellProfile({ evidence, subject }: { evidence: Ev[]; subject: string | null }) {
   if (!subject) return null;
   const look = evidence.find(e => e.tool === "lookup_well" && e.scope.subject === subject);
   const inv = [...evidence].reverse().find(e => e.tool === "interval_inventory" && (e.data as { subject?: { api10: string } | null }).subject?.api10 === subject);
@@ -170,7 +170,7 @@ function WellProfile({ evidence, subject }: { evidence: Ev[]; subject: string | 
 }
 
 /** The structural interpretation: the latest structure map per formation, and pick and edge analyses. */
-function Structure({ evidence }: { evidence: Ev[] }) {
+export function Structure({ evidence }: { evidence: Ev[] }) {
   const maps = new Map<string, Ev>();
   for (const e of evidence) if (e.tool === "structure_from_tops" && (e.data as StructureData).plane) maps.set((e.data as StructureData).formation.toUpperCase(), e);
   const picks = evidence.filter(e => e.tool === "reconcile_formation_picks"), edges = evidence.filter(e => e.tool === "classify_edge_wells");
@@ -184,7 +184,7 @@ function Structure({ evidence }: { evidence: Ev[] }) {
 }
 
 /** Calculations other than structure: test rates, declines, volumes. */
-function Calculations({ evidence }: { evidence: Ev[] }) {
+export function Calculations({ evidence }: { evidence: Ev[] }) {
   const tests = [...evidence].reverse().find(e => e.tool === "analyze_test_rates");
   const others = evidence.filter(e => e.kind === "calculated" && !["structure_from_tops", "reconcile_formation_picks", "classify_edge_wells", "interval_inventory"].includes(e.tool));
   if (!tests && !others.length) return null;
