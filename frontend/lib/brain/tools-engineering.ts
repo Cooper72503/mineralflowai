@@ -20,7 +20,9 @@ import type { Assumption, EngineeringEvidence, EngineeringGroup } from "./contra
 import type { Calc, Input, SourceKind, Unit, UsedInput } from "../engineering/evidence";
 import { NOT_RESERVES } from "../engineering/recovery";
 import { bufferedArea, convexHull, distinctLocations, FT2_PER_ACRE, median, nearestNeighbourFt, polygonArea, polygonPerimeter, projectToFeet, unprojectFromFeet } from "../engineering/acreage";
+import { hydrocarbonPoreVolume, oilInPlace, oilInPlacePerAcreFoot, type Envelope, type VolumetricInputs } from "../engineering/volumetrics";
 import { ROZ_DATASET } from "../geology/san-andres-roz";
+import { MEASUREMENTS } from "../geology/evidence/registry";
 import { normUnit, statedNumbers, unitOf, valueAt, type EvidenceItem, type Level } from "./ledger";
 import { err, json, obj, str, strs, type ToolContext, type ToolDef } from "./tool-kit";
 import type { JsonSchema } from "./schema";
@@ -28,6 +30,7 @@ import type { JsonSchema } from "./schema";
 // ─── shared input handling ──────────────────────────────────────────────────
 
 export type Ref = { evidence: string; path: string };
+export type NamedRef = Ref & { name: string };
 export type RequesterValue = { name: string; value: number; unit: string; quote: string };
 type Got = { input: Input; evidence: EvidenceItem | null; assumption: Assumption; analog: string | null };
 
@@ -101,7 +104,7 @@ export function fromRequester(ctx: ToolContext, label: string, r: RequesterValue
 type Spec = Record<string, { label: string; want: readonly Unit[]; maps?: "allow" }>;
 
 /** Resolve a tool's named inputs from evidence refs and requester assumptions. */
-export function collect(ctx: ToolContext, spec: Spec, refs: { name: string; evidence: string; path: string }[], requester: RequesterValue[] = []): { got: Record<string, Got>; problems: string[] } {
+export function collect(ctx: ToolContext, spec: Spec, refs: NamedRef[], requester: RequesterValue[] = []): { got: Record<string, Got>; problems: string[] } {
   const got: Record<string, Got> = {}, problems: string[] = [];
   const put = (name: string, g: Got | string) => {
     if (typeof g === "string") { problems.push(g); return; }
@@ -317,4 +320,82 @@ const reservoirAcreage: ToolDef = {
   },
 };
 
-export const ENGINEERING_TOOLS: readonly ToolDef[] = [reservoirAcreage];
+// ─── volumetric_oil_in_place ────────────────────────────────────────────────
+
+/** The registry entry behind a search_published_studies measurement, for facts its evidence data does not carry (saturation basis, as-of date, coverage). */
+const registryOf = (e: EvidenceItem | null) => (e?.tool === "search_published_studies" ? MEASUREMENTS.find(m => m.id === (e.data as { measurement?: string } | null)?.measurement) ?? null : null);
+
+const VOL_SPEC: Spec = {
+  area: { label: "reservoir area", want: ["acres", "mi2"] }, net_pay: { label: "net pay", want: ["ft"] }, porosity: { label: "porosity", want: ["fraction", "percent"] },
+  water_saturation: { label: "water saturation", want: ["fraction", "percent"] }, oil_saturation: { label: "oil saturation", want: ["fraction", "percent"] }, fvf: { label: "oil formation volume factor", want: ["rb/stb"] },
+};
+const VOL_KEY = { area: "area", net_pay: "netPay", porosity: "porosity", water_saturation: "waterSaturation", oil_saturation: "oilSaturation", fvf: "fvf" } as const;
+const toAcres = (x: Input): Input => (x.unit === "mi2" ? { ...x, unit: "acres", value: x.value * 640, ...(x.low !== undefined ? { low: x.low * 640, high: x.high! * 640 } : {}), basis: `${x.basis ?? ""}; converted from mi2 at 640 acres/mi2` } : x);
+const MM = (env: Envelope) => ({ low: env.low === null ? null : env.low / 1e6, central: env.central / 1e6, high: env.high === null ? null : env.high / 1e6 });
+
+export type VolumetricValue = Envelope & { mmstb: { low: number | null; central: number; high: number | null } | null; hcpvRb: Envelope | null; perAcreFt: Envelope | null };
+
+/** Re-run a volumetric recipe (shared with sensitivity_analysis). */
+function volumetricRun(engine: string, inputs: Record<string, Input>, saturationBasis: "initial" | "present"): Calc<Envelope> {
+  const vi: VolumetricInputs = { ...(inputs as Partial<Record<keyof VolumetricInputs, Input>>), saturationBasis } as VolumetricInputs;
+  return engine === "oil_in_place" ? oilInPlace(vi) : engine === "hydrocarbon_pore_volume" ? hydrocarbonPoreVolume(vi) : oilInPlacePerAcreFoot(vi);
+}
+
+const volumetricOilInPlace: ToolDef = {
+  spec: { name: "volumetric_oil_in_place", description: "Volumetric hydrocarbon pore volume (rb), oil in place (stb) and oil in place per acre-foot, with a low/central/high envelope from the inputs' documented ranges, using MineralFlow's volumetric engine. Each input is an evidence id and field path (area and net pay may be reservoir_acreage / reservoir_thickness results at 'calc.value.central'; their low/high are read automatically). Without area and net pay it states oil in place per acre-foot only. The result is original oil in place only when the saturation is the initial one; with a present-day saturation (a log run after production, a residual oil zone) it is oil in place at that saturation. Stops and lists what is missing; never assumes a value.",
+    parameters: obj({
+      subject: str("The reservoir, unit or interval the volume describes"),
+      inputs: refList(Object.keys(VOL_SPEC), "One entry per input you have evidence for (area, net_pay, porosity, water_saturation or oil_saturation, fvf)"),
+      saturation_basis: { type: "string", enum: ["initial", "present"], description: "Whether the saturation is the original (pre-production) one or a present-day measurement" },
+      requester_assumptions: requesterList(Object.keys(VOL_SPEC)),
+    }) },
+  async run(i: { subject: string; inputs: NamedRef[]; saturation_basis: "initial" | "present"; requester_assumptions: RequesterValue[] }, ctx) {
+    if (RESERVES_ASK.test(i.subject)) return reservesRefusal("The subject");
+    const { got, problems } = collect(ctx, VOL_SPEC, i.inputs, i.requester_assumptions);
+    // A published saturation the source dates as present-day cannot be called initial.
+    for (const k of ["water_saturation", "oil_saturation"] as const) {
+      const m = registryOf(got[k]?.evidence ?? null);
+      if (m?.saturationBasis && m.saturationBasis !== i.saturation_basis) problems.push(`${VOL_SPEC[k].label}: ${got[k]!.evidence!.id} is ${m.saturationBasis === "present" ? "a present-day" : "an initial"} saturation in its source (${m.limitations.find(l => /present|initial|residual/i.test(l)) ?? m.method}), so it cannot be used as ${i.saturation_basis === "initial" ? "the initial" : "a present-day"} saturation`);
+    }
+    if (problems.length) return err(`Inputs refused: ${problems.join("; ")}`);
+    const subject = i.subject.trim() || "reservoir";
+    const inputs: Record<string, Input> = {};
+    for (const [k, g] of Object.entries(got)) inputs[VOL_KEY[k as keyof typeof VOL_KEY]] = k === "area" ? toAcres(g.input) : g.input;
+    const inputFlags = Object.values(got).map(g => g.analog).filter((x): x is string => !!x);
+    for (const k of ["water_saturation", "oil_saturation"] as const) if (got[k]?.evidence?.tool === "evaluate_log_interval" && i.saturation_basis === "initial") inputFlags.push(`${VOL_SPEC[k].label} is a log evaluation taken as the initial saturation: valid only if the log was run before this reservoir was produced or flooded.`);
+    const hasGeometry = !!(got.area || got.net_pay);
+    const engine = hasGeometry ? "oil_in_place" : "oil_in_place_per_acre_foot";
+    const main = volumetricRun(engine, inputs, i.saturation_basis);
+    const hcpv = hasGeometry ? volumetricRun("hydrocarbon_pore_volume", inputs, i.saturation_basis) : null;
+    const perAf = hasGeometry ? volumetricRun("oil_in_place_per_acre_foot", inputs, i.saturation_basis) : main;
+    const calc: Calc<VolumetricValue> = main.status === "calculated"
+      ? { ...main, value: { ...main.value, mmstb: hasGeometry ? MM(main.value) : null, hcpvRb: hcpv?.status === "calculated" ? hcpv.value : null, perAcreFt: perAf.status === "calculated" ? perAf.value : null }, flags: [...new Set([...inputFlags, ...main.flags])] }
+      : main;
+    const ranged = Object.values(inputs).filter(x => x.low !== undefined).length;
+    const applicability = [
+      "Uniform average properties over the whole area: area, net pay, porosity, saturation and formation volume factor are independent averages. Spatially varying or correlated properties need a mapped (grid) calculation.",
+      i.saturation_basis === "initial" ? "Original oil in place: the saturation is taken as the initial, pre-production one." : "Oil in place at a present-day saturation, not original oil in place.",
+      "Oil in place is not recoverable oil.",
+      ranged ? "Low and high combine every ranged input at its least and most favourable documented end: a deterministic bound, not a probabilistic range." : "No input carries a documented range.",
+      ...(inputFlags.some(f => /regional analog/.test(f)) ? ["Regional analog inputs describe the region, not this reservoir."] : []),
+    ];
+    const v = calc.status === "calculated" ? calc.value : null;
+    const row = (label: string, env: Envelope | null, unit: string, k = 1) => (env ? [label, env.low === null ? null : env.low / k, env.central / k, env.high === null ? null : env.high / k, unit] : null);
+    const table = v ? { columns: ["Quantity", "Low", "Central", "High", "Unit"], rows: [
+      hasGeometry ? row(calc.status === "calculated" ? calc.quantity : "", v, "MMstb", 1e6) : null,
+      row("Hydrocarbon pore volume", v.hcpvRb, "MMrb", 1e6),
+      row(perAf.quantity, v.perAcreFt, "stb/acre-ft"),
+    ].filter((x): x is (string | number | null)[] => !!x) } : undefined;
+    const units: Record<string, string> = hasGeometry
+      ? { "calc.value.central": "stb", "calc.value.low": "stb", "calc.value.high": "stb", "calc.value.mmstb.central": "MMstb", "calc.value.mmstb.low": "MMstb", "calc.value.mmstb.high": "MMstb", "calc.value.hcpvRb.central": "rb", "calc.value.hcpvRb.low": "rb", "calc.value.hcpvRb.high": "rb", "calc.value.perAcreFt.central": "stb/acre-ft", "calc.value.perAcreFt.low": "stb/acre-ft", "calc.value.perAcreFt.high": "stb/acre-ft" }
+      : { "calc.value.central": "stb/acre-ft", "calc.value.low": "stb/acre-ft", "calc.value.high": "stb/acre-ft", "calc.value.perAcreFt.central": "stb/acre-ft", "calc.value.perAcreFt.low": "stb/acre-ft", "calc.value.perAcreFt.high": "stb/acre-ft" };
+    const ev: EngineeringEvidence<VolumetricValue> = { group: "volumetrics", title: `${main.quantity.replace(/^\w/, c => c.toUpperCase())} — ${subject}`, subject, calc, assumptions: Object.values(got).map(g => g.assumption), applicability, classification: "in_place", ...(table ? { table } : {}) };
+    const summary = calc.status === "calculated"
+      ? hasGeometry ? `${calc.quantity.replace(/^\w/, c => c.toUpperCase())}, ${subject}: ${fmt(calc.value.central / 1e6, 2)} MMstb${calc.value.low !== null ? ` (${fmt(calc.value.low / 1e6, 2)}–${fmt(calc.value.high! / 1e6, 2)})` : ""}` : `${calc.quantity.replace(/^\w/, c => c.toUpperCase())}, ${subject}: ${fmt(calc.value.central)} stb/acre-ft`
+      : `${main.quantity.replace(/^\w/, c => c.toUpperCase())} for ${subject} not calculated: ${calc.reason}`;
+    const e = recordEngineering(ctx, "volumetric_oil_in_place", ev, { derivedFrom: Object.values(got).flatMap(g => (g.evidence ? [g.evidence.id] : [])), units, summary, engine: "volumetrics", inputFlags, recipe: { engine, inputs, options: { saturationBasis: i.saturation_basis } } });
+    return answer(e);
+  },
+};
+
+export const ENGINEERING_TOOLS: readonly ToolDef[] = [reservoirAcreage, volumetricOilInPlace];
