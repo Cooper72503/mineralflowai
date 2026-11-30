@@ -25,6 +25,9 @@ import { WELL_TOOLS } from "./tools-wells";
 import { ANALYSIS_TOOLS } from "./tools-analysis";
 import { REGIONAL_TOOLS } from "./tools-regional";
 import { PETRO_TOOLS } from "./tools-petro";
+import { BULK_TOOLS } from "./tools-bulk";
+import { ENGINEERING_TOOLS } from "./tools-engineering";
+import { RASTER_TOOLS } from "./tools-raster";
 
 export type { BrainAdapters, ToolContext, ToolOutcome } from "./tool-kit";
 
@@ -361,7 +364,7 @@ const conclude: ToolDef = {
 const REASONING = new Set(["record_hypothesis", "update_hypothesis", "assess_evidence", "record_gap", "decline_step", "record_contradiction", "conclude"]);
 
 export const TOOLS: readonly ToolDef[] = [...WELL_TOOLS, getCompletionRecords, getLeaseProduction, findScannedLogs, retrieveLogHeader, checkTrrcWellLogs, searchPublishedStudies,
-  ...ANALYSIS_TOOLS, ...REGIONAL_TOOLS, ...PETRO_TOOLS, fitProductionDecline, oilInPlaceTool, recordHypothesis, updateHypothesis, assessEvidence, recordGap, declineStep, recordContradiction, conclude];
+  ...ANALYSIS_TOOLS, ...REGIONAL_TOOLS, ...PETRO_TOOLS, ...BULK_TOOLS, ...RASTER_TOOLS, ...ENGINEERING_TOOLS, fitProductionDecline, oilInPlaceTool, recordHypothesis, updateHypothesis, assessEvidence, recordGap, declineStep, recordContradiction, conclude];
 
 export const toolSpecs = (): ToolSpec[] => TOOLS.map(t => t.spec);
 

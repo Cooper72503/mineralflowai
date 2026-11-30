@@ -7,6 +7,7 @@ import type { GisWell, TrrcField, WellboreRow } from "../geology/discovery/trrc-
 import type { InvestigationRequest } from "./requests";
 import type { SurfaceElevation } from "../geology/regional/query";
 import type { UploadedLog } from "./tools-petro";
+import type { BulkSources } from "./contracts";
 
 /** Statewide TRRC well sources (GIS locations and map status, Wellbore Query, field search). */
 export interface WellSources {
@@ -34,6 +35,10 @@ export interface BrainAdapters extends Adapters {
   surfaceElevation?(lat: number, lng: number): Promise<SurfaceElevation | null>;
   /** Digital logs (LAS) the requester attached to this investigation. */
   uploadedLogs?(): Promise<UploadedLog[]>;
+  /** TRRC bulk datasets mirrored on the worker (completions since 2020-08-31, Full Wellbore, field production, field names). */
+  bulk?: BulkSources;
+  /** The full scanned log (PDF) from the USGS release, for curve digitization; null when it exceeds the server's size limit. */
+  scannedLog?(row: UsgsLogRow): Promise<{ bytes: Uint8Array; sha256: string; name: string } | null>;
 }
 
 export interface KnownWell { api10: string; county: string; lat: number; lng: number; status: string; field: string; leases: { lease: string; district: string }[]; category?: string }

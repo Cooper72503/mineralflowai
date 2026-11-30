@@ -58,7 +58,7 @@ function archivedIndex(): { bytes: Buffer; where: string } | null {
   return null;
 }
 
-export function liveAdapters(o: LiveOptions): Adapters & Pick<Required<BrainAdapters>, "wells" | "logHeader" | "surfaceElevation"> {
+export function liveAdapters(o: LiveOptions): Adapters & Pick<Required<BrainAdapters>, "wells" | "logHeader" | "surfaceElevation" | "scannedLog"> {
   const docsDir = path.join(o.outDir, "documents");
   mkdirSync(docsDir, { recursive: true });
   const log = o.log ?? (() => {});
@@ -153,6 +153,17 @@ export function liveAdapters(o: LiveOptions): Adapters & Pick<Required<BrainAdap
       countyName: c => countyName(c),
     },
     surfaceElevation: (lat, lng) => epqsElevation(lat, lng),
+    async scannedLog(row: UsgsLogRow) {
+      const dir = await archive(row.archive);
+      const entry = dir.entries.find(e => e.name.endsWith(`/${row.scanId}.pdf`));
+      if (!entry) throw Error(`${row.scanId}.pdf is not in ${row.archive}.zip.`);
+      const limit = Number(process.env.MINERALFLOW_SCANNED_LOG_MAX_MB ?? 40);
+      if (entry.size > limit * 1e6) return null;
+      const pdf = await extractZipEntry(dir, entry);
+      const sha256 = createHash("sha256").update(pdf).digest("hex");
+      writeFileSync(path.join(docsDir, `${sha256}.pdf`), pdf);
+      return { bytes: new Uint8Array(pdf), sha256, name: `${row.scanId}.pdf` };
+    },
     async logHeader(row: UsgsLogRow) {
       const dir = await archive(row.archive);
       const entry = dir.entries.find(e => e.name.endsWith(`/${row.scanId}.pdf`));
