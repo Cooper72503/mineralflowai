@@ -18,8 +18,9 @@ import type { MonthlyProduction } from "../geology/discovery/research-field";
 import { surveyKey, USGS_LOG_RELEASE, type UsgsLogRow } from "../geology/discovery/usgs-logs";
 import { headerFields } from "../geology/discovery/log-header";
 import { milesBetween } from "../geology/discovery/trrc-wells";
-import { normUnit, statedNumbers, traceClaims, unitOf, valueAt, type EvidenceItem, type Finding, type Grade } from "./ledger";
-import { feasibleStepsRemaining, qualitativeProblems, recommendationProblems, type ClaimV2, type Recommendation } from "./gates";
+import { ASSESSMENT_COMPONENTS, normUnit, statedNumbers, traceClaims, unitOf, valueAt, type EvidenceItem, type Finding, type Grade } from "./ledger";
+import { assessmentProblems, feasibleStepsRemaining, qualitativeProblems, recommendationProblems, reservesProblems, type ClaimV2, type Recommendation } from "./gates";
+import type { DataRequest } from "./contracts";
 import { err, evidenceOf, fmtApi, grade, int, json, num, obj, str, strs, W2_UNITS, type ToolContext, type ToolDef, type ToolOutcome } from "./tool-kit";
 import { WELL_TOOLS } from "./tools-wells";
 import { ANALYSIS_TOOLS } from "./tools-analysis";
@@ -279,16 +280,26 @@ const assessEvidence: ToolDef = {
   },
 };
 
+const VAGUE_SOURCE = /^(?:n\/?a|none|unknown|tbd|-+|\?+|various|any|anywhere|other sources?)$/i;
 const recordGap: ToolDef = {
-  spec: { name: "record_gap", description: "Record evidence the investigation needs but cannot obtain after trying the tools that could supply it. List the tools you called to look for it; a gap with no attempt behind it is refused.", parameters: obj({ missing: str("What is missing"), why_needed: str("What it would establish"), tools_tried: strs("Names of the tools you called looking for it"), alternatives_tried: str("What else was searched or used instead"), effect_on_conclusion: str("How the conclusion is limited") }) },
-  async run(i: { missing: string; why_needed: string; tools_tried: string[]; alternatives_tried: string; effect_on_conclusion: string }, ctx) {
+  spec: { name: "record_gap", description: "Record evidence the investigation needs but cannot obtain after trying the tools that could supply it, as a targeted data request: the specific item, who holds it or where it can be obtained, why it is needed and how it would change the conclusion. List the tools you called to look for it; a gap with no attempt behind it, or without a specific request, is refused.",
+    parameters: obj({ missing: str("What is missing"), why_needed: str("What it would establish"), tools_tried: strs("Names of the tools you called looking for it"), alternatives_tried: str("What else was searched or used instead"), effect_on_conclusion: str("How the conclusion is limited"),
+      data_request: obj({ item: str("The specific record, measurement or dataset, with well, depth interval or lease where it applies (e.g. 'Digital density-neutron and resistivity logs of 42-165-00002 across the producing interval')"), from: str("Who holds it or where it can be obtained (the operator, TRRC imaged records, a core repository, a log library, a named study …)"), why: str("What it would establish in this investigation"), would_change: str("How it could change the finding or the recommendation") }) }) },
+  async run(i: { missing: string; why_needed: string; tools_tried: string[]; alternatives_tried: string; effect_on_conclusion: string; data_request: { item: string; from: string; why: string; would_change: string } }, ctx) {
     const names = new Set(TOOLS.map(t => t.spec.name)), calledTools = new Set(ctx.ledger.entries.filter(e => e.type === "tool_call").map(e => (e as { tool: string }).tool));
     const retrieval = i.tools_tried.filter(t => names.has(t) && !REASONING.has(t));
     const notCalled = retrieval.filter(t => !calledTools.has(t));
     if (!retrieval.length) return err("Before recording a gap, call the tools that could supply the missing evidence and list them in tools_tried (retrieval or calculation tools, e.g. find_scanned_logs, search_published_studies, find_nearby_wells).");
     if (notCalled.length) return err(`tools_tried lists tools this investigation has not called: ${notCalled.join(", ")}. Call them first.`);
-    ctx.ledger.log({ type: "gap", missing: i.missing, why: i.why_needed, alternatives: i.alternatives_tried, effect: i.effect_on_conclusion, toolsTried: retrieval });
-    return { content: json({ recorded: true }), evidence: [] };
+    const r = i.data_request, problems: string[] = [];
+    if (r.item.trim().length < 8) problems.push("data_request.item must name the specific record, measurement or dataset");
+    if (r.from.trim().length < 3 || VAGUE_SOURCE.test(r.from.trim())) problems.push("data_request.from must say who holds it or where it can be obtained");
+    if (r.why.trim().length < 15) problems.push("data_request.why must say what it would establish");
+    if (r.would_change.trim().length < 15) problems.push("data_request.would_change must say how it could change the finding or recommendation");
+    if (problems.length) return err(`Gap refused: ${problems.join("; ")}.`);
+    const request: DataRequest = { item: r.item.trim(), from: r.from.trim(), why: r.why.trim(), wouldChange: r.would_change.trim() };
+    ctx.ledger.log({ type: "gap", missing: i.missing, why: i.why_needed, alternatives: i.alternatives_tried, effect: i.effect_on_conclusion, toolsTried: retrieval, request });
+    return { content: json({ recorded: true, dataRequest: request }), evidence: [] };
   },
 };
 
@@ -320,7 +331,7 @@ function reliedOn(ids: string[], ctx: ToolContext): EvidenceItem[] {
 }
 
 const conclude: ToolDef = {
-  spec: { name: "conclude", description: "Submit the finding as claims plus a recommendation. Each claim declares its basis — reported (operator-filed record or index), published (verified study), calculated (a MineralFlow calculation), measured (a direct measurement MineralFlow read), or inferred (an interpretation, with its reasoning) — its scope (well, wells, lease, field, regional), and its standing: established (direct evidence), interpretation (inferred from evidence) or hypothesis (proposed, not demonstrated; names the recorded hypothesis). Every number a claim states is bound to the evidence field it comes from, with that field's unit. Lithology and age words must appear in the evidence the claim cites; interpretive words (closure, homocline, seal, stratigraphic trap, bypassed pay …) belong to inferred claims. The gate also rejects a conclusion while material, feasible steps remain untaken and not declined. A rejected submission returns the problems to fix.", parameters: obj({
+  spec: { name: "conclude", description: "Submit the finding as claims, an assessment and a recommendation. Each claim declares its basis — reported (operator-filed record or index), published (verified study), calculated (a MineralFlow calculation), measured (a direct measurement MineralFlow read), or inferred (an interpretation, with its reasoning) — its scope (well, wells, lease, field, regional), and its standing: established (direct evidence), interpretation (inferred from evidence) or hypothesis (proposed, not demonstrated; names the recorded hypothesis). Every number a claim states is bound to the evidence field it comes from, with that field's unit. Lithology and age words must appear in the evidence the claim cites; interpretive words (closure, homocline, seal, stratigraphic trap, bypassed pay …) belong to inferred claims. No estimate is ever called reserves (proved, probable or possible). The assessment states, for each component, whether it was completed (citing evidence of that kind), partial or not assessed; anything short of all completed is reported as a partial assessment. A pursue or reject needs at least two competing interpretations recorded and tested. The gate also rejects a conclusion while material, feasible steps remain untaken and not declined. A rejected submission returns the problems to fix.", parameters: obj({
       finding: str("The independently derived finding, in one to three sentences; every number and every geological term in it must come from a claim"),
       claims: { type: "array", items: obj({
         statement: str("One statement"),
@@ -339,12 +350,26 @@ const conclude: ToolDef = {
       recommendation_reasoning: str("What the recommendation rests on and what would change it"),
       recommendation_claims: { type: "array", items: { type: "integer" }, description: "Numbers (1-based) of the claims the recommendation rests on" },
       next_steps: strs("Specific next steps (records to obtain, logs to read, tests to run)"),
+      assessment: { type: "array", description: `One entry per assessment component (${ASSESSMENT_COMPONENTS.join(", ")}): completed (cite the evidence that completes it), partial (cite what was done; the note says what is missing) or not_assessed (the note says why: no obtainable evidence, a missing input, or outside the question)`,
+        items: obj({ component: { type: "string", enum: [...ASSESSMENT_COMPONENTS] }, status: { type: "string", enum: ["completed", "partial", "not_assessed"] }, evidence: strs("Evidence ids"), note: str("What was done, what is missing, or why it was not assessed") }) },
     }) },
-  async run(i: { finding: string; claims: (ClaimV2 & { hypothesis: string })[]; uncertainty: string; limitations: string[]; further_research: string[]; recommendation: Recommendation; recommendation_reasoning: string; recommendation_claims: number[]; next_steps: string[] }, ctx) {
+  async run(i: { finding: string; claims: (ClaimV2 & { hypothesis: string })[]; uncertainty: string; limitations: string[]; further_research: string[]; recommendation: Recommendation; recommendation_reasoning: string; recommendation_claims: number[]; next_steps: string[]; assessment: { component: string; status: string; evidence: string[]; note: string }[] }, ctx) {
     const claims: ClaimV2[] = i.claims.map(c => ({ ...c, hypothesis: c.hypothesis?.trim() || undefined }));
     const problems = traceClaims(claims, ctx.ledger);
     problems.push(...qualitativeProblems(claims, i.finding, ctx.ledger));
     problems.push(...recommendationProblems({ recommendation: i.recommendation, reasoning: i.recommendation_reasoning, claims: i.recommendation_claims, nextSteps: i.next_steps }, claims, ctx));
+    problems.push(...reservesProblems([
+      { label: "The finding sentence", text: i.finding, strict: true },
+      ...claims.flatMap((c, n) => [{ label: `Claim ${n + 1}`, text: c.statement, strict: true }, { label: `Claim ${n + 1}'s reasoning`, text: c.reasoning ?? "", strict: true }]),
+      { label: "The recommendation reasoning", text: i.recommendation_reasoning, strict: true },
+      { label: "The uncertainty", text: i.uncertainty, strict: false },
+      ...i.limitations.map((x, n) => ({ label: `Limitation ${n + 1}`, text: x, strict: false })),
+      ...i.further_research.map((x, n) => ({ label: `Further research ${n + 1}`, text: x, strict: false })),
+      ...i.next_steps.map((x, n) => ({ label: `Next step ${n + 1}`, text: x, strict: false })),
+      ...i.assessment.map(a => ({ label: `The ${a.component} assessment note`, text: a.note, strict: false })),
+    ], claims));
+    const assessed = assessmentProblems(i.assessment, claims, i.finding, ctx.ledger);
+    problems.push(...assessed.problems);
     const unassessed = reliedOn(claims.flatMap(c => c.evidence), ctx).filter(e => e.kind !== "calculated" && !e.assessment).map(e => e.id);
     if (unassessed.length) problems.push(`Assess the evidence the finding relies on before concluding: ${unassessed.join(", ")}.`);
     const bound = claims.flatMap(c => c.quantities.map(q => q.value));
@@ -355,7 +380,8 @@ const conclude: ToolDef = {
     if (remaining.length) problems.push(`Material steps remain that the evidence in hand makes feasible. Take them, or decline each with decline_step and a reason: ${remaining.map(s => `[${s.id}] ${s.text}`).join(" ")}`);
     if (problems.length) { ctx.ledger.log({ type: "conclusion_rejected", problems }); return { content: json({ accepted: false, problems }), evidence: [], isError: true }; }
     const finding: Finding = { question: ctx.question, finding: i.finding, claims, uncertainty: i.uncertainty, limitations: i.limitations, furtherResearch: i.further_research,
-      recommendation: i.recommendation, recommendationReasoning: i.recommendation_reasoning, recommendationClaims: i.recommendation_claims, nextSteps: i.next_steps };
+      recommendation: i.recommendation, recommendationReasoning: i.recommendation_reasoning, recommendationClaims: i.recommendation_claims, nextSteps: i.next_steps,
+      assessment: assessed.assessment ?? undefined, dataRequests: ctx.ledger.dataRequests };
     ctx.ledger.log({ type: "finding", finding });
     return { content: json({ accepted: true }), evidence: [], concluded: true };
   },

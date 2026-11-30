@@ -178,7 +178,7 @@ describe("qualitative, standing and recommendation gates", () => {
     expect(p).toMatch(/is established but its basis is inferred/);
   });
   it("holds a recommendation to the claims it rests on", () => {
-    const ctx = { request: { kind: "well", api10: "4216500002" } } as ToolContext;
+    const ctx = { request: { kind: "well", api10: "4216500002" }, ledger: new Ledger() } as ToolContext;
     const hyp: ClaimV2 = ok({ basis: "inferred", standing: "hypothesis", hypothesis: "H1", reasoning: "r".repeat(30) });
     expect(recommendationProblems({ recommendation: "pursue", reasoning: "Offsets produce from an interval this well penetrated and never completed.", claims: [1] }, [hyp], ctx).join(" ")).toMatch(/cannot rest on hypotheses alone/);
     expect(recommendationProblems({ recommendation: "not_applicable", reasoning: "x".repeat(50) }, [], ctx).join(" ")).toMatch(/recommend pursue, investigate_further or reject/);
@@ -191,7 +191,8 @@ describe("qualitative, standing and recommendation gates", () => {
     expect(steps).toEqual(expect.arrayContaining(["published_studies", "well_logs", "structure", "test_rates", "subject_lookup", "offsets", "interval_inventory", "production"]));
     await out(ctx, "decline_step", { step: "production", reason: "The subject's leases were consolidated into a unit with no online history." });
     expect(feasibleStepsRemaining(ctx).map(s => s.id)).not.toContain("production");
-    const gap = await runTool("record_gap", { missing: "Logs", why_needed: "Porosity", tools_tried: ["find_scanned_logs"], alternatives_tried: "none", effect_on_conclusion: "e" }, ctx);
+    const gap = await runTool("record_gap", { missing: "Logs", why_needed: "Porosity", tools_tried: ["find_scanned_logs"], alternatives_tried: "none", effect_on_conclusion: "e",
+      data_request: { item: "Digital logs of 42-165-00400", from: "The operator", why: "Porosity of the producing interval", would_change: "Rock quality would move from a gap to a log estimate." } }, ctx);
     expect(gap.isError && gap.content).toMatch(/lists tools this investigation has not called: find_scanned_logs/);
   });
 });
