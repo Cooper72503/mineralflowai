@@ -194,3 +194,31 @@ describe("qualitative, standing and recommendation gates", () => {
     expect(gap.isError && gap.content).toMatch(/lists tools this investigation has not called: find_scanned_logs/);
   });
 });
+
+describe("regional geology tools", () => {
+  it("reads published surfaces at a coordinate as regional evidence, with the ground elevation as a measurement", async () => {
+    const ctx = ctxWith([]);
+    ctx.adapters.surfaceElevation = async () => ({ elevationFt: 2717, source: "USGS 3DEP (test)", url: "https://epqs.nationalmap.gov/v1/json", resolutionM: 1, acquired: "11/1/2018" });
+    const r = await out(ctx, "regional_geology", { api10: "", latitude: 31.95, longitude: -101.95 });
+    const wcA = r.formations.find((f: { formation: string }) => f.formation === "Wolfcamp A");
+    expect(wcA.topStatus).toBe("interpolated");
+    expect(wcA.depthBelowGroundFt).toBe(2717 - wcA.topSubseaFt);
+    const kinds = [...ctx.ledger.evidence.values()].map(e => `${e.kind}:${e.scope.level}`);
+    expect(kinds).toContain("measurement:well");
+    expect(kinds.filter(k => k === "published:regional").length).toBeGreaterThan(5);
+    expect(kinds).toContain("calculated:regional");
+    const depth = [...ctx.ledger.evidence.values()].find(e => e.kind === "calculated")!;
+    expect(depth.derivedFrom!.length).toBeGreaterThan(1);
+  });
+  it("still answers without a ground elevation, and says so", async () => {
+    const ctx = ctxWith([]);
+    const r = await out(ctx, "regional_geology", { api10: "", latitude: 31.95, longitude: -101.95 });
+    expect(r.groundElevation).toMatch(/No ground-elevation source/);
+    expect(r.depthEstimates).toBeNull();
+  });
+  it("samples published surfaces along a line", async () => {
+    const ctx = ctxWith([]);
+    const r = await out(ctx, "regional_cross_section", { from_latitude: 31.9, from_longitude: -102.2, to_latitude: 31.9, to_longitude: -101.7 });
+    expect(r.surfaces.some((s: { formation: string }) => s.formation === "Wolfcamp A")).toBe(true);
+  });
+});

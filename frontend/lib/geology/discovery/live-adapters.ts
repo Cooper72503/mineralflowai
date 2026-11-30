@@ -9,6 +9,7 @@
  *  - TRRC Production Data Query: lease production (online from 1993)
  *  - USGS scanned-log release: index and single scans by byte range
  */
+import { epqsElevation } from "../regional/query";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -57,7 +58,7 @@ function archivedIndex(): { bytes: Buffer; where: string } | null {
   return null;
 }
 
-export function liveAdapters(o: LiveOptions): Adapters & Pick<Required<BrainAdapters>, "wells" | "logHeader"> {
+export function liveAdapters(o: LiveOptions): Adapters & Pick<Required<BrainAdapters>, "wells" | "logHeader" | "surfaceElevation"> {
   const docsDir = path.join(o.outDir, "documents");
   mkdirSync(docsDir, { recursive: true });
   const log = o.log ?? (() => {});
@@ -151,6 +152,7 @@ export function liveAdapters(o: LiveOptions): Adapters & Pick<Required<BrainAdap
       countyCode: c => countyCode(c),
       countyName: c => countyName(c),
     },
+    surfaceElevation: (lat, lng) => epqsElevation(lat, lng),
     async logHeader(row: UsgsLogRow) {
       const dir = await archive(row.archive);
       const entry = dir.entries.find(e => e.name.endsWith(`/${row.scanId}.pdf`));

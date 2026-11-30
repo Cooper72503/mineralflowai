@@ -77,7 +77,19 @@ export default function ReportView({ id }: { id: string }) {
         <p className={r.caption}>Offset wells: offsets that perforated the formation, those whose initial test recovered oil, and those whose test isolated this formation. Commingled tests cannot be assigned to one formation.</p>
       </Sec>
       <Sec n="04" title="Geological cross-section"><FigurePanel p={m.panels.xsec} /></Sec>
-      <Sec n="05" title="Structural interpretation">{m.panels.structures.length ? m.panels.structures.map(p => <FigurePanel key={p.id} p={p} />) : <FigurePanel p={{ kind: "unavailable", id: "structure", title: "Structure map", reason: "No formation had filed tops in three or more located wells, so no structure was mapped." }} />}</Sec>
+      <Sec n="05" title="Structural interpretation">
+        {m.panels.structures.length ? m.panels.structures.map(p => <FigurePanel key={p.id} p={p} />) : <FigurePanel p={{ kind: "unavailable", id: "structure", title: "Structure map", reason: "No formation had filed tops in three or more located wells, so no structure was mapped." }} />}
+        {m.regional ? <>
+          <h3>Published regional surfaces at the subject</h3>
+          {m.regional.setting && <p>{m.regional.setting}</p>}
+          <div className={r.scroll}><table className={r.table}><thead><tr><th>Formation (map)</th><th>Mapped top</th><th>Est. depth below ground</th><th>Filed top at the subject</th><th>Map − filed</th><th>Map error (validated)</th><th>Published</th></tr></thead><tbody>
+            {m.regional.rows.map(x => <tr key={x.ref}><td><strong>{x.formation}</strong><small>{x.basin}{x.thicknessFt !== null ? ` · ${x.thicknessFt} ft thick` : ""}{x.dip ? ` · dip ${x.dip}` : ""}</small></td><td>{x.mappedTopSubseaFt !== null ? `${x.mappedTopSubseaFt.toLocaleString()} ft subsea` : "—"}<small>{x.status}</small></td><td>{x.depthBelowGroundFt !== null ? `${x.depthBelowGroundFt.toLocaleString()} ft` : "—"}</td><td>{x.filedTvdFt !== null ? `${Math.round(x.filedTvdFt).toLocaleString()} ft TVD` : "—"}{x.filedSubseaFt !== null && <small>{Math.round(x.filedSubseaFt).toLocaleString()} ft subsea{x.match === "interpretive" ? " · name matched by common usage" : ""}</small>}</td><td>{x.differenceFt !== null ? `${x.differenceFt > 0 ? "+" : ""}${x.differenceFt} ft` : "—"}</td><td>{x.validated}</td><td>{x.published}<span className={r.ref}> [{x.ref}]</span></td></tr>)}
+          </tbody></table></div>
+          <p className={r.caption}>Read from published contour maps at the subject&apos;s surface location. Interpolated values lie between two published contours; extrapolated values lie beyond the last contour. Depth below ground is the USGS ground elevation minus the mapped top; drilling depths are measured from the rig floor, normally 15–35 ft higher. These are regional estimates, not measurements at the well; a filed top outranks them.</p>
+          {m.regional.checks.length > 0 && <><h3>Consistency between published maps</h3><ul>{m.regional.checks.map((c, k) => <li key={k}>{c}</li>)}</ul></>}
+          {m.panels.regional.map(p => <FigurePanel key={p.id} p={p} />)}
+        </> : null}
+      </Sec>
       <Sec n="06" title="Completions and perforations"><FigurePanel p={m.panels.completions} /></Sec>
       <Sec n="07" title="Petrophysical logs"><FigurePanel p={m.panels.logs} /></Sec>
       <Sec n="08" title="Offset production comparison"><FigurePanel p={m.panels.tests} /></Sec>

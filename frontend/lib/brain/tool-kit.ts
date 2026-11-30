@@ -5,6 +5,7 @@ import type { Adapters, FieldWell } from "../geology/discovery/research-field";
 import type { UsgsLogRow } from "../geology/discovery/usgs-logs";
 import type { GisWell, TrrcField, WellboreRow } from "../geology/discovery/trrc-wells";
 import type { InvestigationRequest } from "./requests";
+import type { SurfaceElevation } from "../geology/regional/query";
 
 /** Statewide TRRC well sources (GIS locations and map status, Wellbore Query, field search). */
 export interface WellSources {
@@ -28,6 +29,8 @@ export interface BrainAdapters extends Adapters {
   wells?: WellSources;
   /** Retrieve a scanned log and read its header by OCR. */
   logHeader?(log: UsgsLogRow): Promise<LogHeaderReading>;
+  /** Ground elevation at a point (USGS 3DEP); null where the service has none. */
+  surfaceElevation?(lat: number, lng: number): Promise<SurfaceElevation | null>;
 }
 
 export interface KnownWell { api10: string; county: string; lat: number; lng: number; status: string; field: string; leases: { lease: string; district: string }[]; category?: string }

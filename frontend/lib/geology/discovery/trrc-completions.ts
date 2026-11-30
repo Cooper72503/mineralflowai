@@ -61,11 +61,63 @@ async function sha256(bytes: Uint8Array): Promise<string> {
   return [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, "0")).join("");
 }
 
+/** Read each packet's summary and its generated W-2 (or G-1) form. */
+async function readPackets(packets: { href: string; id: string }[], cookie: string, fetcher: Fetcher): Promise<{ detail: string; filings: RetrievedFiling[] }> {
+  const filings: RetrievedFiling[] = [];
+  for (const p of packets) {
+    const summary = await fetcher(p.href, { headers: { ...HEADERS, Cookie: cookie } });
+    const sh = await summary.text();
+    const typeLabel = sh.match(/Packet Type[^<]*<\/[^>]+>\s*<[^>]+>\s*([^<]+)/i)?.[1]?.trim() ?? null;
+    const attachments = packetAttachments(sh);
+    const pdfHref = sh.match(/viewPdfReportFormAction\.do\?method=(cmplW2FormPdf|cmplG1FormPdf)&(?:amp;)?packetSummaryId=\d+/)?.[0]?.replace(/&amp;/g, "&");
+    if (!pdfHref) { filings.push({ packetId: p.id, packetType: typeLabel, submitted: null, url: p.href, retrievedAt: new Date().toISOString(), sha256: "", bytes: 0, pdf: new Uint8Array(), text: "", record: null, error: "The packet offers no W-2 or G-1 form PDF.", attachments }); continue; }
+    const url = new URL(`/CMPL/${pdfHref}`, CMPL).href;
+    const f = await fetcher(url, { headers: { ...HEADERS, Cookie: [cookie, cookieOf(summary)].filter(Boolean).join("; ") } });
+    const pdf = new Uint8Array(await f.arrayBuffer());
+    const isPdf = new TextDecoder().decode(pdf.subarray(0, 5)) === "%PDF-";
+    const text = isPdf ? await pdfLines(pdf) : "";
+    filings.push({ packetId: p.id, packetType: /G1/.test(pdfHref) ? "G-1" : "W-2", submitted: null, url, retrievedAt: new Date().toISOString(), sha256: await sha256(pdf), bytes: pdf.length, pdf, text,
+      record: isPdf && /W2/.test(pdfHref) ? parseW2(text) : null, error: isPdf ? null : `TRRC returned ${f.headers.get("content-type") ?? "a non-PDF"} instead of the form.`, attachments });
+  }
+  return { detail: `${filings.length} electronic completion filing(s).`, filings };
+}
+
+/**
+ * The well's packets from the Completions public search by API (one session,
+ * about a second). Null when the search itself fails, so the caller can fall
+ * back to the wellbore-query route; an empty list means none are on file.
+ */
+async function cmplSearchPackets(api8: string, fetcher: Fetcher): Promise<{ packets: { href: string; id: string }[]; cookie: string } | null> {
+  const SEARCH = `${CMPL}publicSearchAction.do`;
+  try {
+    const g = await fetcher(SEARCH, { headers: HEADERS });
+    const cookie = cookieOf(g); await g.text();
+    const body = new URLSearchParams({ "formData.methodHndlr.inputValue": "search", "searchArgs.apiNoHndlr.inputValue": api8, "formData.actionFlagHndlr.inputValue": "0" });
+    const r = await fetcher(SEARCH, { method: "POST", headers: { ...HEADERS, "Content-Type": "application/x-www-form-urlencoded", Cookie: cookie }, body });
+    const html = await r.text();
+    if (!r.ok || /Application Error|General Exception/.test(html)) return null;
+    const packets = [...html.matchAll(/href="(\?packetSummaryId=(\d+)[^"]*)"/g)].map(m => ({ href: `${SEARCH}${m[1].replace(/&amp;/g, "&")}`, id: m[2] }));
+    const count = html.replace(/<[^>]+>/g, " ").match(/(\d[\d,]*)\s+results?\b/)?.[1];
+    // An empty list counts as "none on file" only when the page says so; otherwise use the fallback route.
+    if (!packets.length && count !== "0" && !/No (?:&#0?39;|')?Packet(?:&#0?39;|')? records found|No Records Found/i.test(html)) return null;
+    return { packets, cookie: [cookie, cookieOf(r)].filter(Boolean).join("; ") };
+  } catch { return null; }
+}
+
 export async function discoverCompletionFilings(api10: string, rawFetcher: Fetcher = fetch, maxFilings = 10): Promise<CompletionDiscovery> {
   // TRRC stalls and resets connections under load: every request gets a time limit and retries.
   const fetcher = retrying(rawFetcher);
   const api8 = api10.slice(2);
   try {
+    // Fast route: the Completions public search by API. The wellbore-query route below is the fallback.
+    const direct = await cmplSearchPackets(api8, fetcher);
+    if (direct && !direct.packets.length) return { api10, status: "none_on_file", detail: "No electronic completion filings are on file (Completions search by API).", filings: [] };
+    if (direct) {
+      const read = await readPackets([...new Map(direct.packets.map(p => [p.id, p])).values()].slice(0, maxFilings), direct.cookie, fetcher);
+      // The search matches by API; a filing for another well (a parse of the form's own API) is set aside, not used.
+      const own = read.filings.filter(f => !f.record?.api10 || f.record.api10 === api10), other = read.filings.length - own.length;
+      return { api10, status: "found", detail: `${own.length} electronic completion filing(s)${other ? `; ${other} filing(s) for another API set aside` : ""}.`, filings: own };
+    }
     const g = await fetcher(EWA, { headers: HEADERS });
     const session = g.headers.get("set-cookie")?.match(/JSESSIONID=([^;]+)/)?.[1];
     await g.text();
@@ -79,25 +131,9 @@ export async function discoverCompletionFilings(api10: string, rawFetcher: Fetch
     const s = await fetcher(link, { headers: HEADERS });
     const listing = await s.text();
     if (/no .{0,20}records found|0 results/i.test(listing)) return { api10, status: "none_on_file", detail: "No electronic completion filings are on file.", filings: [] };
-    const packets = [...listing.matchAll(/href="(ewaSearchAction\.do[^"]*?packetSummaryId=(\d+)[^"]*)"/g)].map(m => ({ href: m[1].replace(/&amp;/g, "&"), id: m[2] }));
+    const packets = [...listing.matchAll(/href="(ewaSearchAction\.do[^"]*?packetSummaryId=(\d+)[^"]*)"/g)].map(m => ({ href: new URL(m[1].replace(/&amp;/g, "&"), CMPL).href, id: m[2] }));
     const unique = [...new Map(packets.map(p => [p.id, p])).values()].slice(0, maxFilings);
-    const filings: RetrievedFiling[] = [];
-    for (const p of unique) {
-      const summary = await fetcher(new URL(p.href, CMPL).href, { headers: { ...HEADERS, Cookie: cookieOf(s) } });
-      const sh = await summary.text();
-      const typeLabel = sh.match(/Packet Type[^<]*<\/[^>]+>\s*<[^>]+>\s*([^<]+)/i)?.[1]?.trim() ?? null;
-      const attachments = packetAttachments(sh);
-      const pdfHref = sh.match(/viewPdfReportFormAction\.do\?method=(cmplW2FormPdf|cmplG1FormPdf)&(?:amp;)?packetSummaryId=\d+/)?.[0]?.replace(/&amp;/g, "&");
-      if (!pdfHref) { filings.push({ packetId: p.id, packetType: typeLabel, submitted: null, url: new URL(p.href, CMPL).href, retrievedAt: new Date().toISOString(), sha256: "", bytes: 0, pdf: new Uint8Array(), text: "", record: null, error: "The packet offers no W-2 or G-1 form PDF.", attachments }); continue; }
-      const url = new URL(`/CMPL/${pdfHref}`, CMPL).href;
-      const f = await fetcher(url, { headers: { ...HEADERS, Cookie: [cookieOf(s), cookieOf(summary)].filter(Boolean).join("; ") } });
-      const pdf = new Uint8Array(await f.arrayBuffer());
-      const isPdf = new TextDecoder().decode(pdf.subarray(0, 5)) === "%PDF-";
-      const text = isPdf ? await pdfLines(pdf) : "";
-      filings.push({ packetId: p.id, packetType: /G1/.test(pdfHref) ? "G-1" : "W-2", submitted: null, url, retrievedAt: new Date().toISOString(), sha256: await sha256(pdf), bytes: pdf.length, pdf, text,
-        record: isPdf && /W2/.test(pdfHref) ? parseW2(text) : null, error: isPdf ? null : `TRRC returned ${f.headers.get("content-type") ?? "a non-PDF"} instead of the form.`, attachments });
-    }
-    return { api10, status: "found", detail: `${filings.length} electronic completion filing(s).`, filings };
+    return { api10, status: "found", ...(await readPackets(unique, cookieOf(s), fetcher)) };
   } catch (e) {
     return { api10, status: "failed", detail: `TRRC completions query failed: ${e instanceof Error ? e.message : String(e)}`, filings: [] };
   }

@@ -23,6 +23,7 @@ import { feasibleStepsRemaining, qualitativeProblems, recommendationProblems, ty
 import { err, evidenceOf, fmtApi, grade, int, json, num, obj, str, strs, W2_UNITS, type ToolContext, type ToolDef, type ToolOutcome } from "./tool-kit";
 import { WELL_TOOLS } from "./tools-wells";
 import { ANALYSIS_TOOLS } from "./tools-analysis";
+import { REGIONAL_TOOLS } from "./tools-regional";
 
 export type { BrainAdapters, ToolContext, ToolOutcome } from "./tool-kit";
 
@@ -347,7 +348,7 @@ const conclude: ToolDef = {
 const REASONING = new Set(["record_hypothesis", "update_hypothesis", "assess_evidence", "record_gap", "decline_step", "record_contradiction", "conclude"]);
 
 export const TOOLS: readonly ToolDef[] = [...WELL_TOOLS, getCompletionRecords, getLeaseProduction, findScannedLogs, retrieveLogHeader, checkTrrcWellLogs, searchPublishedStudies,
-  ...ANALYSIS_TOOLS, fitProductionDecline, oilInPlaceTool, recordHypothesis, updateHypothesis, assessEvidence, recordGap, declineStep, recordContradiction, conclude];
+  ...ANALYSIS_TOOLS, ...REGIONAL_TOOLS, fitProductionDecline, oilInPlaceTool, recordHypothesis, updateHypothesis, assessEvidence, recordGap, declineStep, recordContradiction, conclude];
 
 export const toolSpecs = (): ToolSpec[] => TOOLS.map(t => t.spec);
 

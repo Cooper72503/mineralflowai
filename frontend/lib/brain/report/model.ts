@@ -5,7 +5,8 @@
  * gate-checked claims; every figure is built from evidence (see figures.ts);
  * anything the evidence lacks is stated as unavailable with the reason.
  */
-import { completionDiagram, crossSection, formationColors, formationKey, locationMap, offsetTestsChart, productionChart, stratColumn, structureMap, type Panel, type StructureInput, type WellColumn, type WellPoint } from "./figures";
+import { completionDiagram, crossSection, formationColors, formationKey, locationMap, offsetTestsChart, productionChart, regionalMap, stratColumn, structureMap, type Panel, type RegionalMapInput, type StructureInput, type WellColumn, type WellPoint } from "./figures";
+import { matchFiledName } from "../../geology/regional/sources";
 
 export interface Ev { id: string; tool: string; kind: string; summary: string; source: { label: string; url?: string; sha256?: string; locator?: string }; scope: { level: string; subject: string }; data: unknown; derivedFrom?: string[]; comparisonOnly?: boolean; assessment?: { relevance: string; reliability: string; reason: string } }
 export interface Claim { statement: string; basis: string; scope: string; standing?: "established" | "interpretation" | "hypothesis"; hypothesis?: string; quantities: { value: number; unit: string; evidence: string; path: string }[]; evidence: string[]; reasoning: string }
@@ -23,11 +24,14 @@ export interface ReportModel {
   calculations: { title: string; lines: string[]; ref: string }[];
   logs: { lines: string[]; refs: string[] };
   risks: { uncertainty: string; limitations: string[]; gaps: string[]; contradictions: string[]; openHypotheses: string[] };
-  panels: Record<"location" | "strat" | "xsec" | "completions" | "tests" | "production" | "logs", Panel> & { structures: Panel[] };
+  panels: Record<"location" | "strat" | "xsec" | "completions" | "tests" | "production" | "logs", Panel> & { structures: Panel[]; regional: Panel[] };
+  /** Published regional surfaces at the subject, beside its filed tops. Regional estimates, never well measurements. */
+  regional: { rows: RegionalRow[]; setting: string | null; checks: string[]; refs: string[] } | null;
   sources: { id: string; kind: string; label: string; url?: string; sha256?: string; locator?: string }[];
   provenance: string;
 }
 
+export interface RegionalRow { formation: string; basin: string; mappedTopSubseaFt: number | null; status: string; depthBelowGroundFt: number | null; thicknessFt: number | null; dip: string | null; filedTvdFt: number | null; filedSubseaFt: number | null; differenceFt: number | null; match: "exact" | "interpretive" | null; validated: string; published: string; ref: string }
 const fmtApi = (a: string) => a.replace(/^42(\d{3})(\d{5})$/, "42-$1-$2");
 /** "SAN ANDRES - HIGH FLOWS, H2S," → "SAN ANDRES": operators append remarks to top names. */
 export const cleanFormation = (n: string) => n.replace(/\s+-\s+.*$/, "").replace(/,.*$/, "").replace(/\s+/g, " ").trim();
@@ -177,6 +181,27 @@ export function buildReport(inv: InvestigationInput): ReportModel {
   for (const f of formations) { const x = composite.find(c => c.k === formationKey(f.name)); const t = ownFiled?.tops.find(y => formationKey(y.name) === formationKey(f.name)); f.subjectDepthFt = t?.tvdFt ?? x?.depthFt ?? null; f.subjectDepthBasis = t ? "filed" : x ? `composite of ${x.wells} offsets` : null; f.subjectStatus = f.subjectDepthFt !== null ? subjectStatus(formationKey(f.name), f.subjectDepthFt) : subjectApi ? "Not identified near the subject" : "—"; }
   formations.sort((a, b) => (a.subjectDepthFt ?? a.offsetDepthFt?.[0] ?? 1e9) - (b.subjectDepthFt ?? b.offsetDepthFt?.[0] ?? 1e9));
 
+  // Published regional surfaces at the subject (regional_geology), with the subject's own filed tops beside them.
+  type RegionalData = RegionalMapInput & { depthBelowGroundFt: number | null; thickness: { thicknessFt: number | null; status: string } | null; dip: { ftPerMile: number; downdipAzimuthDeg: number } | null; names: { exact: string[]; interpretive: string[] }; top: RegionalMapInput["top"] & { source: { publishedOn: string } } };
+  const regionalEv = byTool("regional_geology").filter(e => e.kind === "published" && (e.data as { formation?: string }).formation);
+  const atSubject = (e: Ev) => { const a = (e.data as { at?: { lat: number; lng: number } }).at; return !subjectLoc || !a || miles(a, subjectLoc) < 0.05; };
+  const regionalLatest = new Map<string, Ev>(); for (const e of regionalEv.filter(atSubject)) { const d = e.data as RegionalData; regionalLatest.set(`${d.basin}|${d.formation}`, e); }
+  const settingEv = [...byTool("regional_geology")].reverse().find(e => e.kind === "published" && (e.data as { subBasin?: unknown }).subBasin !== undefined && atSubject(e));
+  const regionalRows: RegionalRow[] = [...regionalLatest.values()].map(e => {
+    const d = e.data as RegionalData;
+    const filed = ownFiled ? ownFiled.tops.map(t => ({ t, m: matchFiledName(t.name, d) })).find(x => x.m) : undefined;
+    const filedSub = filed && ownFiled!.elevationFt !== null ? ownFiled!.elevationFt - filed.t.tvdFt : null;
+    const v = d.top?.validation;
+    return { formation: d.formation, basin: d.basin, mappedTopSubseaFt: d.top?.subseaFt ?? null, status: d.top?.status ?? "—", depthBelowGroundFt: d.depthBelowGroundFt, thicknessFt: d.thickness?.thicknessFt ?? null,
+      dip: d.dip ? `${d.dip.ftPerMile} ft/mi toward ${d.dip.downdipAzimuthDeg}°` : null, filedTvdFt: filed?.t.tvdFt ?? null, filedSubseaFt: filedSub, differenceFt: filedSub !== null && d.top?.subseaFt != null ? Math.round(d.top.subseaFt - filedSub) : null,
+      match: filed?.m ?? null, validated: v ? `${v.rmseFt} ft RMS, bias ${v.biasFt} ft (${v.wells} wells)` : "not validated", published: d.top?.source.publishedOn ?? "—", ref: e.id };
+  }).sort((a, b) => (b.mappedTopSubseaFt ?? -1e9) - (a.mappedTopSubseaFt ?? -1e9));
+  const sd = settingEv?.data as { subBasin: string | null; nearestMappedFaultKm: number | null; mappedFaultsWithin5Km: number; mapConsistency?: string[]; controlWellsNearby?: unknown[] } | undefined;
+  const regional = regionalRows.length ? { rows: regionalRows, refs: [...new Set([...regionalRows.map(r => r.ref), settingEv?.id ?? ""])].filter(Boolean), checks: sd?.mapConsistency ?? [],
+    setting: sd ? `${sd.subBasin ?? "Outside the mapped Permian sub-basins"}; nearest mapped regional fault ${sd.nearestMappedFaultKm !== null ? `${sd.nearestMappedFaultKm} km` : "not mapped"}${sd.mappedFaultsWithin5Km ? ` (${sd.mappedFaultsWithin5Km} within 5 km)` : ""}; ${sd.controlWellsNearby?.length ?? 0} published control-well picks within 3 km.` : null } : null;
+  const mapPick = [...regionalRows.filter(r => r.match && r.status === "interpolated"), ...regionalRows.filter(r => !r.match && r.status === "interpolated")].slice(0, 2);
+  const regionalPanels = mapPick.map(r => { const e = regionalLatest.get(`${r.basin}|${r.formation}`)!; return regionalMap(e.data as RegionalData, e.id, [...loc.values()], subjectApi); });
+
   const panels = {
     location: locationMap(subjectLoc, [...loc.values()].filter(w => w.api10 !== subjectApi && (!subjectLoc || miles(w, subjectLoc) <= 2.5)), new Set(cols.keys()), refsOf([look?.id ?? "", ...byTool("find_nearby_wells").map(e => e.id)])),
     strat: stratColumn(stratCol, stratRef, colors, recorded, refsOf([...new Set(pool.flatMap(c => c.evidence)), ownFiled ? ownFiled.evidence.join(", ") : ""])),
@@ -186,6 +211,7 @@ export function buildReport(inv: InvestigationInput): ReportModel {
     production: productionChart(leases, [...new Set(failed)]),
     logs: { kind: "unavailable" as const, id: "logs", title: "Petrophysical log panels", reason: `No log curve values were retrieved, so no log panel is drawn. ${logLines.join(" ")} MineralFlow does not yet digitize curves from raster scans.` },
     structures: [...structures.values()].map(e => structureMap(e.data as StructureInput, e.id, subjectLoc)),
+    regional: regionalPanels,
   };
 
   const sources = ev.map(e => ({ id: e.id, kind: e.kind, label: e.source.label, url: e.source.url, sha256: e.source.sha256, locator: e.source.locator }));
@@ -194,7 +220,7 @@ export function buildReport(inv: InvestigationInput): ReportModel {
     subtitle: [inv.request.api10 ? `API ${fmtApi(inv.request.api10)}` : null, L?.associations[0]?.field ?? inv.request.field, L?.associations[0]?.county ? `${L.associations[0].county} County, Texas` : inv.request.county ? `${inv.request.county} County, Texas` : null].filter(Boolean).join(" · "),
     preparedAt: inv.finishedAt ?? new Date().toISOString(), recommendation: rec, finding: f, metrics, subject, formations, targets, calculations, logs: { lines: logLines, refs: [...byTool("find_scanned_logs"), ...byTool("check_trrc_well_logs"), ...headers].map(e => e.id) },
     risks: { uncertainty: f?.uncertainty ?? "", limitations: f?.limitations ?? [], gaps: entries.filter(x => x.type === "gap").map(g => `${g.missing}. ${g.effect}`), contradictions: entries.filter(x => x.type === "contradiction").map(c => `${c.description} Resolution: ${c.resolution}`), openHypotheses },
-    panels, sources,
+    panels, regional, sources,
     provenance: `Prepared by the MineralFlow Brain (${inv.model ?? "model not recorded"}) in ${inv.turns} reasoning turns from ${ev.length} evidence items. Every statement is a claim that passed MineralFlow's evidence gates or a direct reading of retrieved evidence; every figure is drawn from that evidence. This is a geological screening report, not a reserves report, an appraisal or a title opinion. Professional review is required before any decision.`,
   };
 }

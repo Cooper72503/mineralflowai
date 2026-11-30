@@ -19,4 +19,8 @@ await build({entryPoints:[fileURLToPath(new URL('../../frontend/lib/brain/job.ts
  external:['tesseract.js','pdfjs-dist','pdfjs-dist/*','@napi-rs/canvas'],
  banner:{js:"import {createRequire as __cr} from 'node:module'; const require=__cr(import.meta.url);"}});
 {const {mkdirSync,copyFileSync}=await import('node:fs');mkdirSync(fileURLToPath(new URL('../dist/data/',import.meta.url)),{recursive:true});
- copyFileSync(fileURLToPath(new URL('../../frontend/lib/geology/discovery/data/usgs-log-index.csv.gz',import.meta.url)),fileURLToPath(new URL('../dist/data/usgs-log-index.csv.gz',import.meta.url)));}
+ copyFileSync(fileURLToPath(new URL('../../frontend/lib/geology/discovery/data/usgs-log-index.csv.gz',import.meta.url)),fileURLToPath(new URL('../dist/data/usgs-log-index.csv.gz',import.meta.url)));
+ // Regional geology layers (published structure and isopach maps) and, when present, their validation summary.
+ copyFileSync(fileURLToPath(new URL('../../frontend/lib/geology/regional/data/regional-layers.json.gz',import.meta.url)),fileURLToPath(new URL('../dist/data/regional-layers.json.gz',import.meta.url)));
+ const v=fileURLToPath(new URL('../../frontend/lib/geology/regional/data/regional-validation.json',import.meta.url));
+ if((await import('node:fs')).existsSync(v)) copyFileSync(v,fileURLToPath(new URL('../dist/data/regional-validation.json',import.meta.url)));}

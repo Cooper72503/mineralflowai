@@ -219,6 +219,48 @@ export function structureMap(s: StructureInput, evidenceId: string, subject: { l
     caption: `Contours every ${step} ft (subsea) of the ${coeffs.length === 6 ? "quadratic" : "least-squares planar"} surface fitted to ${s.wells.length} filed tops${s.datum?.applied ? ", ground-datum wells normalized" : ""}. ${p ? `Dip ${p.dipFtPerMile}${p.dipSeFtPerMile !== null ? ` ± ${p.dipSeFtPerMile}` : ""} ft/mile toward ${p.downDipAzimuthDeg}°; RMS misfit ${p.rmsMisfitFt} ft.` : ""} ${s.quadratic ? (s.quadratic.betterThanPlane ? "A curved surface fits significantly better than the plane." : "A curved surface does not fit significantly better than the plane, so no closure is mapped.") : "Too few wells to test for closure."} Circle size shows each well's misfit. The surface is a fit to these wells only and is not extended as a mapped trap. Source ${evidenceId}.` };
 }
 
+// ─── published regional structure (EIA and other agency maps) ─────────────
+export interface RegionalMapInput {
+  formation: string; basin: string; at: { lat: number; lng: number };
+  mapContours: { layer: string; box: { latMin: number; latMax: number; lngMin: number; lngMax: number }; lines: { level: number; points: [number, number][] }[] } | null;
+  top: { subseaFt: number | null; status: string; contourIntervalFt: number | null; source: { publisher: string; title: string; publishedOn: string }; validation: { wells: number; rmseFt: number; biasFt: number } | null } | null;
+}
+/**
+ * The published contours of one formation top around the subject, drawn exactly as published (not refitted),
+ * with the subject and the offsets the investigation located. A map, not a measurement at any well.
+ */
+export function regionalMap(g: RegionalMapInput, evidenceId: string, wells: WellPoint[], subjectApi: string | null): Panel {
+  const title = `Published regional structure · ${g.formation} top (${g.basin})`;
+  const id = `regional-${g.formation}`;
+  if (!g.mapContours || !g.top) return unavailable(id, title, "No published structure map of this top covers the subject.");
+  const lines = g.mapContours.lines.filter(l => l.points.length > 1);
+  if (!lines.length) return unavailable(id, title, `The published ${g.formation} map has no contour within the map area around the subject; the value there is ${g.top.status}.`);
+  const W = 700, H = 560, M = 40, b = g.mapContours.box;
+  const miLat = 364_000 / 5280, miLng = miLat * Math.cos((g.at.lat * Math.PI) / 180), half = Math.max((b.latMax - b.latMin) * miLat, (b.lngMax - b.lngMin) * miLng) / 2;
+  const s = Math.min(W - 2 * M, H - 2 * M) / (2 * half);
+  const sx = (lng: number) => W / 2 + (lng - g.at.lng) * miLng * s, sy = (lat: number) => H / 2 - (lat - g.at.lat) * miLat * s;
+  const inside = (x: number, y: number) => x >= M - 8 && x <= W - M + 8 && y >= M - 8 && y <= H - M + 8;
+  const shapes: Shape[] = [{ t: "rect", x: M - 10, y: M - 10, w: W - 2 * M + 20, h: H - 2 * M + 20, fill: "#FBFCFC", stroke: GRID }];
+  const levels = [...new Set(lines.map(l => l.level))].sort((a, c) => a - c), step = g.top.contourIntervalFt ?? (levels[1] - levels[0] || 1);
+  const labelled = new Set<number>();
+  for (const l of lines) {
+    const pts = l.points.map(([x, y]) => [sx(x), sy(y)] as [number, number]).filter(([x, y]) => inside(x, y));
+    if (pts.length < 2) continue;
+    const major = Math.round(l.level / step) % 2 === 0;
+    shapes.push({ t: "poly", pts, stroke: major ? "#5F7280" : "#9AA8B4", sw: major ? 1.1 : 0.7 });
+    if (!labelled.has(l.level)) { const m = pts[Math.floor(pts.length / 2)]; shapes.push({ t: "rect", x: m[0] - 17, y: m[1] - 7, w: 34, h: 11, fill: "#FBFCFC" }, { t: "text", x: m[0], y: m[1] + 2, s: String(l.level), size: 8, fill: MUTED, anchor: "middle" }); labelled.add(l.level); }
+  }
+  for (const w of wells) { const x = sx(w.lng), y = sy(w.lat); if (w.api10 !== subjectApi && inside(x, y)) shapes.push(...wellSymbol(x, y, w.status, 3)); }
+  shapes.push({ t: "circle", cx: W / 2, cy: H / 2, r: 8, fill: "none", stroke: TEAL, sw: 2 }, { t: "circle", cx: W / 2, cy: H / 2, r: 2.5, fill: TEAL },
+    { t: "rect", x: W / 2 + 10, y: H / 2 + 6, w: 150, h: 14, fill: "#FFFFFF", opacity: 0.92 }, { t: "text", x: W / 2 + 12, y: H / 2 + 16, s: `${subjectApi ? "Subject" : "Location"} · ${g.top.subseaFt !== null ? `${g.top.subseaFt} ft (${g.top.status})` : g.top.status}`, size: 9.5, fill: TEAL, bold: true });
+  const scale = [1, 2, 5].find(m => m * s >= 70) ?? 5;
+  shapes.push({ t: "line", x1: M, y1: H - M + 4, x2: M + scale * s, y2: H - M + 4, stroke: INK, sw: 2 }, { t: "text", x: M, y: H - M - 4, s: `${scale} mi`, size: 9, fill: MUTED },
+    { t: "poly", pts: [[W - M - 8, M + 22], [W - M, M + 2], [W - M + 8, M + 22]], fill: INK, closed: true }, { t: "text", x: W - M, y: M + 36, s: "N", size: 11, fill: INK, anchor: "middle", bold: true });
+  const v = g.top.validation;
+  return { kind: "figure", id, title, w: W, h: H, shapes, legend: [{ label: "Published contour (ft subsea)", color: "#5F7280", shape: "line" }, { label: "Subject", color: TEAL, shape: "dot" }],
+    caption: `Contours of the ${g.formation} top as published by ${g.top.source.publisher} (${g.top.source.title}, ${g.top.source.publishedOn}), every ${step} ft relative to sea level, drawn as published within ${Math.round(half)} mi of the subject; not refitted to the wells. Offsets are TRRC map locations. ${v ? `Against ${v.wells} independently filed tops this map's error is ${v.rmseFt} ft RMS (bias ${v.biasFt} ft).` : "This map has not been validated against filed tops for this report."} A regional map value is an estimate for the location, not a measurement at the well. Source ${evidenceId}.` };
+}
+
 // ─── charts ───────────────────────────────────────────────────────────────
 export function offsetTestsChart(rows: { api10: string; distanceMiles: number | null; oil: number | null; water: number | null }[], sourceIds: string[]): Panel {
   const title = "Offset initial-potential tests";

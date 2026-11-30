@@ -92,7 +92,16 @@ function Report({ m }: { m: ReportModel }) {
         m.formations.map(r => [r.name, `${r.subjectStatus}${r.subjectDepthFt ? ` · ${Math.round(r.subjectDepthFt).toLocaleString()} ft${r.subjectDepthBasis && r.subjectDepthBasis !== "filed" ? " (composite)" : ""}` : ""}`, r.offsetDepthFt ? `${Math.round(r.offsetDepthFt[0]).toLocaleString()}–${Math.round(r.offsetDepthFt[1]).toLocaleString()}` : "—", `${r.offsetsPerforated} perforated · ${r.offsetsOilOnTest} oil on test · ${r.offsetsIsolatedOil} isolated`, r.structure ?? "—", [r.target, ...r.claims.map(x => `claim ${x.n} (${x.standing})`)].filter(Boolean).join("; ") || "—"])) : e(Text, { style: s.p }, "No formation tops were retrieved."),
       e(Text, { style: s.small }, "Offset wells: offsets that perforated the formation, those whose initial test recovered oil, and those whose test isolated this formation. Commingled tests cannot be assigned to one formation.")),
     figureSection("04", "Geological cross-section", m.panels.xsec),
-    ...(() => { const maps: Panel[] = m.panels.structures.length ? m.panels.structures : [{ kind: "unavailable", id: "structure", title: "Structure map", reason: "No formation had filed tops in three or more located wells, so no structure was mapped." }]; return figureSection("05", "Structural interpretation", maps[0], ...maps.slice(1).map(p => panel(p))); })(),
+    ...(() => { const maps: Panel[] = m.panels.structures.length ? m.panels.structures : [{ kind: "unavailable", id: "structure", title: "Structure map", reason: "No formation had filed tops in three or more located wells, so no structure was mapped." }];
+      const g = m.regional;
+      const regionalBlock = g ? [e(Text, { style: s.h3 }, "Published regional surfaces at the subject"), ...(g.setting ? [e(Text, { style: s.p }, g.setting)] : []),
+        table([{ label: "Formation (map)", w: "20%" }, { label: "Mapped top", w: "15%" }, { label: "Est. depth", w: "11%" }, { label: "Filed top", w: "14%" }, { label: "Map − filed", w: "10%" }, { label: "Map error", w: "18%" }, { label: "Published", w: "12%" }],
+          g.rows.map(x => [`${x.formation} (${x.basin})`, x.mappedTopSubseaFt !== null ? `${x.mappedTopSubseaFt} ft subsea, ${x.status}` : "—", x.depthBelowGroundFt !== null ? `${x.depthBelowGroundFt} ft` : "—",
+            x.filedTvdFt !== null ? `${Math.round(x.filedTvdFt)} ft TVD${x.match === "interpretive" ? " (name by usage)" : ""}` : "—", x.differenceFt !== null ? `${x.differenceFt > 0 ? "+" : ""}${x.differenceFt} ft` : "—", x.validated, `${x.published} · ${x.ref}`])),
+        e(Text, { style: s.small }, "Read from published contour maps at the subject's surface location. Interpolated values lie between two published contours; extrapolated values lie beyond the last contour. Depth is the USGS ground elevation minus the mapped top; drilling depths are measured from the rig floor, normally 15–35 ft higher. Regional estimates, not measurements at the well; a filed top outranks them."),
+        ...(g.checks.length ? [e(Text, { style: s.h3 }, "Consistency between published maps"), ...g.checks.map((c, k) => e(Text, { key: `c${k}`, style: s.p }, `• ${c}`))] : []),
+        ...m.panels.regional.map(p => panel(p))] : [];
+      return figureSection("05", "Structural interpretation", maps[0], ...maps.slice(1).map(p => panel(p)), ...regionalBlock); })(),
     figureSection("06", "Completions and perforations", m.panels.completions),
     figureSection("07", "Petrophysical logs", m.panels.logs),
     figureSection("08", "Offset production comparison", m.panels.tests),
