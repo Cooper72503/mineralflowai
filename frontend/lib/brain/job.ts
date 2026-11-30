@@ -7,6 +7,7 @@
  * Bundled into the worker (worker/scripts/build-report-engine.mjs). Inference
  * credentials are read from the worker's environment and never leave it.
  */
+import { createHash } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -76,7 +77,16 @@ export async function runBrainJob(o: BrainJobOptions): Promise<BrainJobOutput> {
   } };
   const spent = () => calls.reduce((t, c) => t + (c.costUsd ?? 0), 0);
   const prior = o.priorCostUsd ?? 0;
-  const adapters = { ...liveAdapters({ outDir: o.outDir, log: o.log }), wellIndex: (county: string) => countyWellAssociations(o.db, county) };
+  const adapters = { ...liveAdapters({ outDir: o.outDir, log: o.log }), wellIndex: (county: string) => countyWellAssociations(o.db, county),
+    // Attached digital logs, fetched from private storage and checked against the hash recorded at upload.
+    uploadedLogs: async () => Promise.all((o.request.logs ?? []).map(async l => {
+      const { data, error } = await o.db.storage.from("brain-uploads").download(l.path);
+      if (error || !data) throw Error(`Attached log ${l.name} could not be read from storage: ${error?.message ?? "no data"}`);
+      const bytes = Buffer.from(await data.arrayBuffer());
+      const sha256 = createHash("sha256").update(bytes).digest("hex");
+      if (sha256 !== l.sha256) throw Error(`Attached log ${l.name} does not match the file uploaded (hash differs).`);
+      return { name: l.name, sha256, bytes: bytes.length, text: bytes.toString("latin1") };
+    })) };
   const events: ProgressEvent[] = [];
   let lastSeq = 0;
   const started = new Date().toISOString();

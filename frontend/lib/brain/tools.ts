@@ -12,7 +12,7 @@ import { fitArpsDecline, estimateEur } from "../trrc/decline-curve";
 import { oilInPlace, type VolumetricInputs } from "../engineering/volumetrics";
 import type { Input, SourceKind, Unit } from "../engineering/evidence";
 import { NOT_RESERVES } from "../engineering/recovery";
-import { DOCUMENTS, MEASUREMENTS } from "../geology/evidence/registry";
+import { CALIBRATIONS, DOCUMENTS, MEASUREMENTS } from "../geology/evidence/registry";
 import { sanAndresRozContext, rozCitation } from "../geology/san-andres-roz";
 import type { MonthlyProduction } from "../geology/discovery/research-field";
 import { surveyKey, USGS_LOG_RELEASE, type UsgsLogRow } from "../geology/discovery/usgs-logs";
@@ -24,6 +24,7 @@ import { err, evidenceOf, fmtApi, grade, int, json, num, obj, str, strs, W2_UNIT
 import { WELL_TOOLS } from "./tools-wells";
 import { ANALYSIS_TOOLS } from "./tools-analysis";
 import { REGIONAL_TOOLS } from "./tools-regional";
+import { PETRO_TOOLS } from "./tools-petro";
 
 export type { BrainAdapters, ToolContext, ToolOutcome } from "./tool-kit";
 
@@ -170,12 +171,22 @@ const searchPublishedStudies: ToolDef = {
       ids.push(e.id);
       return { evidence: e.id, ...data };
     });
+    // Published calibrations (log matrix values, Archie parameters, transforms) for the reservoirs they were derived in.
+    const calibrations = CALIBRATIONS.filter(c => { const hay = [c.name, c.expression, c.applicability.field, c.applicability.unit, c.applicability.reservoir, c.applicability.county].join(" ").toUpperCase(); return words.some(w => hay.includes(w)); }).map(c => {
+      const parameters = Object.fromEntries(c.parameters.map(p => [p.name, p.value])), units = Object.fromEntries(c.parameters.map(p => [`parameters.${p.name}`, p.unit]));
+      const doc = DOCUMENTS.find(d => d.id === c.sources[0]?.documentId);
+      const e = ctx.ledger.addEvidence({ tool: "search_published_studies", kind: "published", units, summary: `${c.name} (${c.applicability.unit ?? c.applicability.field ?? ""})`,
+        source: { label: doc ? `${doc.authors}, ${doc.title} (${doc.publisher}${doc.published ? `, ${doc.published}` : ""})` : c.sources[0]?.documentId ?? c.id, sha256: doc?.sha256, locator: c.sources.map(s => `p. ${s.reportPage}, ${s.locator}`).join("; ") },
+        scope: { level: c.applicability.level === "well" ? "well" : "field", subject: c.applicability.unit ?? c.applicability.field ?? "" }, data: { calibration: c.id, name: c.name, expression: c.expression, parameters, applicability: c.applicability, limitations: c.limitations } });
+      ids.push(e.id);
+      return { evidence: e.id, calibration: c.id, name: c.name, expression: c.expression, parameters, applicability: c.applicability, limitations: c.limitations };
+    });
     let roz: unknown = null;
     if (i.field_name) {
       const ctxRoz = sanAndresRozContext(i.county || "GAINES", i.field_name);
       if (ctxRoz) { const e = ctx.ledger.addEvidence({ tool: "search_published_studies", kind: "published", units: {}, summary: `DOE ROZ context for ${i.field_name}`, source: { label: rozCitation(ctxRoz) }, scope: { level: "regional", subject: i.field_name }, data: ctxRoz }); ids.push(e.id); roz = { evidence: e.id, ...ctxRoz }; }
     }
-    return { content: json({ measurements: items, rozContext: roz, note: items.length ? undefined : "No registered study measures this. Registry coverage is limited to the studies MineralFlow has verified; the residual-oil-zone appraisal covers the San Andres in its four assessed counties." }), evidence: ids };
+    return { content: json({ measurements: items, calibrations, rozContext: roz, note: items.length ? undefined : "No registered study measures this. Registry coverage is limited to the studies MineralFlow has verified; the residual-oil-zone appraisal covers the San Andres in its four assessed counties." }), evidence: ids };
   },
 };
 
@@ -350,7 +361,7 @@ const conclude: ToolDef = {
 const REASONING = new Set(["record_hypothesis", "update_hypothesis", "assess_evidence", "record_gap", "decline_step", "record_contradiction", "conclude"]);
 
 export const TOOLS: readonly ToolDef[] = [...WELL_TOOLS, getCompletionRecords, getLeaseProduction, findScannedLogs, retrieveLogHeader, checkTrrcWellLogs, searchPublishedStudies,
-  ...ANALYSIS_TOOLS, ...REGIONAL_TOOLS, fitProductionDecline, oilInPlaceTool, recordHypothesis, updateHypothesis, assessEvidence, recordGap, declineStep, recordContradiction, conclude];
+  ...ANALYSIS_TOOLS, ...REGIONAL_TOOLS, ...PETRO_TOOLS, fitProductionDecline, oilInPlaceTool, recordHypothesis, updateHypothesis, assessEvidence, recordGap, declineStep, recordContradiction, conclude];
 
 export const toolSpecs = (): ToolSpec[] => TOOLS.map(t => t.spec);
 

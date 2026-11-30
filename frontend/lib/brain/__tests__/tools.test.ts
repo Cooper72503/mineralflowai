@@ -8,6 +8,7 @@ import { runTool, type BrainAdapters, type ToolContext } from "../tools";
 import { fPValue, spearman } from "../tools-analysis";
 import type { WellSources } from "../tool-kit";
 import { normalizeApi, questionFor } from "../requests";
+import { _resetLogCache } from "../tools-petro";
 
 const fixture = (f: string) => readFileSync(path.join(__dirname, "../../geology/discovery/__tests__/fixtures", f), "utf8");
 
@@ -228,5 +229,48 @@ describe("regional geology tools", () => {
     const ctx = ctxWith([]);
     const r = await out(ctx, "regional_cross_section", { from_latitude: 31.9, from_longitude: -102.2, to_latitude: 31.9, to_longitude: -101.7 });
     expect(r.surfaces.some((s: { formation: string }) => s.formation === "Wolfcamp A")).toBe(true);
+  });
+});
+
+describe("rock-quality tools on an attached digital log", () => {
+  // A synthetic log with known rock: tight 5000–5040 ft (φ 0.03), pay 5040.5–5080 ft (φ 0.12, Sw 0.30), wet 5080.5–5100 ft (φ 0.15, Sw 0.80).
+  // ρb = ρma − φ(ρma − ρf) with ρma 2.87, ρf 1.0; Rt = a·Rw / (φ^m · Sw^n) with a 1, m 2, n 2, Rw 0.05. One bad-hole sample at 5060 ft.
+  const zone = (d: number) => (d <= 5040 ? { phi: 0.03, sw: 1 } : d <= 5080 ? { phi: 0.12, sw: 0.3 } : { phi: 0.15, sw: 0.8 });
+  const rows: string[] = [];
+  for (let d = 5000; d <= 5100; d += 0.5) { const z = zone(d); rows.push([d.toFixed(1), "20", (2.87 - z.phi * 1.87).toFixed(4), d === 5060 ? "0.30" : "0.00", (0.05 / (z.phi ** 2 * z.sw ** 2)).toFixed(4)].join(" ")); }
+  const las = `~V\n VERS. 2.0 : CWLS\n WRAP. NO : one line\n~W\n STRT.FT 5000 :\n STOP.FT 5100 :\n STEP.FT 0.5 :\n NULL. -999.25 :\n WELL. TEST 1 : WELL\n UWI . 42-135-00001 : UNIQUE WELL ID\n~C\n DEPT.FT : depth\n GR  .GAPI : gamma ray\n RHOB.G/CC : bulk density\n DRHO.G/CC : correction\n ILD .OHMM : deep\n~P\n MDEN.G/C3 2.87 : matrix density\n FDEN.G/C3 1.0 : fluid density\n A   . 1 : tortuosity\n M   . 2 : cementation\n N   . 2 : saturation exponent\n RW  .OHMM 0.05 : formation water resistivity\n PHIC.V/V 0.06 : porosity cutoff\n SWC .V/V 0.5 : sw cutoff\n~A\n${rows.join("\n")}\n`;
+  const p = (k: string) => ({ evidence: "E1", path: `parameters.${k}.value` }), none = { evidence: "", path: "" };
+  it("lists the log, then computes porosity, Archie saturation and net pay through the engine, excluding bad hole", async () => {
+    _resetLogCache();
+    const ctx = ctxWith([]);
+    ctx.adapters.uploadedLogs = async () => [{ name: "test.las", sha256: "a".repeat(64), bytes: las.length, text: las }];
+    const l = await out(ctx, "list_uploaded_logs", {});
+    expect(l.logs[0].curves.map((c: { role: string }) => c.role).sort()).toEqual(["drho", "gr", "rhob", "rt"]);
+    expect(l.logs[0].well.api10).toBe("4213500001");
+    const r = await out(ctx, "evaluate_log_interval", { log_id: "aaaaaaaaaaaa", top_ft: 5000, base_ft: 5100, formation: "TEST", matrix_density: p("MDEN"), fluid_density: p("FDEN"),
+      archie_a: p("A"), archie_m: p("M"), archie_n: p("N"), rw: p("RW"), gr_clean: none, gr_shale: none, porosity_cutoff: p("PHIC"), sw_cutoff: p("SWC"), vshale_cutoff: none });
+    expect(r.samples).toMatchObject({ evaluated: 200, badHole: 1 });
+    expect(r.porosity.p50).toBeCloseTo(0.12, 2);
+    expect(r.netPay.netFt).toBeCloseTo(39.5, 1); // 79 pay samples × 0.5 ft
+    expect(r.netPay.netPorosity).toBeCloseTo(0.12, 3);
+    expect(r.netPay.netSw).toBeCloseTo(0.3, 3);
+    const e = ctx.ledger.evidence.get(r.evidence)!;
+    expect(e.derivedFrom).toContain("E1");
+    expect((e.data as { flags: string[] }).flags.join(" ")).toMatch(/not calibrated to core/);
+  });
+  it("stops and names the missing parameter instead of assuming one", async () => {
+    _resetLogCache();
+    const ctx = ctxWith([]);
+    ctx.adapters.uploadedLogs = async () => [{ name: "test.las", sha256: "a".repeat(64), bytes: las.length, text: las }];
+    await out(ctx, "list_uploaded_logs", {});
+    const r = await runTool("evaluate_log_interval", { log_id: "aaaaaaaaaaaa", top_ft: 5000, base_ft: 5100, formation: "TEST", matrix_density: none, fluid_density: p("FDEN"),
+      archie_a: none, archie_m: none, archie_n: none, rw: none, gr_clean: none, gr_shale: none, porosity_cutoff: none, sw_cutoff: none, vshale_cutoff: none }, ctx);
+    expect(r.isError).toBe(true);
+    expect(r.content).toMatch(/matrix and fluid density are needed/);
+  });
+  it("leaves CO2 screening criteria undetermined without evidence", async () => {
+    const ctx = ctxWith([]);
+    const r = await out(ctx, "co2_eor_screening", { api_gravity: { evidence: "", path: "" }, viscosity: { evidence: "", path: "" }, oil_saturation: { evidence: "", path: "" }, depth: { evidence: "", path: "" } });
+    expect(r.value.overall).toBe("undetermined");
   });
 });

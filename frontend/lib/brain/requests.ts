@@ -3,11 +3,15 @@
  * reasoning model receives. Screening context from the Mineral Finder is passed
  * as context to verify, never as evidence.
  */
-export type InvestigationRequest =
+/** A digital log (LAS) the requester uploaded and attached; stored privately under brain-uploads/<user>/. */
+export interface AttachedLog { sha256: string; name: string; path: string; bytes: number }
+
+export type InvestigationRequest = (
   | { kind: "well"; api10: string; question?: string }
   | { kind: "field"; field: string; county: string; question?: string }
   | { kind: "discover"; county: string; field?: string; formation?: string; question?: string }
-  | { kind: "prospect"; api10: string; finderRunId: string; question?: string; screening?: { field?: string | null; formation?: string | null; status?: string | null; score?: number | null; summary?: string | null } };
+  | { kind: "prospect"; api10: string; finderRunId: string; question?: string; screening?: { field?: string | null; formation?: string | null; status?: string | null; score?: number | null; summary?: string | null } }
+) & { logs?: AttachedLog[] };
 
 export const fmtApi = (a: string) => a.replace(/^42(\d{3})(\d{5})$/, "42-$1-$2");
 /** "42-165-00002", "4216500002", "165-00002" or "16500002" → "4216500002". */
@@ -30,7 +34,8 @@ const WELL_SCOPE = [
 ];
 
 export function questionFor(r: InvestigationRequest): string {
-  const extra = r.question?.trim() ? `\n\nThe requester also asks: ${r.question.trim()}` : "";
+  const logs = r.logs?.length ? `\n\nThe requester attached ${r.logs.length} digital log file${r.logs.length > 1 ? "s" : ""} (LAS: ${r.logs.map(l => l.name).join(", ")}). Read them with list_uploaded_logs and evaluate the rock quality of the relevant intervals with evaluate_log_interval, taking every petrophysical parameter from evidence.` : "";
+  const extra = (r.question?.trim() ? `\n\nThe requester also asks: ${r.question.trim()}` : "") + logs;
   const recommend = "Finish with a recommendation to pursue, investigate further, or reject, stating what it rests on. Do not estimate reserves or economics unless the evidence supports them.";
   switch (r.kind) {
     case "well":

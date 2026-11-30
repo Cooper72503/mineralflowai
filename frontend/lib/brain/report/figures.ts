@@ -261,6 +261,43 @@ export function regionalMap(g: RegionalMapInput, evidenceId: string, wells: Well
     caption: `Contours of the ${g.formation} top as published by ${g.top.source.publisher} (${g.top.source.title}, ${g.top.source.publishedOn}), every ${step} ft relative to sea level, drawn as published within ${Math.round(half)} mi of the subject; not refitted to the wells. Offsets are TRRC map locations. ${v ? `Against ${v.wells} independently filed tops this map's error is ${v.rmseFt} ft RMS (bias ${v.biasFt} ft).` : "This map has not been validated against filed tops for this report."} A regional map value is an estimate for the location, not a measurement at the well. Source ${evidenceId}.` };
 }
 
+// ─── log evaluation panel (attached digital logs) ─────────────────────────
+export interface LogEvalInput {
+  log: { file: string; api10: string | null }; interval: { formation: string; topFt: number; baseFt: number };
+  curve: { d: number; phi: number | null; sw: number | null; vsh: number | null; gr: number | null; rt: number | null; rhob: number | null }[];
+  parameters: Record<string, { value: number; unit: string; source: string }>;
+  porosity: { mean: number | null }; waterSaturation: { mean: number | null } | null; netPay: { netFt?: number; stopped?: string } | null; flags: string[];
+}
+/** Curves exactly as read from the attached log, and porosity and saturation as the engine computed them sample by sample. */
+export function logPanel(g: LogEvalInput, evidenceId: string): Panel {
+  const title = `Log evaluation · ${g.interval.formation} ${fmt(g.interval.topFt)}–${fmt(g.interval.baseFt)} ft`;
+  if (!g.curve.length) return unavailable("logs", title, "The evaluation kept no samples to draw.");
+  const W = 700, H = 620, T = 46, B = 24, L = 56;
+  const tracks = [{ k: "gr", label: "Gamma ray (API)", lo: 0, hi: 150, log: false, color: "#3F7D3A" }, { k: "rhob", label: "Bulk density (g/cm3)", lo: 1.95, hi: 2.95, log: false, color: GAS },
+    { k: "rt", label: "Deep resistivity (ohm-m)", lo: 0.2, hi: 2000, log: true, color: INK }, { k: "phi", label: "Porosity (fraction)", lo: 0.3, hi: 0, log: false, color: WATER }, { k: "sw", label: "Water saturation", lo: 1, hi: 0, log: false, color: TEAL }] as const;
+  const tw = (W - L - 8) / tracks.length, d0 = g.interval.topFt, d1 = g.interval.baseFt;
+  const sy = (d: number) => T + ((d - d0) / (d1 - d0 || 1)) * (H - T - B);
+  const shapes: Shape[] = [];
+  const phiMin = g.parameters.porosityCutoff?.value, swMax = g.parameters.swCutoff?.value;
+  // Pay flags where the engine's cutoffs are met (drawn left of the depth axis).
+  if (phiMin !== undefined) for (const s of g.curve) if (s.phi !== null && s.phi >= phiMin && (swMax === undefined || (s.sw !== null && s.sw <= swMax))) shapes.push({ t: "rect", x: L - 14, y: sy(s.d) - 1, w: 8, h: 2.5, fill: OIL });
+  for (const v of ticks(d0, d1, 8)) shapes.push({ t: "line", x1: L, y1: sy(v), x2: W - 8, y2: sy(v), stroke: GRID, sw: 0.6 }, { t: "text", x: L - 18, y: sy(v) + 3, s: fmt(v), size: 8.5, fill: MUTED, anchor: "end" });
+  tracks.forEach((tr, j) => {
+    const x0 = L + j * tw + 4, x1 = x0 + tw - 8;
+    const sx = (v: number) => tr.log ? x0 + ((Math.log10(v) - Math.log10(tr.lo)) / (Math.log10(tr.hi) - Math.log10(tr.lo))) * (x1 - x0) : x0 + ((v - tr.lo) / (tr.hi - tr.lo)) * (x1 - x0);
+    shapes.push({ t: "rect", x: x0, y: T, w: x1 - x0, h: H - T - B, fill: "none", stroke: GRID }, { t: "text", x: (x0 + x1) / 2, y: T - 24, s: tr.label, size: 8.5, fill: INK, anchor: "middle", bold: true },
+      { t: "text", x: x0, y: T - 8, s: String(tr.lo), size: 7.5, fill: MUTED }, { t: "text", x: x1, y: T - 8, s: String(tr.hi), size: 7.5, fill: MUTED, anchor: "end" });
+    let run: [number, number][] = [];
+    const flush = () => { if (run.length > 1) shapes.push({ t: "poly", pts: run, stroke: tr.color, sw: 1 }); run = []; };
+    for (const s of g.curve) { const v = s[tr.k as keyof typeof s] as number | null; if (v === null || !Number.isFinite(v) || (tr.log && v <= 0)) { flush(); continue; } run.push([Math.max(x0, Math.min(x1, sx(v))), sy(s.d)]); }
+    flush();
+  });
+  shapes.push({ t: "text", x: 8, y: T - 24, s: "Depth (ft)", size: 8.5, fill: INK, bold: true });
+  const p = g.parameters, src = (k: string) => (p[k] ? `${p[k].value} ${p[k].unit} (${p[k].source.replace(/\s*\[E\d+\]$/, "")})` : "not supplied");
+  return { kind: "figure", id: "logs", title, w: W, h: H, shapes, legend: [{ label: "Meets the stated pay cutoffs", color: OIL, shape: "bar" }],
+    caption: `${g.log.file}${g.log.api10 ? ` (API ${g.log.api10})` : ""}. Gamma ray, bulk density and deep resistivity as recorded in the attached log; porosity φD = (ρma − ρb)/(ρma − ρf) with matrix density ${src("matrixDensity")} and fluid density ${src("fluidDensity")}; water saturation by Archie${p.rw ? ` with a ${p.a?.value}, m ${p.m?.value}, n ${p.n?.value}, Rw ${p.rw.value} ohm-m` : " (not computed: parameters missing)"}. Mean porosity ${g.porosity.mean ?? "—"}${g.waterSaturation?.mean != null ? `, mean Sw ${g.waterSaturation.mean}` : ""}${g.netPay?.netFt !== undefined ? `, net pay ${g.netPay.netFt} ft` : g.netPay?.stopped ? `; net pay not computed (${g.netPay.stopped})` : ""}. ${g.flags.join(" ")} Source ${evidenceId}.` };
+}
+
 // ─── charts ───────────────────────────────────────────────────────────────
 export function offsetTestsChart(rows: { api10: string; distanceMiles: number | null; oil: number | null; water: number | null }[], sourceIds: string[]): Panel {
   const title = "Offset initial-potential tests";

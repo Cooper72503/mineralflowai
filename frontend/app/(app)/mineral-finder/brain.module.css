@@ -55,3 +55,12 @@
 .inline { display: inline-flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
 .small { font-size: 0.72rem !important; padding: 0.3rem 0.6rem !important; }
 @media (max-width: 640px) { .feed li { grid-template-columns: 2.6rem 1rem 1fr; } .field input[type=text] { min-width: 0; width: 100%; } .field { flex: 1 1 100%; } }
+
+/* Attached digital logs */
+.logs { display: grid; gap: 0.4rem; margin: 0.8rem 0; font-size: 0.85rem; }
+.logs label { color: var(--muted); font-size: 0.8rem; }
+.logs input[type="file"] { font: inherit; }
+.logItem { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.15rem; padding: 0.55rem 0.7rem; border: 1px solid var(--border); border-radius: 7px; background: var(--surface-alt); font-size: 0.82rem; }
+.logItem span { color: var(--muted); overflow-wrap: anywhere; }
+.logItem button { justify-self: start; margin-top: 0.25rem; }
+.warn { color: var(--yellow) !important; }

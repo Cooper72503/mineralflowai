@@ -5,7 +5,7 @@
  * gate-checked claims; every figure is built from evidence (see figures.ts);
  * anything the evidence lacks is stated as unavailable with the reason.
  */
-import { completionDiagram, crossSection, formationColors, formationKey, locationMap, offsetTestsChart, productionChart, regionalMap, stratColumn, structureMap, type Panel, type RegionalMapInput, type StructureInput, type WellColumn, type WellPoint } from "./figures";
+import { completionDiagram, crossSection, formationColors, formationKey, locationMap, logPanel, offsetTestsChart, productionChart, regionalMap, stratColumn, structureMap, type LogEvalInput, type Panel, type RegionalMapInput, type StructureInput, type WellColumn, type WellPoint } from "./figures";
 import { matchFiledName } from "../../geology/regional/sources";
 
 export interface Ev { id: string; tool: string; kind: string; summary: string; source: { label: string; url?: string; sha256?: string; locator?: string }; scope: { level: string; subject: string }; data: unknown; derivedFrom?: string[]; comparisonOnly?: boolean; assessment?: { relevance: string; reliability: string; reason: string } }
@@ -131,8 +131,13 @@ export function buildReport(inv: InvestigationInput): ReportModel {
   for (const e of byTool("reconcile_formation_picks")) calculations.push({ title: "Formation pick reconciliation", ref: e.id, lines: [e.summary + "."] });
   for (const e of byTool("classify_edge_wells")) calculations.push({ title: "Field edges on structure", ref: e.id, lines: [e.summary + "."] });
   for (const e of fits) { const d = e.data as { fit: { b: number; currentAnnualDeclinePct: number; rSquared: number }; forecast: { forecastRemaining: number }; window: { from: string; to: string } }; calculations.push({ title: `Decline · ${e.scope.subject}`, ref: e.id, lines: [`Arps b ${d.fit.b.toFixed(2)}, current decline ${d.fit.currentAnnualDeclinePct.toFixed(1)}%/yr, R² ${d.fit.rSquared.toFixed(2)} (${d.window.from} to ${d.window.to}).`, `Technical remaining volume to 150 bbl/month: ${n0(d.forecast.forecastRemaining)} bbl (lease-level; not reserves).`] }); }
+  const logEvals = byTool("evaluate_log_interval");
+  for (const e of logEvals) { const d = e.data as LogEvalInput & { samples: { evaluated: number; badHole: number; withoutDensity: number }; netPay: { netFt?: number; netToGross?: number; netPorosity?: number; netSw?: number | null; stopped?: string } | null };
+    calculations.push({ title: `Log evaluation · ${d.interval.formation} ${n0(d.interval.topFt)}–${n0(d.interval.baseFt)} ft`, ref: e.id, lines: [`${d.samples.evaluated} samples from ${d.log.file}${d.samples.badHole ? `; ${d.samples.badHole} bad-hole samples excluded` : ""}${d.samples.withoutDensity ? `; ${d.samples.withoutDensity} without density` : ""}.`,
+      `Porosity mean ${d.porosity.mean ?? "—"}${d.waterSaturation?.mean != null ? `; water saturation mean ${d.waterSaturation.mean}` : "; saturation not computed"}.`,
+      d.netPay ? (d.netPay.netFt !== undefined ? `Net pay ${d.netPay.netFt} ft (net-to-gross ${d.netPay.netToGross}; net porosity ${d.netPay.netPorosity}${d.netPay.netSw != null ? `; net Sw ${d.netPay.netSw}` : ""}).` : `Net pay not computed: ${d.netPay.stopped}`) : "No pay cutoffs were supplied, so net pay was not computed.", ...d.flags] }); }
   const oip = byTool("oil_in_place"); for (const e of oip) calculations.push({ title: "Oil in place", ref: e.id, lines: [e.summary + "."] });
-  if (!oip.length) calculations.push({ title: "Oil in place", ref: "—", lines: ["Not calculated: no porosity, water saturation or net pay was obtained for these reservoirs, and MineralFlow does not assume them."] });
+  if (!oip.length) calculations.push({ title: "Oil in place", ref: "—", lines: [logEvals.length ? "Not calculated: the log evaluation gives porosity, saturation and net pay at one well, but oil in place also needs the reservoir's area and formation volume factor from evidence, and MineralFlow does not assume them." : "Not calculated: no porosity, water saturation or net pay was obtained for these reservoirs, and MineralFlow does not assume them."] });
 
   const targets: ReportModel["targets"] = S ? [
     { label: "Behind pipe (penetrated, not perforated)", items: S.behindPipeCandidates.map(c => `${c.formation} at ${n0(c.subjectTopFt)} ft — oil on test in ${c.wellsWithOilOnTest} offsets, ${c.wellsWithIsolatedOilTest ?? 0} isolated`), note: "Candidates, not proven pay; logs must confirm porosity and saturation." },
@@ -209,7 +214,7 @@ export function buildReport(inv: InvestigationInput): ReportModel {
     completions: completionDiagram([...withDist.filter(c => c.isSubject), ...nearest].slice(0, 9), colors, [...new Set([...withDist.filter(c => c.isSubject), ...nearest].slice(0, 9).flatMap(c => c.evidence))]),
     tests: offsetTestsChart(testRows, [...new Set(nearest.filter(c => c.test).flatMap(c => c.evidence))].slice(0, 20)),
     production: productionChart(leases, [...new Set(failed)]),
-    logs: { kind: "unavailable" as const, id: "logs", title: "Petrophysical log panels", reason: `No log curve values were retrieved, so no log panel is drawn. ${logLines.join(" ")} MineralFlow does not yet digitize curves from raster scans.` },
+    logs: logEvals.length ? logPanel(logEvals[0].data as LogEvalInput, logEvals[0].id) : { kind: "unavailable" as const, id: "logs", title: "Petrophysical log panels", reason: `No digital log was attached and evaluated, so no log panel is drawn. ${logLines.join(" ")} Scanned logs are images; MineralFlow does not digitize curves from them.` },
     structures: [...structures.values()].map(e => structureMap(e.data as StructureInput, e.id, subjectLoc)),
     regional: regionalPanels,
   };

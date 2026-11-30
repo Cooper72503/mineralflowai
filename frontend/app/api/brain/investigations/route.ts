@@ -23,6 +23,7 @@ const Input = z.object({
   formation: text(80).optional(),
   question: z.string().trim().max(1500).optional(),
   finderRunId: z.string().uuid().optional(),
+  logs: z.array(z.object({ sha256: z.string().regex(/^[0-9a-f]{64}$/), name: z.string().trim().min(1).max(120) }).strict()).max(10).optional(),
 }).strict();
 const titleCase = (s: string) => s.replace(/\s*COUNTY$/i, "").toLowerCase().replace(/\b\w/g, m => m.toUpperCase());
 
@@ -56,6 +57,15 @@ export async function POST(request: NextRequest) {
     if (!i.county) return NextResponse.json({ error: "Enter the county to search." }, { status: 400, headers });
     req = { kind: "discover", county: i.county.toUpperCase(), field: i.field?.toUpperCase(), formation: i.formation, question };
     title = `Opportunities · ${i.field ? `${i.field.toUpperCase()}, ` : ""}${titleCase(i.county)} County${i.formation ? ` · ${i.formation}` : ""}`;
+  }
+  // Attached logs must be files this user uploaded; each is checked in their private folder.
+  if (i.logs?.length) {
+    const listed = await db.storage.from("brain-uploads").list(user.id, { limit: 1000 });
+    if (listed.error) return NextResponse.json({ error: "Attached logs could not be checked. Confirm migration 046 is applied." }, { status: 503, headers });
+    const have = new Map((listed.data ?? []).map(f => [f.name, f]));
+    const missing = i.logs.filter(l => !have.has(`${l.sha256}.las`));
+    if (missing.length) return NextResponse.json({ error: `Upload ${missing.map(l => l.name).join(", ")} again; the file is not in your uploads.` }, { status: 400, headers });
+    req = { ...req, logs: i.logs.map(l => ({ sha256: l.sha256, name: l.name, path: `${user.id}/${l.sha256}.las`, bytes: Number((have.get(`${l.sha256}.las`)?.metadata as { size?: number } | undefined)?.size ?? 0) })) };
   }
   const r = await db.rpc("enqueue_brain_investigation", { p_key: i.requestKey, p_kind: req.kind, p_request: req, p_title: title.slice(0, 200) });
   if (r.error || !r.data) {
