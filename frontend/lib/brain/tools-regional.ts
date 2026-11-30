@@ -89,6 +89,7 @@ const regionalGeology: ToolDef = {
     return { content: json({ location: { subject, lat, lng }, groundElevation: dem ? { evidence: dem.id, elevationFt: Math.round(surface!.elevationFt), resolutionM: surface!.resolutionM } : surfaceNote,
       setting: { evidence: setting.id, subBasin: r.setting.subBasin, inPermianBasin: r.setting.inPermianBasin, nearestMappedFaultKm: r.setting.nearestMappedFaultKm, controlWellsNearby: r.controlWellsNearby.length },
       formations, depthEstimates: depth ? { evidence: depth.id, estimates } : null, mapConsistency: r.checks,
+      resolution: { contourLines: "each map's contour interval (per formation above); published lines kept within 25 m of their original positions", groundElevation: surface?.resolutionM ? `${surface.resolutionM} m USGS 3DEP` : null, horizontalDatum: "NAD83/WGS84 (about 1–2 m apart; not shifted)" },
       notCoveredHere: [...new Set(r.notCovered.map(n => `${n.formation} (${n.basin})`))],
       note: "Regional estimates read from published contour maps. Interpolated values lie between two contours; extrapolated values lie beyond the last contour and are capped at one interval. A filed top or a log pick at the well outranks these; where they disagree by more than the validated error, record a contradiction. Claims about the well that rest on these values are interpretations (scope regional, or basis inferred)." }), evidence: ids };
   },

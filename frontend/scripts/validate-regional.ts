@@ -37,7 +37,7 @@ import { decodeLine, insideRings, loadRegional, valueAt, KM_PER_DEG_LAT, kmPerDe
 import { epqsElevation, matchFiledName, type SurfaceElevation } from "../lib/geology/regional/query";
 
 const STAGE = (() => { const i = process.argv.indexOf("--stage"); return i > 0 ? Number(process.argv[i + 1]) : 1; })();
-const SEED = STAGE === 1 ? 20261130 : 20261130 + STAGE, CELL_DEG = 0.15, PER_CELL = 4, RECENT_FRACTION = STAGE === 1 ? 0.12 : 0.06, CONCURRENCY = 3;
+const SEED = STAGE === 1 ? 20261130 : 20261130 + STAGE, CELL_DEG = 0.15, PER_CELL = 4, RECENT_FRACTION = STAGE === 1 ? 0.12 : 0.06, CONCURRENCY = Number(process.env.VALIDATE_CONCURRENCY ?? 2);
 const candidatesFile = (stage: number) => path.join(outDir, stage === 1 ? "candidates.json" : `candidates-stage${stage}.json`);
 const allCandidates = (): (Candidate & { stage: number })[] => [1, 2, 3].filter(s => existsSync(candidatesFile(s))).flatMap(s => (JSON.parse(readFileSync(candidatesFile(s), "utf8")).candidates as Candidate[]).map(c => ({ ...c, stage: s })));
 const COUNTIES: Record<string, string[]> = {
@@ -107,7 +107,8 @@ interface WellFile { candidate: Candidate; retrievedAt: string; status: string; 
 
 async function fetchAll() {
   const only = (() => { const i = process.argv.indexOf("--only-stage"); return i > 0 ? Number(process.argv[i + 1]) : null; })();
-  const candidates = allCandidates().filter(c => only === null || c.stage === only);
+  // Seeded random order, so a run cut short by TRRC leaves a geographically unbiased subset rather than the western cells only.
+  const candidates = shuffle(allCandidates().filter(c => only === null || c.stage === only), rng(SEED + 99));
   let done = 0;
   await mapLimit(candidates, CONCURRENCY, async c => {
     const file = path.join(outDir, "wells", `${c.api10}.json`);
@@ -160,7 +161,9 @@ async function score() {
     const file = path.join(outDir, "wells", `${c.api10}.json`);
     if (!existsSync(file)) { wellOutcomes.push({ api10: c.api10, outcome: "not retrieved" }); continue; }
     const w = JSON.parse(readFileSync(file, "utf8")) as WellFile;
-    if (w.status !== "found") { wellOutcomes.push({ api10: c.api10, outcome: w.status === "none_on_file" ? "no electronic completion filing" : `retrieval failed: ${w.detail}` }); continue; }
+    // "None on file" is trusted only from the Completions search, which says so explicitly; the fallback route
+    // cannot tell an empty answer from TRRC's hourly session limit page, which it hit during this run.
+    if (w.status !== "found") { wellOutcomes.push({ api10: c.api10, outcome: w.status === "none_on_file" ? (/Completions search by API/.test(w.detail) ? "no electronic completion filing" : "none on file per fallback route (unverified)") : "not retrieved: TRRC session limit or no answer" }); continue; }
     const recs = w.filings.filter(f => f.record && f.record.formationTops.some(t => t.tvdFt !== null));
     if (!recs.length) { wellOutcomes.push({ api10: c.api10, outcome: w.filings.some(f => f.record) ? "W-2 has no formation tops with TVD" : "no readable W-2" }); continue; }
     const pick = recs.sort((a, b) => b.record!.formationTops.length - a.record!.formationTops.length || String(b.record!.filedOn).localeCompare(String(a.record!.filedOn)))[0];
@@ -227,7 +230,25 @@ async function score() {
   for (const [layer, v] of Object.entries(byLayer)) { const x = v as { independentExact: ReturnType<typeof summarise>; independentAll: ReturnType<typeof summarise>; prePublicationAll: ReturnType<typeof summarise> }; console.log(layer, "indep-exact", JSON.stringify(x.independentExact.all), "| indep-all", JSON.stringify(x.independentAll.all), "| pre", JSON.stringify(x.prePublicationAll.all)); }
 }
 
+/**
+ * The validated error per map, for the Brain's regional_geology answers: tops from wells spudded after the
+ * map's publication only, all scored tops (no screening), and only for maps with at least MIN_TOPS of them.
+ */
+const MIN_TOPS = 15;
+function summary() {
+  const res = JSON.parse(readFileSync(path.join(outDir, "results.json"), "utf8")) as { scoredAt: string; byLayer: Record<string, { independentAll: { all: { n: number; maeFt: number; rmseFt: number; medianAbsFt: number; biasFt: number; p90AbsFt: number } | null; wells: number } }> };
+  const layers = Object.entries(res.byLayer).filter(([, v]) => (v.independentAll.all?.n ?? 0) >= MIN_TOPS).map(([layer, v]) => {
+    const a = v.independentAll.all!;
+    return { layer, wells: v.independentAll.wells, tops: a.n, independence: "wells spudded after the map's publication date", maeFt: a.maeFt, rmseFt: a.rmseFt, medianAbsFt: a.medianAbsFt, biasFt: a.biasFt, p90AbsFt: a.p90AbsFt, validatedOn: res.scoredAt.slice(0, 10),
+      report: "Map minus operator-filed subsea top (Form W-2: filed elevation minus TVD) at the well's TRRC surface location; unscreened." };
+  });
+  const out = path.join(__dirname, "../lib/geology/regional/data/regional-validation.json");
+  writeFileSync(out, JSON.stringify({ basin, minTops: MIN_TOPS, layers }, null, 1));
+  console.log(`wrote ${out}: ${layers.map(l => `${l.layer} (${l.tops} tops)`).join(", ") || "no map has enough independent tops"}`);
+}
+
 (async () => {
+  if (stage === "summary") return summary();
   if (stage === "select" || stage === "all") await select();
   if (stage === "fetch" || stage === "all") await fetchAll();
   if (stage === "score" || stage === "all") await score();

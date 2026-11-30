@@ -93,8 +93,14 @@ async function cmplSearchPackets(api8: string, fetcher: Fetcher): Promise<{ pack
     const g = await fetcher(SEARCH, { headers: HEADERS });
     const cookie = cookieOf(g); await g.text();
     const body = new URLSearchParams({ "formData.methodHndlr.inputValue": "search", "searchArgs.apiNoHndlr.inputValue": api8, "formData.actionFlagHndlr.inputValue": "0" });
-    const r = await fetcher(SEARCH, { method: "POST", headers: { ...HEADERS, "Content-Type": "application/x-www-form-urlencoded", Cookie: cookie }, body });
-    const html = await r.text();
+    // The search occasionally answers with an application-error page under load; one retry after a pause, then the fallback route.
+    let r = await fetcher(SEARCH, { method: "POST", headers: { ...HEADERS, "Content-Type": "application/x-www-form-urlencoded", Cookie: cookie }, body });
+    let html = await r.text();
+    if (!r.ok || /Application Error|General Exception/.test(html)) {
+      await new Promise(res => setTimeout(res, 3000));
+      r = await fetcher(SEARCH, { method: "POST", headers: { ...HEADERS, "Content-Type": "application/x-www-form-urlencoded", Cookie: cookie }, body });
+      html = await r.text();
+    }
     if (!r.ok || /Application Error|General Exception/.test(html)) return null;
     const packets = [...html.matchAll(/href="(\?packetSummaryId=(\d+)[^"]*)"/g)].map(m => ({ href: `${SEARCH}${m[1].replace(/&amp;/g, "&")}`, id: m[2] }));
     const count = html.replace(/<[^>]+>/g, " ").match(/(\d[\d,]*)\s+results?\b/)?.[1];
