@@ -142,6 +142,7 @@ describe("regional geology at a point (published EIA layers)", () => {
     expect(matchFiledName("Wolfcamp", wcA)).toBe("interpretive");
     expect(matchFiledName("WOLFCAMP B", wcA)).toBeNull();
     expect(matchFiledName("Top of Wolfcamp A", wcA)).toBe("exact");
+    expect(matchFiledName("WOLFCAMP A - HIGH PRESSURE, H2S", wcA)).toBe("exact");
   });
   it("gives published contours in a box and a profile along a line", () => {
     const box = { latMin: 31.8, latMax: 32.1, lngMin: -102.1, lngMax: -101.8 };

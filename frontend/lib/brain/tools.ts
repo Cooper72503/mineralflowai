@@ -217,6 +217,8 @@ const oilInPlaceTool: ToolDef = {
       if (typeof value !== "number") { problems.push(`${x.name}: ${x.evidence} has no numeric field at "${x.path}"`); continue; }
       if (!unit || !UNITS[x.name].some(u => normUnit(u) === normUnit(unit))) { problems.push(`${x.name}: ${x.evidence} "${x.path}" is in ${unit ?? "an undeclared unit"}; ${x.name} needs ${UNITS[x.name].join(" or ")}`); continue; }
       if (e.comparisonOnly) { problems.push(`${x.name}: ${x.evidence} is a comparison-only published value and cannot be a calculation input`); continue; }
+      // A regional map gives a formation's gross thickness and a depth for a location; neither is net pay nor a reservoir area.
+      if (e.tool === "regional_geology" || e.tool === "regional_cross_section") { problems.push(`${x.name}: ${x.evidence} is a regional map reading (gross thickness or depth at a location), not ${x.name === "net_pay" ? "net pay, which needs log or core evidence of the pay intervals" : `a ${x.name.replace("_", " ")} of this reservoir`}`); continue; }
       if (e.scope.level === "regional") flags.push(`${x.name} is a regional analog (${x.evidence}), not a measurement of this reservoir`);
       const input: Input = { value, unit: (UNITS[x.name].find(u => normUnit(u) === normUnit(unit)) ?? unit) as Unit, source: { kind: SOURCE_KIND[e.kind], citation: `${e.source.label} [${e.id}]`, locator: `${e.source.locator ? `${e.source.locator}; ` : ""}${x.path}` } };
       const key = ({ area: "area", net_pay: "netPay", porosity: "porosity", water_saturation: "waterSaturation", oil_saturation: "oilSaturation", fvf: "fvf" } as const)[x.name as "area"];

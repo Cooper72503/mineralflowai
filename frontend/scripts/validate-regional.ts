@@ -22,6 +22,11 @@
  *    than 100 ft, or the top is marked not encountered. Every exclusion is listed.
  *    Statistics are reported for all scored tops and, separately, after removing
  *    gross errors (|error − median| > 5 × MAD); both are shown.
+ *  - Stages: stage 1 drew from the top 12% of each county's API range. It yielded
+ *    too few wells spudded after the maps' publication, so stage 2 (--stage 2)
+ *    draws again, with a new seed, from the top 6% (newer permits), excluding
+ *    every well already drawn. Only the recency of the draw changes; the
+ *    independence test, matching, screening and statistics are the same.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -31,12 +36,15 @@ import type { W2Record } from "../lib/geology/discovery/w2";
 import { decodeLine, insideRings, loadRegional, valueAt, KM_PER_DEG_LAT, kmPerDegLng, type IndexedLayer, type LngLat } from "../lib/geology/regional/layers";
 import { epqsElevation, matchFiledName, type SurfaceElevation } from "../lib/geology/regional/query";
 
-const SEED = 20261130, CELL_DEG = 0.15, PER_CELL = 4, RECENT_FRACTION = 0.12, CONCURRENCY = 3;
+const STAGE = (() => { const i = process.argv.indexOf("--stage"); return i > 0 ? Number(process.argv[i + 1]) : 1; })();
+const SEED = STAGE === 1 ? 20261130 : 20261130 + STAGE, CELL_DEG = 0.15, PER_CELL = 4, RECENT_FRACTION = STAGE === 1 ? 0.12 : 0.06, CONCURRENCY = 3;
+const candidatesFile = (stage: number) => path.join(outDir, stage === 1 ? "candidates.json" : `candidates-stage${stage}.json`);
+const allCandidates = (): (Candidate & { stage: number })[] => [1, 2, 3].filter(s => existsSync(candidatesFile(s))).flatMap(s => (JSON.parse(readFileSync(candidatesFile(s), "utf8")).candidates as Candidate[]).map(c => ({ ...c, stage: s })));
 const COUNTIES: Record<string, string[]> = {
   "Midland Basin": ["003", "033", "081", "103", "105", "115", "135", "165", "169", "173", "227", "235", "305", "317", "329", "335", "383", "413", "415", "431", "445", "451", "461"],
 };
 
-const [outDir, stage = "all"] = process.argv.slice(2).filter(a => !a.startsWith("--"));
+const [outDir, stage = "all"] = process.argv.slice(2).filter((a, k, all) => !a.startsWith("--") && !(k > 0 && ["--stage", "--basin", "--only-stage"].includes(all[k - 1])));
 const basin = (() => { const i = process.argv.indexOf("--basin"); return i > 0 ? process.argv[i + 1] : "Midland Basin"; })();
 if (!outDir) { console.error("usage: validate-regional.ts <out-dir> [select|fetch|score|all] [--basin NAME]"); process.exit(1); }
 mkdirSync(path.join(outDir, "wells"), { recursive: true });
@@ -74,7 +82,7 @@ async function select() {
   const cells: { key: string; box: [number, number, number, number] }[] = [];
   for (let x = Math.min(...lngs); x < Math.max(...lngs); x += CELL_DEG) for (let y = Math.min(...lats); y < Math.max(...lats); y += CELL_DEG)
     if (insideRings(rings, x + CELL_DEG / 2, y + CELL_DEG / 2)) cells.push({ key: `${x.toFixed(2)},${y.toFixed(2)}`, box: [x, y, x + CELL_DEG, y + CELL_DEG] });
-  const r = rng(SEED), out: Candidate[] = [], seen = new Set<string>();
+  const r = rng(SEED), out: Candidate[] = [], seen = new Set<string>(STAGE > 1 ? allCandidates().map(c => c.api10) : []);
   for (const cell of cells) {
     const geometry = JSON.stringify({ xmin: cell.box[0], ymin: cell.box[1], xmax: cell.box[2], ymax: cell.box[3], spatialReference: { wkid: 4326 } });
     const found: Candidate[] = [];
@@ -91,14 +99,15 @@ async function select() {
     for (const w of shuffle(unique, r).slice(0, PER_CELL)) { out.push(w); seen.add(w.api10); }
     process.stdout.write(`cell ${cell.key}: ${unique.length} recent wells, drew ${Math.min(PER_CELL, unique.length)}\n`);
   }
-  writeFileSync(path.join(outDir, "candidates.json"), JSON.stringify({ basin, seed: SEED, cellDeg: CELL_DEG, perCell: PER_CELL, recentFraction: RECENT_FRACTION, thresholds, cells: cells.length, drawnAt: new Date().toISOString(), candidates: out }, null, 1));
+  writeFileSync(candidatesFile(STAGE), JSON.stringify({ stage: STAGE, basin, seed: SEED, cellDeg: CELL_DEG, perCell: PER_CELL, recentFraction: RECENT_FRACTION, thresholds, cells: cells.length, drawnAt: new Date().toISOString(), candidates: out }, null, 1));
   console.log(`${out.length} candidates from ${cells.length} cells`);
 }
 
 interface WellFile { candidate: Candidate; retrievedAt: string; status: string; detail: string; filings: { packetId: string; url: string; sha256: string; error: string | null; record: W2Record | null; text: string }[]; surface: SurfaceElevation | null; surfaceError: string | null }
 
 async function fetchAll() {
-  const { candidates } = JSON.parse(readFileSync(path.join(outDir, "candidates.json"), "utf8")) as { candidates: Candidate[] };
+  const only = (() => { const i = process.argv.indexOf("--only-stage"); return i > 0 ? Number(process.argv[i + 1]) : null; })();
+  const candidates = allCandidates().filter(c => only === null || c.stage === only);
   let done = 0;
   await mapLimit(candidates, CONCURRENCY, async c => {
     const file = path.join(outDir, "wells", `${c.api10}.json`);
@@ -116,7 +125,7 @@ async function fetchAll() {
 
 // ── scoring ─────────────────────────────────────────────────────────────────
 interface Scored {
-  api10: string; county: string; countyName: string | null; lat: number; lng: number; horizontal: boolean;
+  stage: number; api10: string; county: string; countyName: string | null; lat: number; lng: number; horizontal: boolean;
   layer: string; formation: string; filedName: string; match: "exact" | "interpretive";
   spudOn: string | null; filedOn: string | null; independence: "independent" | "pre_publication" | "unknown"; control2017: boolean;
   elevationFt: number; datum: string; tvdFt: number; filedSubseaFt: number; mapSubseaFt: number; status: string; nearestContourKm: number | null;
@@ -134,7 +143,8 @@ function stats(xs: number[]) {
 const robust = (xs: number[]) => { if (xs.length < 5) return { kept: xs, removed: [] as number[] }; const s = [...xs].sort((a, b) => a - b), med = s[s.length >> 1], mad = [...xs.map(x => Math.abs(x - med))].sort((a, b) => a - b)[xs.length >> 1] || 1; return { kept: xs.filter(x => Math.abs(x - med) <= 5 * mad), removed: xs.filter(x => Math.abs(x - med) > 5 * mad) }; };
 
 async function score() {
-  const cand = JSON.parse(readFileSync(path.join(outDir, "candidates.json"), "utf8")) as { candidates: Candidate[]; thresholds: Record<string, number>; cells: number };
+  const stage1 = JSON.parse(readFileSync(candidatesFile(1), "utf8")) as { thresholds: Record<string, number>; cells: number };
+  const cand = { candidates: allCandidates(), thresholds: stage1.thresholds, cells: stage1.cells };
   const control = regional.file.framework.controlWells.rows;
   const structure = regional.layers.filter(l => l.meta.quantity === "top_subsea_ft");
   const countyNames = new Map<string, string | null>();
@@ -174,7 +184,7 @@ async function score() {
         const independence = !rec.spudOn ? "unknown" : rec.spudOn > pub ? "independent" : rec.spudOn <= asOf ? "pre_publication" : "unknown";
         const filedSubsea = rec.elevation!.ft - t.tvdFt!;
         const predicted = w.surface ? w.surface.elevationFt - v.value : null;
-        scored.push({ api10: c.api10, county: c.county, countyName: countyNames.get(c.county) ?? null, lat: c.lat, lng: c.lng, horizontal, layer: ix.meta.id, formation: ix.meta.formation, filedName: t.formation, match: m,
+        scored.push({ stage: (c as Candidate & { stage: number }).stage, api10: c.api10, county: c.county, countyName: countyNames.get(c.county) ?? null, lat: c.lat, lng: c.lng, horizontal, layer: ix.meta.id, formation: ix.meta.formation, filedName: t.formation, match: m,
           spudOn: rec.spudOn, filedOn: rec.filedOn, independence, control2017: isControl, elevationFt: rec.elevation!.ft, datum: rec.elevation!.datum, tvdFt: t.tvdFt!, filedSubseaFt: filedSubsea,
           mapSubseaFt: Math.round(v.value), status: v.status, nearestContourKm: v.nearestContour ? Math.round(v.nearestContour.km * 100) / 100 : null, errorFt: Math.round(v.value - filedSubsea),
           surfaceFt: w.surface ? Math.round(w.surface.elevationFt) : null, predictedDepthFt: predicted === null ? null : Math.round(predicted), depthErrorFt: predicted === null ? null : Math.round(predicted - t.tvdFt!), packetUrl: pick.url, packetSha256: pick.sha256 });
@@ -203,7 +213,7 @@ async function score() {
   const datumBy = Object.fromEntries([...new Set(datum.map(d => d.datum))].map(k => [k, stats(datum.filter(d => d.datum === k).map(d => d.diffFt))]));
   const worst = [...scored].filter(s => s.independence === "independent").sort((a, b) => Math.abs(b.errorFt) - Math.abs(a.errorFt)).slice(0, 15);
   const result = {
-    basin, scoredAt: new Date().toISOString(), design: { seed: SEED, cellDeg: CELL_DEG, perCell: PER_CELL, recentFraction: RECENT_FRACTION, cells: cand.cells, thresholds: cand.thresholds },
+    basin, scoredAt: new Date().toISOString(), design: { stages: [1, 2, 3].filter(s => existsSync(candidatesFile(s))).map(s => { const d = JSON.parse(readFileSync(candidatesFile(s), "utf8")); return { stage: s, seed: d.seed, recentFraction: d.recentFraction, perCell: d.perCell, cells: d.cells, candidates: d.candidates.length, thresholds: d.thresholds, drawnAt: d.drawnAt }; }), cellDeg: CELL_DEG },
     wells: { candidates: cand.candidates.length, outcomes: wellOutcomes.reduce<Record<string, number>>((m, o) => (m[o.outcome] = (m[o.outcome] ?? 0) + 1, m), {}), scored: new Set(scored.map(s => s.api10)).size,
       independentWells: new Set(scored.filter(s => s.independence === "independent").map(s => s.api10)).size, prePublicationWells: new Set(scored.filter(s => s.independence === "pre_publication").map(s => s.api10)).size },
     tops: { scored: scored.length, excluded: excluded.length, outsideCoverage: outside.length },

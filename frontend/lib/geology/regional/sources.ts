@@ -147,7 +147,8 @@ export const normaliseFormation = (s: string) => s.toLowerCase().replace(/[._,]/
 
 /** The catalog formation a filed name denotes, if any: exact (the mapped surface) or interpretive (common usage). */
 export function matchFiledName(name: string, f: { names: { exact: string[]; interpretive: string[] } }): "exact" | "interpretive" | null {
-  const n = normaliseFormation(name).replace(/^top (of )?/, "");
+  // Operators append remarks to names on the W-2 ("WOLFCAMP - HIGH PRESSURE, H2S"); match on the name itself.
+  const n = normaliseFormation(name.replace(/\s+-\s+.*$/, "").replace(/,.*$/, "")).replace(/^top (of )?/, "");
   if (f.names.exact.some(x => normaliseFormation(x) === n)) return "exact";
   if (f.names.interpretive.some(x => normaliseFormation(x) === n)) return "interpretive";
   return null;

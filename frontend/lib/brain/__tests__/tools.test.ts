@@ -216,6 +216,14 @@ describe("regional geology tools", () => {
     expect(r.groundElevation).toMatch(/No ground-elevation source/);
     expect(r.depthEstimates).toBeNull();
   });
+  it("refuses a regional map's thickness as net pay in a volumetric calculation", async () => {
+    const ctx = ctxWith([]);
+    await out(ctx, "regional_geology", { api10: "", latitude: 31.95, longitude: -101.95 });
+    const wcA = [...ctx.ledger.evidence.values()].find(e => e.tool === "regional_geology" && (e.data as { formation?: string }).formation === "Wolfcamp A")!;
+    const r = await runTool("oil_in_place", { inputs: [{ name: "net_pay", evidence: wcA.id, path: "thickness.thicknessFt" }], saturation_basis: "present" }, ctx);
+    expect(r.isError).toBe(true);
+    expect(r.content).toMatch(/regional map reading[\s\S]*not net pay/);
+  });
   it("samples published surfaces along a line", async () => {
     const ctx = ctxWith([]);
     const r = await out(ctx, "regional_cross_section", { from_latitude: 31.9, from_longitude: -102.2, to_latitude: 31.9, to_longitude: -101.7 });
