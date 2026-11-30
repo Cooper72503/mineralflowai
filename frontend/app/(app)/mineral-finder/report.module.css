@@ -1,0 +1,66 @@
+/* Geological Investigation Report: a printed-document look inside the app. The palette matches the PDF. */
+.shell { --ink: #142D3E; --muted: #5B6B7A; --faint: #9AA8B4; --line: #DCE3E8; --paper: #FFFFFF; --wash: #F4F7F8; --teal: #087F7A; --amber: #9A6408; --red: #A3271E; --green: #2E6B34;
+  min-height: 100vh; background: #E7ECEF; padding: 1.5rem max(16px, env(safe-area-inset-left, 0px)) 3rem; font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; color: var(--ink); }
+.toolbar { max-width: 860px; margin: 0 auto 0.8rem; display: flex; justify-content: space-between; align-items: center; font-size: 0.85rem; }
+.toolbar a { color: var(--ink); text-decoration: none; }
+.toolbar a:hover { text-decoration: underline; }
+.download { background: var(--ink); color: #fff !important; padding: 0.45rem 0.9rem; border-radius: 6px; font-weight: 600; }
+.paper { max-width: 860px; margin: 0 auto; background: var(--paper); box-shadow: 0 1px 3px rgba(20,45,62,0.12), 0 8px 24px rgba(20,45,62,0.08); padding: 0 0 2.5rem; }
+.cover { background: var(--ink); color: #fff; padding: 2.6rem 2.6rem 2rem; }
+.brand { font-size: 0.7rem; letter-spacing: 0.25em; color: #9FC7C4; }
+.kicker { font-size: 0.75rem; letter-spacing: 0.15em; color: #C9D6DE; margin-top: 2.2rem; }
+.cover h1 { font-size: 2.1rem; line-height: 1.15; margin: 0.4rem 0 0.3rem; font-weight: 700; text-wrap: balance; }
+.sub { color: #C9D6DE; margin: 0; font-size: 0.95rem; }
+.prepared { color: #9FB2BF; font-size: 0.78rem; margin: 1.2rem 0 0; }
+.toc { display: flex; flex-wrap: wrap; gap: 0.3rem 0.9rem; padding: 0.9rem 2.6rem; border-bottom: 1px solid var(--line); font-size: 0.75rem; }
+.toc a { color: var(--teal); text-decoration: none; }
+.section { padding: 1.6rem 2.6rem 0.4rem; border-bottom: 1px solid var(--line); scroll-margin-top: 1rem; }
+.section:last-of-type { border-bottom: none; }
+.num { font-size: 0.7rem; letter-spacing: 0.15em; color: var(--teal); }
+.section h2 { font-size: 1.25rem; margin: 0.15rem 0 0.9rem; font-weight: 700; }
+.section h3 { font-size: 0.9rem; margin: 1rem 0 0.35rem; }
+.section p, .section li { font-size: 0.86rem; line-height: 1.6; max-width: 72ch; }
+.section small { display: block; color: var(--muted); font-size: 0.75rem; line-height: 1.45; }
+.lead { font-size: 0.98rem !important; }
+.rec { background: var(--wash); border-left: 4px solid var(--ink); padding: 0.8rem 1rem; margin: 0 0 1rem; }
+.rec p { margin: 0.3rem 0 0; }
+.recLabel { font-size: 1.15rem; font-weight: 700; }
+.pursue { border-color: var(--green); background: #E9F2EA; } .pursue .recLabel { color: var(--green); }
+.investigate_further { border-color: var(--amber); background: #FBF2E1; } .investigate_further .recLabel { color: var(--amber); }
+.reject { border-color: var(--red); background: #F8E6E4; } .reject .recLabel { color: var(--red); }
+.metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0.6rem; margin: 1rem 0 1.2rem; }
+.metrics div { border: 1px solid var(--line); padding: 0.6rem 0.75rem; }
+.metrics span { display: block; font-size: 0.68rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+.metrics strong { display: block; font-size: 1.3rem; margin-top: 0.15rem; font-variant-numeric: tabular-nums; }
+.figure { margin: 0.8rem 0 1.4rem; }
+.figure svg { display: block; width: 100%; height: auto; }
+.figTitle { font-size: 0.85rem; font-weight: 700; margin-bottom: 0.4rem; }
+.legend { display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; font-size: 0.72rem; color: var(--muted); margin-top: 0.4rem; }
+.legend span { display: inline-flex; align-items: center; gap: 0.35rem; }
+.legend i { display: inline-block; width: 12px; }
+.caption { font-size: 0.74rem !important; color: var(--muted); line-height: 1.5 !important; margin: 0.35rem 0 0; max-width: none !important; }
+.unavailable { background: #FBF2E1; border-left: 3px solid var(--amber); padding: 0.7rem 0.9rem; margin: 0.6rem 0 1.2rem; }
+.unavailable strong { color: var(--amber); font-size: 0.85rem; }
+.unavailable p { font-size: 0.8rem !important; margin: 0.25rem 0 0; color: var(--ink); }
+.scroll { overflow-x: auto; }
+.table { width: 100%; border-collapse: collapse; font-size: 0.8rem; margin: 0.4rem 0 0.8rem; }
+.table th, .table td { text-align: left; vertical-align: top; padding: 0.45rem 0.6rem 0.45rem 0; border-bottom: 1px solid var(--line); }
+.table thead th { font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+.table tbody th { font-weight: 600; color: var(--muted); width: 28%; }
+.table a { color: var(--teal); }
+.ref { color: var(--teal); font-size: 0.72rem; }
+.calcs { display: grid; gap: 0.7rem; }
+.calc { background: var(--wash); padding: 0.7rem 0.9rem; }
+.calc p { margin: 0.25rem 0; }
+.target { margin-bottom: 0.6rem; }
+.hyp { color: var(--amber); }
+.claim { border-top: 1px solid var(--line); padding: 0.55rem 0; }
+.claim p { margin: 0 0 0.2rem; }
+.claimNo { display: inline-block; min-width: 1.6rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.green { color: var(--green); } .teal { color: var(--teal); } .amber { color: var(--amber); }
+.mono { font-family: ui-monospace, Menlo, monospace; font-size: 0.75rem; }
+.provenance { margin: 1.4rem 2.6rem 0; font-size: 0.74rem; color: var(--muted); line-height: 1.5; }
+.error { color: var(--red); padding: 2rem; }
+.toolbar a:focus-visible, .toc a:focus-visible, .table a:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+@media (max-width: 640px) { .cover, .section, .toc { padding-left: 1.1rem; padding-right: 1.1rem; } .cover h1 { font-size: 1.6rem; } .provenance { margin: 1.2rem 1.1rem 0; } }
+@media print { .shell { background: #fff; padding: 0; } .toolbar { display: none; } .paper { box-shadow: none; } }

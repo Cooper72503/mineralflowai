@@ -64,7 +64,7 @@ export default function InvestigationView({ id }: { id: string }) {
   const events = (res?.events ?? row.progress_json ?? []).slice().reverse();
   return <div className={styles.page}><div className={styles.root}>
     <div className={styles.heading}><div><h1>{row.title}</h1><p>Deep geological investigation by the MineralFlow Brain. Every statement below traces to a retrieved record, a published study or a MineralFlow calculation.</p></div>
-      <div className={styles.actions}><Link href="/mineral-finder" className={styles.button}>Mineral Finder</Link>{row.audit_md && <a className={styles.button} href={`/api/brain/investigations/${id}/audit`}>Download audit</a>}</div></div>
+      <div className={styles.actions}><Link href="/mineral-finder" className={styles.button}>Mineral Finder</Link>{f && <Link className={styles.primary} href={`/mineral-finder/investigations/${id}/report`}>Geological report</Link>}{f && <a className={styles.button} href={`/api/brain/investigations/${id}/report`}>Report PDF</a>}{row.audit_md && <a className={styles.button} href={`/api/brain/investigations/${id}/audit`}>Download audit</a>}</div></div>
     {error && <div role="alert" className={styles.error}>{error}</div>}
 
     <div className={styles.card}>
