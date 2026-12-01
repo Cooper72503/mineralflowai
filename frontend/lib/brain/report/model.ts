@@ -5,6 +5,7 @@
  * gate-checked claims; every figure is built from evidence (see figures.ts);
  * anything the evidence lacks is stated as unavailable with the reason.
  */
+import { COMPONENT_LABEL } from "../ledger";
 import { completionDiagram, crossSection, digitizedPanel, formationColors, formationKey, locationMap, logPanel, offsetTestsChart, productionChart, regionalMap, regionalProfile, seriesChart, stratColumn, structureMap, type LogEvalInput, type Panel, type RegionalMapInput, type RegionalProfileInput, type StructureInput, type WellColumn, type WellPoint } from "./figures";
 import { matchFiledName } from "../../geology/regional/sources";
 import { parseLas } from "../../geology/ingest/las";
@@ -14,7 +15,10 @@ export type { Assessment, AssessmentComponent, DigitizedRow, EngineeringItem, Hc
 
 export interface Ev { id: string; tool: string; kind: string; summary: string; source: { label: string; url?: string; sha256?: string; locator?: string }; scope: { level: string; subject: string }; data: unknown; derivedFrom?: string[]; comparisonOnly?: boolean; assessment?: { relevance: string; reliability: string; reason: string } }
 export interface Claim { statement: string; basis: string; scope: string; standing?: "established" | "interpretation" | "hypothesis"; hypothesis?: string; quantities: { value: number; unit: string; evidence: string; path: string }[]; evidence: string[]; reasoning: string }
-export interface Finding { finding: string; claims: Claim[]; uncertainty: string; limitations: string[]; furtherResearch: string[]; recommendation?: string; recommendationReasoning?: string; recommendationClaims?: number[]; nextSteps?: string[] }
+export interface Finding { finding: string; claims: Claim[]; uncertainty: string; limitations: string[]; furtherResearch: string[]; recommendation?: string; recommendationReasoning?: string; recommendationClaims?: number[]; nextSteps?: string[];
+  /** Set by the conclusion gate (ledger.ts Assessment); absent on findings recorded before 2026-11-30. */
+  assessment?: Assessment_; dataRequests?: { item: string; from: string; why: string; wouldChange: string }[] }
+type Assessment_ = import("../ledger").Assessment;
 export interface Entry { seq: number; type: string; [k: string]: unknown }
 export interface InvestigationInput { id: string; title: string; kind: string; request: { api10?: string; field?: string; county?: string; question?: string }; model: string | null; costUsd: number; turns: number; startedAt: string | null; finishedAt: string | null; outcome: string | null;
   result: { finding: Finding | null; ledger: { entries: Entry[]; evidence: Ev[] } } }
@@ -349,7 +353,12 @@ export function buildReport(inv: InvestigationInput): ReportModel {
     rec ? C("recommendation", "Recommendation", "completed", `${rec.label}${rec.restsOn.length ? `, resting on claims ${rec.restsOn.join(", ")}` : ""}.`, [])
       : C("recommendation", "Recommendation", "not_completed", "No recommendation was accepted.", []),
   ];
-  const assessment = summarizeAssessment(components, (f as unknown as { components?: unknown } | null)?.components);
+  // The conclusion's own component statement (set by the conclusion gate) is shown beside what the evidence shows; either one marking it partial makes the report partial.
+  const declared = f?.assessment?.components.map(c => ({ name: COMPONENT_LABEL[c.component] ?? c.component, status: c.status, note: c.note }));
+  const derived = summarizeAssessment(components, declared);
+  const assessment = f?.assessment?.coverage === "partial" && !derived.partial
+    ? { ...derived, partial: true, label: "Partial assessment", statement: `Partial assessment: the conclusion records incomplete components (${f.assessment.components.filter(c => c.status !== "completed").map(c => COMPONENT_LABEL[c.component] ?? c.component).join("; ")}). This report is not a complete reservoir assessment.` }
+    : derived;
 
   const panels = {
     location: locationMap(subjectLoc, [...loc.values()].filter(w => w.api10 !== subjectApi && (!subjectLoc || miles(w, subjectLoc) <= 2.5)), new Set(cols.keys()), refsOf([look?.id ?? "", ...byTool("find_nearby_wells").map(e => e.id)])),
