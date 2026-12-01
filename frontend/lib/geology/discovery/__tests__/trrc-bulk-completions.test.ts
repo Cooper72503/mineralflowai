@@ -23,10 +23,13 @@ describe("TRRC bulk completion packets", () => {
       { row: 3, name: "WOLFCAMP", tvdFt: null, mdFt: null, encountered: false, remark: "NOT ENCOUNTERED", isolated: false },
     ]);
   });
-  it("reports a W-2 line whose elevation cannot be located instead of guessing", () => {
+  it("keeps the depths of a W-2 whose elevation was left blank, and reports a line it cannot place", () => {
     const blank = W2.replace("{2838{1{Y{", "{{{Y{");
     const c = parsePacketData(packet(blank), "Submitted")!;
-    expect(c.elevationFt).toBeNull();
-    expect(c.problems[0]).toMatch(/could not be located/);
+    expect([c.elevationFt, c.elevationDatum, c.problems]).toEqual([null, null, []]);
+    expect(c.tvdFt).not.toBeNull();
+    const broken = parsePacketData(packet(W2.replace("{2838{1{Y{", "{{{{")), "Submitted")!;
+    expect(broken.elevationFt).toBeNull();
+    expect(broken.problems[0]).toMatch(/could not be located/);
   });
 });
