@@ -71,7 +71,8 @@ const regionalGeology: ToolDef = {
         topSubseaFt: f.top?.subseaFt ?? null, topStatus: f.top?.status ?? null, topReason: f.top?.reason ?? null, contourIntervalFt: f.top?.contourIntervalFt ?? null,
         depthBelowGroundFt: f.depthBelowGroundFt, thicknessFt: f.thickness?.thicknessFt ?? null, thicknessStatus: f.thickness?.status ?? null,
         dip: f.dip, structuralPosition: f.structuralPosition?.reading ?? null, insidePublishedPlayExtent: f.top?.insidePublishedExtent ?? null,
-        validatedError: f.top?.validation ? { wells: f.top.validation.wells, maeFt: f.top.validation.maeFt, rmseFt: f.top.validation.rmseFt, biasFt: f.top.validation.biasFt, independence: f.top.validation.independence } : "not yet validated against filed tops",
+        validatedError: f.top?.validation ? { wells: f.top.validation.wells, medianAbsFt: f.top.validation.medianAbsFt, maeFt: f.top.validation.maeFt, p90AbsFt: f.top.validation.p90AbsFt, medianOffsetFt: f.top.validation.biasFt, withinOneIntervalPct: f.top.validation.withinOneIntervalPct ?? null, independence: f.top.validation.independence,
+          warning: f.top.validation.systematicOffset ? `This map is systematically offset from operator-filed tops by a median ${f.top.validation.biasFt} ft (map − filed); do not use its value without that correction, and say so.` : null } : "not yet validated against filed tops",
         published: src?.publishedOn ?? null, filedNamesMatched: f.names };
     });
 

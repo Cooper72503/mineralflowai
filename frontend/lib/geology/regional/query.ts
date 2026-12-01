@@ -33,7 +33,15 @@ export async function epqsElevation(lat: number, lng: number, fetcher: typeof fe
 }
 
 // ── empirical error, when a validation run has been recorded ───────────────
-export interface LayerValidation { layer: string; wells: number; independence: string; maeFt: number; rmseFt: number; medianAbsFt: number; biasFt: number; p90AbsFt: number; validatedOn: string; report: string }
+export interface LayerValidation {
+  layer: string; wells: number; tops?: number; independence: string;
+  /** Screened MAE and RMSE (gross filing errors removed); medianAbsFt and p90AbsFt over all tops; biasFt is the median signed error (map − filed). */
+  maeFt: number; rmseFt: number; medianAbsFt: number; biasFt: number; p90AbsFt: number;
+  withinOneIntervalPct?: number; grossErrorPct?: number;
+  /** True when the median error exceeds half a contour interval: the map is offset from what operators pick. */
+  systematicOffset?: boolean;
+  validatedOn: string; report: string;
+}
 let validations: Map<string, LayerValidation> | null = null;
 export function layerValidation(layerId: string): LayerValidation | null {
   if (!validations) {
