@@ -25,7 +25,7 @@
  */
 import { ASSESSMENT_COMPONENTS, COMPONENT_LABEL, type Assessment, type AssessmentComponent, type Claim, type ComponentAssessment, type EvidenceItem, type Ledger } from "./ledger";
 import type { ToolContext, ToolDef } from "./tool-kit";
-import { subjectApi } from "./requests";
+import { isSubjectKind, subjectApi } from "./requests";
 import { BULK_TOOLS } from "./tools-bulk";
 import { PETRO_TOOLS } from "./tools-petro";
 import { RASTER_TOOLS } from "./tools-raster";
@@ -280,9 +280,9 @@ export function feasibleStepsRemaining(ctx: ToolContext): FeasibleStep[] {
   add("structure", asksStructure && withTops.length >= 3 && !structure.length, `Map structure from the formation tops in ${withTops.length} filings (structure_from_tops).`);
   add("pick_reconciliation", pickTrouble && !called(L, "reconcile_formation_picks"), "Formation picks look inconsistent (high structure misfit or a recorded contradiction): test the pick conventions (reconcile_formation_picks).");
   add("test_rates", withTests.length >= 3 && !called(L, "analyze_test_rates"), `${withTests.length} filings carry initial-potential test rates: analyze them against structural position (analyze_test_rates).`);
-  add("field_edges", (asksStructure || kind === "field") && kind !== "well" && kind !== "prospect" && L.evidence.size > 0 && !called(L, "find_wells_around_field"), "Examine the field's edges: dry holes, plugged wells and other fields around it (find_wells_around_field).");
+  add("field_edges", (asksStructure || kind === "field") && !isSubjectKind(kind) && L.evidence.size > 0 && !called(L, "find_wells_around_field"), "Examine the field's edges: dry holes, plugged wells and other fields around it (find_wells_around_field).");
   add("edge_structure", called(L, "find_wells_around_field") && structure.length > 0 && !called(L, "classify_edge_wells"), "Place the edge wells on the structure (classify_edge_wells) to see whether production stops updip, downdip or along strike.");
-  if (kind === "well" || kind === "prospect") {
+  if (subject) {
     add("subject_lookup", !called(L, "lookup_well"), "Look up the subject well (lookup_well).");
     add("subject_filings", !!subject && !L.entries.some(e => e.type === "tool_call" && e.tool === "get_completion_records" && (e.input as { api10?: string })?.api10 === subject), "Retrieve the subject well's completion filings (get_completion_records).");
     add("offsets", !called(L, "find_nearby_wells"), "Find the subject's offset wells, dry holes and neighbouring fields (find_nearby_wells).");
@@ -290,6 +290,8 @@ export function feasibleStepsRemaining(ctx: ToolContext): FeasibleStep[] {
     add("interval_inventory", records.length >= 2 && !called(L, "interval_inventory"), "Inventory completed and uncompleted intervals for the subject and its offsets (interval_inventory).");
     add("production", !called(L, "get_lease_production"), "Retrieve lease production for the subject's and offsets' leases (get_lease_production).");
   }
+  if (ctx.request?.kind === "lease") { const r = ctx.request; add("lease_production", !L.entries.some(e => e.type === "tool_call" && e.tool === "get_lease_production" && (e.input as { lease?: string })?.lease === r.lease), `Retrieve the production of lease ${r.district}-${r.lease} (get_lease_production).`); }
+  if (ctx.request?.kind === "location") add("regional_at_location", !called(L, "regional_geology"), "Read the published regional surfaces at the location (regional_geology).");
   if (kind === "discover") add("candidates", !called(L, "find_candidate_wells"), "Screen the field for candidate wells (find_candidate_wells).");
   steps.push(...capabilitySteps(ctx, ev));
   const no = declined(L);
@@ -314,7 +316,7 @@ function capabilitySteps(ctx: ToolContext, ev: EvidenceItem[]): FeasibleStep[] {
   const scanned = ev.some(e => e.tool === "find_scanned_logs" && ((e.data as { logs?: { nearestMiles?: number | null; coversInterval?: boolean | null }[] }).logs ?? []).some(l => l.coversInterval === true || (l.nearestMiles !== null && l.nearestMiles !== undefined)));
   add("digitize_scanned_log", RASTER_TOOLS.length > 0 && !!ctx.adapters.scannedLog && !attached && scanned && !anyCalled(L, RASTER_TOOLS), `No digital log is attached, but a scanned log was matched to a well you rely on: digitize it (${names(RASTER_TOOLS).join(", ")}) and, only if the result is usable, evaluate it.`);
   const bulkHistory = names(BULK_TOOLS, /wellbore|histor/);
-  add("bulk_history", BULK_TOOLS.length > 0 && !!ctx.adapters.bulk && !!subject &&!anyCalled(L, bulkHistory), `TRRC's bulk records are available: read the historical wellbore record (completions, formations, plugging, all eras) of the subject and its key offsets (${bulkHistory.join(", ")}).`);
+  add("bulk_history", BULK_TOOLS.length > 0 && !!ctx.adapters.bulk && (!!subject || kind === "lease" || kind === "location") && !anyCalled(L, bulkHistory), `TRRC's bulk records are available: read the historical wellbore record (completions, formations, plugging, all eras) of the subject and its key offsets (${bulkHistory.join(", ")}).`);
   const fieldProd = names(BULK_TOOLS, /field.*prod|prod.*field/);
   const fieldKnown = kind === "field" || kind === "discover" || ev.some(e => e.tool === "lookup_well" || e.tool === "list_field_wells");
   add("field_production", BULK_TOOLS.length > 0 && !!ctx.adapters.bulk && fieldKnown && !anyCalled(L, fieldProd), `Read the field's production history from TRRC's field tables (${fieldProd.join(", ")}).`);

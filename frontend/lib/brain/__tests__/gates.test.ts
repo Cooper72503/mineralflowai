@@ -190,6 +190,17 @@ describe("feasible steps for the newer capabilities appear only where they apply
     expect(feasibleStepsRemaining(ctx).map(s => s.id)).not.toEqual(expect.arrayContaining(["volumes"]));
     expect(feasibleStepsRemaining(ctx).map(s => s.id)).not.toContain("production_decline");
   });
+  it("treats API, lease and location requests as subjects with their own first steps", () => {
+    const api = feasibleStepsRemaining(ctxOf({ request: { kind: "api", api10: "4216500002", objective: "o".repeat(20) } })).map(s => s.id);
+    expect(api).toEqual(expect.arrayContaining(["subject_lookup", "subject_filings", "offsets"]));
+    expect(api).not.toContain("field_edges");
+    const lease = ctxOf({ request: { kind: "lease", district: "8A", lease: "60509", leaseType: "oil", objective: "o".repeat(20) } });
+    expect(feasibleStepsRemaining(lease).find(s => s.id === "lease_production")?.text).toMatch(/lease 8A-60509/);
+    lease.ledger.log({ type: "tool_call", tool: "get_lease_production", input: { district: "8A", lease: "60509" } });
+    expect(feasibleStepsRemaining(lease).map(s => s.id)).not.toContain("lease_production");
+    expect(feasibleStepsRemaining(ctxOf({ request: { kind: "location", lat: 32.7, lng: -102.6, radiusMiles: 1, objective: "o".repeat(20) } })).map(s => s.id)).toContain("regional_at_location");
+    expect(recommendationProblems({ recommendation: "not_applicable", reasoning: "x".repeat(50) }, [], ctxOf({ request: { kind: "location", lat: 32.7, lng: -102.6, radiusMiles: 1, objective: "o".repeat(20) } })).join(" ")).toMatch(/recommend pursue, investigate_further or reject/);
+  });
   it("does not ask for bulk history, digitizing or economics when those capabilities are not available", () => {
     const ctx = ctxOf({ request: { kind: "well", api10: "4216500002" } });
     ctx.ledger.addEvidence({ tool: "find_scanned_logs", kind: "index", units: {}, summary: "s", source: { label: "x" }, scope: { level: "wells", subject: "a" }, data: { logs: [{ nearestMiles: 0.05, coversInterval: true }] } });
