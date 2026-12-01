@@ -17,12 +17,13 @@
  * No estimate is ever classified as reserves (proved, probable or possible).
  */
 import type { Assumption, EngineeringEvidence, EngineeringGroup, FieldProductionSummary } from "./contracts";
-import { toStb, type Calc, type Input, type SourceKind, type Unit, type UsedInput } from "../engineering/evidence";
+import { stopped, toStb, type Calc, type Input, type SourceKind, type Unit, type UsedInput } from "../engineering/evidence";
 import { futureRecoverable, historicalRecovery, NOT_RESERVES, PROCESS_LABEL, ultimateRecoverable, type RecoveryProcess } from "../engineering/recovery";
 import { remainingOilInPlace, type CumulativeProduction } from "../engineering/depletion";
 import { bufferedArea, convexHull, distinctLocations, FT2_PER_ACRE, median, nearestNeighbourFt, polygonArea, polygonPerimeter, projectToFeet, unprojectFromFeet } from "../engineering/acreage";
 import { hydrocarbonPoreVolume, oilInPlace, oilInPlacePerAcreFoot, type Envelope, type VolumetricInputs } from "../engineering/volumetrics";
 import { ROZ_DATASET } from "../geology/san-andres-roz";
+import { fitArpsDecline, fitArpsDeclineWindowed, forecastToTerminalRate, type DeclineCurveFit } from "../trrc/decline-curve";
 import { MEASUREMENTS } from "../geology/evidence/registry";
 import { normUnit, statedNumbers, unitOf, valueAt, type EvidenceItem, type Level } from "./ledger";
 import { err, json, obj, str, strs, type ToolContext, type ToolDef } from "./tool-kit";
@@ -690,4 +691,100 @@ const recoveryScenarios: ToolDef = {
   },
 };
 
-export const ENGINEERING_TOOLS: readonly ToolDef[] = [reservoirAcreage, volumetricOilInPlace, historicalRecoveryTool, remainingOilTool, recoveryScenarios];
+// ─── production_forecast ────────────────────────────────────────────────────
+
+/** Monthly oil summed across production series, oldest first; months no series reported are null. */
+function monthlyOil(ctx: ToolContext, ids: string[]): { rows: Monthly[]; sources: EvidenceItem[]; gas: Map<string, number> } | string {
+  const by = new Map<string, number | null>(), gas = new Map<string, number>(), sources: EvidenceItem[] = [];
+  for (const id of ids) {
+    const e = ctx.ledger.evidence.get(id);
+    if (!e) return `${id} is not in the ledger`;
+    const rows = (e.data as { monthly?: (Monthly & { casingheadGasMcf?: number | null; gasMcf?: number | null })[] } | null)?.monthly;
+    if (e.tool !== "get_lease_production" || !Array.isArray(rows) || !rows.length) return `${id} holds no monthly production (use get_lease_production)`;
+    sources.push(e);
+    for (const r of rows) {
+      by.set(r.month, typeof r.oilBbl === "number" ? (by.get(r.month) ?? 0) + r.oilBbl : by.get(r.month) ?? null);
+      const g = (r.casingheadGasMcf ?? 0) + (r.gasMcf ?? 0);
+      if (g) gas.set(r.month, (gas.get(r.month) ?? 0) + g);
+    }
+  }
+  return { rows: [...by.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([month, oilBbl]) => ({ month, oilBbl })), sources, gas };
+}
+const addMonths = (ym: string, k: number) => { const [y, m] = ym.split("-").map(Number), t = y * 12 + m - 1 + k; return `${Math.floor(t / 12)}-${String((t % 12) + 1).padStart(2, "0")}`; };
+/** Remaining volume from the last fitted month to the limit (trapezoids on monthly steps, as the decline engine integrates). */
+function remainingTo(fit: DeclineCurveFit, limit: number) {
+  const pts = forecastToTerminalRate(fit, limit), t = fit.monthsOfHistory - 1;
+  let prior = fit.b === 0 ? fit.qi * Math.exp(-fit.di * t) : fit.qi * Math.pow(1 + fit.b * fit.di * t, -1 / fit.b);
+  const q0 = prior;
+  let sum = 0;
+  for (const p of pts) { sum += (prior + p.rate) / 2; prior = p.rate; }
+  return { remaining: sum, months: pts.length, rates: pts.map(p => p.rate), lastRate: q0 };
+}
+const ENGINE_LIMIT_BBL_PER_MONTH = 150;
+const BBL_MONTH = ["bbl/month"] as unknown as Unit[];
+
+const productionForecast: ToolDef = {
+  spec: { name: "production_forecast", description: "Forecast of oil production from monthly production evidence (get_lease_production; several leases of one unit are summed by month): an Arps decline fitted by MineralFlow's decline engine (step changes from added wells are detected and the fit restricted to the window after them, or from from_month), run monthly to an economic-limit rate, with the remaining volume and EUR. The limit comes from evidence or the requester; otherwise the engine's 150 bbl/month convention is used and flagged. Low/high are the spread of fits over the last 24, 36 and 60 months — an interpretation range, not a probability. Flags short histories, poor fits and rising rates. A technical forecast, not reserves.",
+    parameters: obj({ subject: str("The lease, unit or well the production describes"), production_evidence: strs("get_lease_production evidence ids (summed by month)"), from_month: str("YYYY-MM to start the fit window, or empty to let the engine choose"), economic_limit: ref("Economic-limit oil rate (bbl/month) from evidence"), requester_assumptions: requesterList(["economic_limit"]) }) },
+  async run(i: { subject: string; production_evidence: string[]; from_month: string; economic_limit: Ref; requester_assumptions: RequesterValue[] }, ctx) {
+    if (RESERVES_ASK.test(i.subject)) return reservesRefusal("The subject");
+    const subject = i.subject.trim() || "lease";
+    const m = monthlyOil(ctx, i.production_evidence);
+    if (typeof m === "string") return err(`Inputs refused: ${m}`);
+    if (i.from_month && !/^\d{4}-\d{2}$/.test(i.from_month)) return err("from_month must be YYYY-MM or empty.");
+    const { got, problems } = collect(ctx, { economic_limit: { label: "economic-limit oil rate", want: BBL_MONTH } }, [{ name: "economic_limit", ...i.economic_limit }], i.requester_assumptions);
+    if (problems.length) return err(`Inputs refused: ${problems.join("; ")}`);
+    const limitGot = got.economic_limit;
+    const limit = limitGot ? limitGot.input.value : ENGINE_LIMIT_BBL_PER_MONTH;
+    const assumptions: Assumption[] = [limitGot ? limitGot.assumption : { name: "economic-limit oil rate", value: ENGINE_LIMIT_BBL_PER_MONTH, unit: "bbl/month", basis: "published_default", source: "MineralFlow decline engine convention (about 5 bbl/day, a common stripper-well limit) — not this lease's economic limit; economic_screening finds the limit from costs and prices" },
+      { name: "terminal decline", value: 8, unit: "%/year", basis: "published_default", source: "MineralFlow decline engine convention: once the hyperbolic decline falls to 8%/year the forecast continues exponentially at 8%/year" }];
+    const window = m.rows.filter(r => !i.from_month || r.month >= i.from_month);
+    const reported = window.filter((r): r is { month: string; oilBbl: number } => typeof r.oilBbl === "number");
+    const rates = reported.map(r => r.oilBbl);
+    const EQ = "q(t) = qi / (1 + b·Di·t)^(1/b)   (b = 0: q = qi·e^(−Di·t)); 8%/yr exponential once the decline falls to it; to the economic-limit rate";
+    const cumulative = m.rows.reduce((s, r) => s + (r.oilBbl ?? 0), 0);
+    const flags: string[] = [];
+    const w = i.from_month ? { fit: fitArpsDecline(rates), startIndex: 0, reason: null as string | null } : fitArpsDeclineWindowed(rates);
+    let calc: Calc<unknown>, series: EngineeringEvidence["series"] | undefined, table: EngineeringEvidence["table"] | undefined;
+    if (reported.length < 6 || !w.fit) {
+      const missing = reported.length < 6 ? [`at least 6 reported months of oil production in the fit window (${reported.length} reported)`] : [];
+      const invalid = reported.length >= 6 ? [rates.at(-1) === 0 ? "the last reported month is zero, so no current rate can be established" : "no Arps decline fits this series (rates rising, or too irregular)"] : [];
+      calc = stopped("decline forecast of oil production", EQ, missing, invalid);
+    } else {
+      const fit = w.fit, used = reported.slice(w.startIndex);
+      if (w.reason) flags.push(w.reason);
+      const main = remainingTo(fit, limit);
+      const alternatives = [24, 36, 60].filter(n => rates.length >= n && rates.length - w.startIndex !== n).map(n => { const f = fitArpsDecline(rates.slice(-n)); return f ? { window: `last ${n} months`, b: f.b, rSquared: r1(f.rSquared * 100) / 100, remaining: r0(remainingTo(f, limit).remaining) } : null; }).filter((x): x is NonNullable<typeof x> => !!x);
+      const all = [main.remaining, ...alternatives.map(a => a.remaining)];
+      const remaining: Envelope = alternatives.length ? { low: Math.min(...all), central: main.remaining, high: Math.max(...all), fixedAtCentral: [] } : { low: null, central: main.remaining, high: null, fixedAtCentral: ["fit window"] };
+      const eur: Envelope = { low: remaining.low === null ? null : remaining.low + cumulative, central: remaining.central + cumulative, high: remaining.high === null ? null : remaining.high + cumulative, fixedAtCentral: remaining.fixedAtCentral };
+      const lastMonth = used.at(-1)!.month;
+      if (used.length < 24) flags.push(`Short history: ${used.length} reported months in the fit window; a decline from under two years of data is weakly constrained.`);
+      if (fit.rSquared < 0.7) flags.push(`Poor fit (R² ${fit.rSquared.toFixed(2)}): the series does not follow a single Arps decline.`);
+      if (fit.b > 1) flags.push(`Hyperbolic exponent b = ${fit.b.toFixed(2)} > 1: typical of transient flow or changing operations; the forecast relies on the switch to 8%/year exponential decline.`);
+      const last12 = rates.slice(-12), prior12 = rates.slice(-24, -12);
+      if (prior12.length === 12 && last12.reduce((s, x) => s + x, 0) > 1.1 * prior12.reduce((s, x) => s + x, 0)) flags.push("Production rose over the last 12 months (injection response, workovers or new wells): a decline fitted through it understates or misstates what follows.");
+      if (window.length > reported.length) flags.push(`${window.length - reported.length} unreported months in the window were skipped; the fit treats the reported months as consecutive.`);
+      if (main.months >= 480) flags.push("The forecast reached the engine's 40-year cap before the economic limit.");
+      if (m.rows[0].month <= ONLINE_LEASE_HISTORY_START) flags.push("EUR adds the forecast to production since January 1993 only; earlier production (before TRRC's online lease history) is not included.");
+      if (alternatives.length) flags.push("Low and high are the spread of fits over different recent windows: a fit-window sensitivity, not a probabilistic range.");
+      flags.push("A technical decline forecast of lease production, not reserves.");
+      const value = { qi: r1(fit.qi), di: fit.di, b: fit.b, diAnnualPct: r1(fit.diAnnualPct), currentAnnualDeclinePct: r1(fit.currentAnnualDeclinePct), rSquared: Math.round(fit.rSquared * 1000) / 1000, monthsFitted: used.length, window: { from: used[0].month, to: lastMonth },
+        lastRateBblPerMonth: r0(main.lastRate), economicLimitBblPerMonth: limit, monthsToLimit: main.months, remaining, eur, cumulativeBbl: cumulative, alternatives };
+      calc = { status: "calculated", quantity: "decline forecast of oil production", value, unit: "bbl", equation: EQ, method: "Arps decline fitted by least squares over b = 0–2 (MineralFlow decline engine), forecast monthly to the economic limit",
+        inputs: [{ name: `reported monthly oil ${used[0].month} to ${lastMonth}`, symbol: "q", value: used.reduce((s, r) => s + r.oilBbl, 0), unit: "bbl", source: { kind: "production_record", citation: m.sources.map(citation).join("; "), locator: "monthly[].oilBbl" }, basis: `${used.length} reported months` },
+          { name: "economic-limit oil rate", symbol: "q_lim", value: limit, unit: "bbl" as Unit, source: limitGot ? limitGot.input.source : { kind: "calculated", citation: "MineralFlow decline engine convention" }, basis: "bbl/month" }], flags };
+      series = [{ name: "Reported oil", unit: "bbl/month", points: used.map(r => [r.month, r.oilBbl] as [string, number]) }, { name: "Forecast oil (central)", unit: "bbl/month", points: main.rates.map((q, k) => [addMonths(lastMonth, k + 1), r1(q)] as [string, number]) }];
+      table = { columns: ["Fit", "b", "R²", "Remaining to limit (bbl)"], rows: [[`${used[0].month} to ${lastMonth}${w.reason ? " (after step change)" : ""}`, fit.b, Math.round(fit.rSquared * 100) / 100, r0(main.remaining)], ...alternatives.map(a => [a.window, a.b, a.rSquared, a.remaining])] };
+    }
+    const applicability = ["Lease production is reported by lease, never by well or reservoir interval.", "A decline extrapolates current operations: a change in injection, infill drilling, workovers or a CO2 flood changes the forecast.", "Remaining volume to the economic-limit rate stated; the limit is a rate, not an economic test (use economic_screening).", NOT_RESERVES];
+    const ev: EngineeringEvidence<unknown> = { group: "forecast", title: `Production forecast — ${subject}`, subject, calc, assumptions, applicability, classification: "forecast", ...(table ? { table } : {}), ...(series ? { series } : {}) };
+    const units: Record<string, string> = { "calc.value.qi": "bbl/month", "calc.value.di": "1/month", "calc.value.b": "dimensionless", "calc.value.diAnnualPct": "%/year", "calc.value.currentAnnualDeclinePct": "%/year", "calc.value.rSquared": "dimensionless", "calc.value.monthsFitted": "count", "calc.value.lastRateBblPerMonth": "bbl/month", "calc.value.economicLimitBblPerMonth": "bbl/month", "calc.value.monthsToLimit": "months", "calc.value.cumulativeBbl": "bbl", "calc.value.alternatives[].remaining": "bbl" };
+    for (const q of ["remaining", "eur"]) for (const f of ["central", "low", "high"]) units[`calc.value.${q}.${f}`] = "bbl";
+    const summary = calc.status === "calculated" ? `Decline forecast for ${subject}: ${fmt((calc.value as { remaining: Envelope }).remaining.central)} bbl remaining to ${limit} bbl/month (b ${w.fit!.b.toFixed(2)}, current decline ${w.fit!.currentAnnualDeclinePct.toFixed(1)}%/yr, R² ${w.fit!.rSquared.toFixed(2)})` : `Production forecast for ${subject} not calculated: ${calc.reason}`;
+    const e = recordEngineering(ctx, "production_forecast", ev, { derivedFrom: [...m.sources.map(s => s.id), ...(limitGot?.evidence ? [limitGot.evidence.id] : [])], units, summary, engine: "decline", inputFlags: flags });
+    return answer(e);
+  },
+};
+
+export const ENGINEERING_TOOLS: readonly ToolDef[] = [reservoirAcreage, volumetricOilInPlace, historicalRecoveryTool, remainingOilTool, recoveryScenarios, productionForecast];
