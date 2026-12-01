@@ -19,7 +19,7 @@
 import type { Assumption, EngineeringEvidence, EngineeringGroup, FieldProductionSummary } from "./contracts";
 import { stopped, toStb, type Calc, type Input, type SourceKind, type Unit, type UsedInput } from "../engineering/evidence";
 import { futureRecoverable, historicalRecovery, NOT_RESERVES, PROCESS_LABEL, ultimateRecoverable, type RecoveryProcess } from "../engineering/recovery";
-import { remainingOilInPlace, type CumulativeProduction } from "../engineering/depletion";
+import { materialBalanceOoip, remainingOilInPlace, type Aquifer, type CumulativeProduction, type MbInitial, type MbPoint } from "../engineering/depletion";
 import { co2Miscibility, co2Screening, co2Utilization, displacementEfficiency, incrementalRecovery, mobilityRatio, volumetricSweep } from "../engineering/eor";
 import { cornerEnvelope } from "../engineering/uncertainty";
 import { bufferedArea, convexHull, distinctLocations, FT2_PER_ACRE, median, nearestNeighbourFt, polygonArea, polygonPerimeter, projectToFeet, unprojectFromFeet } from "../engineering/acreage";
@@ -1074,4 +1074,44 @@ const sensitivityAnalysis: ToolDef = {
   },
 };
 
-export const ENGINEERING_TOOLS: readonly ToolDef[] = [reservoirAcreage, volumetricOilInPlace, historicalRecoveryTool, remainingOilTool, recoveryScenarios, productionForecast, eorAssessment, economicScreening, sensitivityAnalysis];
+// ─── material_balance ───────────────────────────────────────────────────────
+
+const PSI_INV = ["1/psi"] as Unit[];
+const MB_INITIAL: Spec = { pressure: { label: "initial reservoir pressure", want: ["psia"] }, Boi: { label: "initial oil FVF", want: ["rb/stb"] }, Swi: { label: "initial water saturation", want: FRAC }, cw: { label: "water compressibility", want: PSI_INV }, cf: { label: "formation compressibility", want: PSI_INV },
+  m: { label: "gas-cap ratio m", want: ["dimensionless"] }, bubblePoint: { label: "bubble-point pressure", want: ["psia"] }, Rsi: { label: "initial solution GOR", want: ["scf/stb"] }, Bgi: { label: "initial gas FVF", want: ["rb/scf"] } };
+const MB_POINT: Spec = { pressure: { label: "pressure", want: ["psia"] }, Np: { label: "cumulative oil", want: OIL_UNITS }, Bo: { label: "oil FVF", want: ["rb/stb"] }, Rp: { label: "cumulative produced GOR", want: ["scf/stb"] }, Rs: { label: "solution GOR", want: ["scf/stb"] }, Bg: { label: "gas FVF", want: ["rb/scf"] },
+  Wp: { label: "cumulative water produced", want: OIL_UNITS }, Wi: { label: "cumulative water injected", want: OIL_UNITS }, Gi: { label: "cumulative gas injected", want: ["scf"] }, Bw: { label: "water FVF", want: ["rb/stb"] }, We: { label: "cumulative water influx", want: ["rb"] } };
+
+const materialBalance: ToolDef = {
+  spec: { name: "material_balance", description: "Original oil in place by material balance (Havlena–Odeh: F − We = N·(Eo + m·Eg + Efw)) with MineralFlow's depletion engine, from dated reservoir pressures, PVT properties (Boi, Bo, Rs, Bg …), rock and water compressibility, cumulative oil, water and gas, and a documented statement on water influx (documented absence, or per-point influx). Every value is an evidence id and field path. Without pressure and PVT evidence it stops and lists exactly what is needed. A waterflooded or CO2-flooded reservoir needs injection volumes at every point.",
+    parameters: obj({ subject: str("The reservoir the balance describes"), initial: refList(Object.keys(MB_INITIAL), "Initial conditions with evidence"),
+      points: { type: "array", description: "Dated pressure and production points", items: obj({ date: str("YYYY-MM-DD"), inputs: refList(Object.keys(MB_POINT), "Values at this date with evidence") }) },
+      aquifer: obj({ kind: { type: "string", enum: ["documented_absent", "per_point", "unknown"], description: "documented_absent: evidence that there is no active aquifer; per_point: each point carries We; unknown: not documented" }, evidence: str("Evidence documenting the absence of an aquifer, or empty"), path: str("Where in that evidence, or empty") }) }) },
+  async run(i: { subject: string; initial: NamedRef[]; points: { date: string; inputs: NamedRef[] }[]; aquifer: { kind: "documented_absent" | "per_point" | "unknown"; evidence: string; path: string } }, ctx) {
+    if (RESERVES_ASK.test(i.subject)) return reservesRefusal("The subject");
+    const subject = i.subject.trim() || "reservoir";
+    const init = collect(ctx, MB_INITIAL, i.initial), problems = [...init.problems], derived: string[] = [], assumptions: Assumption[] = [], inputFlags: string[] = [];
+    const take = (g: Record<string, Got>) => { for (const x of Object.values(g)) { assumptions.push(x.assumption); if (x.evidence) derived.push(x.evidence.id); if (x.analog) inputFlags.push(x.analog); } return Object.fromEntries(Object.entries(g).map(([k, x]) => [k, x.input])); };
+    const initial = take(init.got) as MbInitial;
+    const points: MbPoint[] = i.points.map(p => { const c = collect(ctx, MB_POINT, p.inputs); problems.push(...c.problems.map(x => `${p.date}: ${x}`)); return { date: p.date, ...take(c.got) }; });
+    let aquifer: Aquifer | undefined;
+    if (i.aquifer.kind === "per_point") aquifer = { kind: "per_point" };
+    else if (i.aquifer.kind === "documented_absent") {
+      const e = ctx.ledger.evidence.get(i.aquifer.evidence);
+      if (!e) problems.push("documented_absent needs the evidence that documents it");
+      else { aquifer = { kind: "documented_absent", evidence: { value: 0, unit: "dimensionless", source: { kind: SOURCE_KIND[e.kind], citation: citation(e), locator: i.aquifer.path || undefined } } }; derived.push(e.id); assumptions.push({ name: "no active aquifer", value: "documented", unit: "", basis: "evidence", source: `${citation(e)}${i.aquifer.path ? `, ${i.aquifer.path}` : ""}`, evidence: e.id }); }
+    }
+    if (problems.length) return err(`Inputs refused: ${problems.join("; ")}`);
+    const calc = materialBalanceOoip(initial, points, aquifer);
+    const out: Calc<unknown> = calc.status === "calculated" ? { ...calc, value: { ...calc.value, mmstb: MM(calc.value) }, flags: [...inputFlags, ...calc.flags] } : calc;
+    const applicability = ["Tank model: one average pressure for the whole reservoir; compartments or poor pressure communication break it.", "Valid only with injection and influx accounted at every point; a waterflood or CO2 flood needs its injected volumes.", "Oil in place is not recoverable oil."];
+    const ev: EngineeringEvidence<unknown> = { group: "material_balance", title: `Material balance — ${subject}`, subject, calc: out, assumptions, applicability, classification: "in_place",
+      ...(calc.status === "calculated" ? { table: { columns: ["Date", "F (rb)", "Et (rb/stb)", "N (stb)"], rows: calc.value.perPoint.map(p => [p.date, r0(p.F), p.Et, r0(p.N)]) } } : {}) };
+    const units = { "calc.value.central": "stb", "calc.value.low": "stb", "calc.value.high": "stb", "calc.value.mmstb.central": "MMstb", "calc.value.mmstb.low": "MMstb", "calc.value.mmstb.high": "MMstb", "calc.value.perPoint[].F": "rb", "calc.value.perPoint[].Et": "rb/stb", "calc.value.perPoint[].N": "stb", "calc.value.averageOilSaturation": "fraction" };
+    const summary = calc.status === "calculated" ? `Material-balance original oil in place, ${subject}: ${fmt(calc.value.central / 1e6, 2)} MMstb from ${calc.value.perPoint.length} dated points` : `Material balance for ${subject} not performed: ${calc.reason}`;
+    const e = recordEngineering(ctx, "material_balance", ev, { derivedFrom: derived, units, summary, engine: "depletion", inputFlags });
+    return answer(e, calc.status === "stopped" ? { needed: calc.missing } : {});
+  },
+};
+
+export const ENGINEERING_TOOLS: readonly ToolDef[] = [reservoirAcreage, volumetricOilInPlace, historicalRecoveryTool, remainingOilTool, recoveryScenarios, productionForecast, eorAssessment, economicScreening, sensitivityAnalysis, materialBalance];
