@@ -13,6 +13,8 @@
  * same surface (e.g. a filed "Wolfcamp" top in the Midland Basin is normally the
  * top of the Wolfcamp A bench). Answers and validation keep the two apart.
  */
+import { normaliseFormation as canonicalFormation } from "../formations";
+
 export type Quantity = "top_subsea_ft" | "thickness_ft";
 
 export interface LayerSource {
@@ -151,5 +153,11 @@ export function matchFiledName(name: string, f: { names: { exact: string[]; inte
   const n = normaliseFormation(name.replace(/\s+-\s+.*$/, "").replace(/,.*$/, "")).replace(/^top (of )?/, "");
   if (f.names.exact.some(x => normaliseFormation(x) === n)) return "exact";
   if (f.names.interpretive.some(x => normaliseFormation(x) === n)) return "interpretive";
+  // Otherwise through the canonical dictionary (aliases, abbreviations, misspellings: "WFMP A", "1ST BONE SPRING SANDSTONE").
+  const c = canonicalFormation(name);
+  if (!c.canonical || c.boundary === "base") return null;
+  const canon = (xs: string[]) => new Set(xs.map(x => canonicalFormation(x)).filter(x => x.canonical && x.match !== "interpretive").map(x => x.canonical));
+  if (canon(f.names.exact).has(c.canonical)) return c.match === "interpretive" ? "interpretive" : "exact";
+  if (canon(f.names.interpretive).has(c.canonical)) return "interpretive";
   return null;
 }
