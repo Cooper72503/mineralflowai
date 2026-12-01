@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { createSupabaseFromRouteRequest } from "@/lib/supabase/from-route-request";
-import { fmtApi, normalizeApi, type InvestigationRequest } from "@/lib/brain/requests";
+import { normalizeApi, OBJECTIVE_MAX, subjectRequest, titleFor, type InvestigationRequest } from "@/lib/brain/requests";
 
 /**
- * Deep geological investigations: start one (well, field, opportunity discovery,
- * or a Mineral Finder prospect) and list the signed-in user's investigations.
+ * Deep geological investigations: start one (a subject named by API number, RRC
+ * lease or location with the requester's objective; a well, field, opportunity
+ * discovery, or a Mineral Finder prospect) and list the signed-in user's investigations.
  * The work runs on the worker; this route only validates and queues it.
  */
 export const dynamic = "force-dynamic";
@@ -16,16 +17,22 @@ const headers = { "Cache-Control": "private, no-store" };
 const text = (max: number) => z.string().trim().min(1).max(max);
 const Input = z.object({
   requestKey: z.string().uuid(),
-  kind: z.enum(["well", "field", "discover", "prospect"]),
+  kind: z.enum(["well", "field", "discover", "prospect", "api", "lease", "location"]),
   api: z.string().trim().max(20).optional(),
   field: text(120).optional(),
   county: text(40).regex(/^[A-Za-z .'-]+$/).optional(),
   formation: text(80).optional(),
   question: z.string().trim().max(1500).optional(),
   finderRunId: z.string().uuid().optional(),
+  objective: z.string().trim().max(OBJECTIVE_MAX).optional(),
+  district: z.string().trim().max(12).optional(),
+  lease: z.string().trim().max(12).optional(),
+  leaseType: z.enum(["oil", "gas"]).optional(),
+  lat: z.number().finite().optional(),
+  lng: z.number().finite().optional(),
+  radiusMiles: z.number().finite().optional(),
   logs: z.array(z.object({ sha256: z.string().regex(/^[0-9a-f]{64}$/), name: z.string().trim().min(1).max(120) }).strict()).max(10).optional(),
 }).strict();
-const titleCase = (s: string) => s.replace(/\s*COUNTY$/i, "").toLowerCase().replace(/\b\w/g, m => m.toUpperCase());
 
 export async function POST(request: NextRequest) {
   const db = await createSupabaseFromRouteRequest(request);
@@ -36,10 +43,14 @@ export async function POST(request: NextRequest) {
   if (!parsed.success) return NextResponse.json({ error: "Provide a valid investigation request." }, { status: 400, headers });
   const i = parsed.data, question = i.question || undefined;
   let req: InvestigationRequest, title: string;
-  if (i.kind === "well" || i.kind === "prospect") {
+  if (i.kind === "api" || i.kind === "lease" || i.kind === "location") {
+    const s = subjectRequest(i.kind === "api" ? { kind: "api", api: i.api, objective: i.objective } : i.kind === "lease" ? { kind: "lease", district: i.district, lease: i.lease, leaseType: i.leaseType, objective: i.objective } : { kind: "location", lat: i.lat, lng: i.lng, radiusMiles: i.radiusMiles, objective: i.objective });
+    if (!s.ok) return NextResponse.json({ error: s.error }, { status: 400, headers });
+    req = s.request; title = s.title;
+  } else if (i.kind === "well" || i.kind === "prospect") {
     const api10 = normalizeApi(i.api ?? "");
     if (!api10) return NextResponse.json({ error: "Enter a Texas API number, for example 42-165-00002." }, { status: 400, headers });
-    if (i.kind === "well") { req = { kind: "well", api10, question }; title = `Well ${fmtApi(api10)}`; }
+    if (i.kind === "well") { req = { kind: "well", api10, question }; title = titleFor(req); }
     else {
       if (!i.finderRunId) return NextResponse.json({ error: "A prospect investigation needs its Mineral Finder run." }, { status: 400, headers });
       const run = await db.from("mineral_finder_jobs").select("result_json").eq("id", i.finderRunId).eq("user_id", user.id).maybeSingle();
@@ -47,16 +58,16 @@ export async function POST(request: NextRequest) {
       if (!p) return NextResponse.json({ error: "That prospect is not in this Mineral Finder run." }, { status: 404, headers });
       const field = p.well?.association?.fieldName ?? null;
       req = { kind: "prospect", api10, finderRunId: i.finderRunId, question, screening: { field, formation: p.formation ?? null, status: p.well?.status ?? null, score: p.score ?? null, summary: p.geologicalAssessment?.slice(0, 300) ?? null } };
-      title = `Prospect ${fmtApi(api10)}${field ? ` · ${field}` : ""}`;
+      title = titleFor(req);
     }
   } else if (i.kind === "field") {
     if (!i.field || !i.county) return NextResponse.json({ error: "Enter the field name and its county." }, { status: 400, headers });
     req = { kind: "field", field: i.field.toUpperCase(), county: i.county.toUpperCase(), question };
-    title = `${i.field.toUpperCase()} · ${titleCase(i.county)} County`;
+    title = titleFor(req);
   } else {
     if (!i.county) return NextResponse.json({ error: "Enter the county to search." }, { status: 400, headers });
     req = { kind: "discover", county: i.county.toUpperCase(), field: i.field?.toUpperCase(), formation: i.formation, question };
-    title = `Opportunities · ${i.field ? `${i.field.toUpperCase()}, ` : ""}${titleCase(i.county)} County${i.formation ? ` · ${i.formation}` : ""}`;
+    title = titleFor(req);
   }
   // Attached logs must be files this user uploaded; each is checked in their private folder.
   if (i.logs?.length) {
@@ -71,7 +82,7 @@ export async function POST(request: NextRequest) {
   if (r.error || !r.data) {
     const m = r.error?.message ?? "";
     const status = /not enabled for this account/.test(m) ? 403 : /already in progress|Daily limit|already used/.test(m) ? 409 : 503;
-    return NextResponse.json({ error: status === 503 ? `The investigation could not be queued. Retry; if it persists, confirm migration 045 is applied. ${m}` : m }, { status, headers });
+    return NextResponse.json({ error: status === 503 ? `The investigation could not be queued. Retry; if it persists, confirm migrations 045 and 047 are applied. ${m}` : m }, { status, headers });
   }
   return NextResponse.json({ id: r.data, title }, { status: 202, headers });
 }

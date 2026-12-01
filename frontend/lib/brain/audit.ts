@@ -1,6 +1,6 @@
 /** The investigation's audit trail as a readable document: finding, citations, evidence register, reasoning, gaps and the full sequence of steps. */
 import type { InvestigationResult } from "./investigate";
-import type { Entry, EvidenceItem } from "./ledger";
+import { COMPONENT_LABEL, type Entry, type EvidenceItem } from "./ledger";
 
 const cell = (s: string) => s.replace(/\|/g, "\\|").replace(/\n+/g, " ");
 const brief = (v: unknown, n = 220) => { const s = typeof v === "string" ? v : JSON.stringify(v); return s.length > n ? `${s.slice(0, n)}…` : s; };
@@ -15,6 +15,10 @@ export function auditMarkdown(r: InvestigationResult): string {
     lines.push("## Finding", "", f.finding, "", "### Claims, their basis and their evidence", "", "Basis: reported = operator-filed record or index; published = verified study; calculated = MineralFlow calculation; measured = direct measurement; inferred = interpretation (reasoning stated).", "");
     f.claims.forEach((c, i) => lines.push(`${i + 1}. ${c.basis}, ${c.scope}${c.standing ? `, ${c.standing}` : ""}${c.hypothesis ? ` (${c.hypothesis})` : ""}: ${c.statement}${c.quantities.length ? ` — bound values: ${c.quantities.map(q => `${q.evidence} ${q.path} = ${q.value} ${q.unit}`).join("; ")}` : ""} — evidence ${c.evidence.map(id => `[${id}]`).join(" ")}${c.reasoning ? ` — reasoning: ${c.reasoning}` : ""}`));
     if (f.recommendation) lines.push("", `**Recommendation: ${f.recommendation.replace(/_/g, " ")}.** ${f.recommendationReasoning ?? ""}${f.recommendationClaims?.length ? ` (rests on claims ${f.recommendationClaims.join(", ")})` : ""}`, ...(f.nextSteps?.length ? ["", "**Next steps**", "", ...f.nextSteps.map(x => `- ${x}`)] : []));
+    if (f.assessment) lines.push("", `### Assessment coverage: ${f.assessment.coverage === "complete" ? "complete reservoir assessment" : "partial assessment"}`, "",
+      f.assessment.coverage === "complete" ? "Every component was completed on cited evidence." : "Not every component was completed; the finding covers only what is marked completed.", "",
+      "| Component | Status | Evidence | Note |", "|---|---|---|---|", ...f.assessment.components.map(c => `| ${cell(COMPONENT_LABEL[c.component] ?? c.component)} | ${c.status.replace(/_/g, " ")} | ${c.evidence.map(id => `[${id}]`).join(" ") || "—"} | ${cell(c.note || "—")} |`));
+    else lines.push("", "### Assessment coverage: not stated", "", "This finding predates assessment-coverage statements; treat it as a partial assessment.");
     lines.push("", `**Uncertainty.** ${f.uncertainty}`, "", "**Limitations**", "", ...f.limitations.map(x => `- ${x}`), "", "**Further research**", "", ...f.furtherResearch.map(x => `- ${x}`), "");
   } else lines.push("## Finding", "", "No finding was accepted.", "");
 
@@ -25,6 +29,8 @@ export function auditMarkdown(r: InvestigationResult): string {
   if (hyp.length) lines.push("## Hypotheses", "", ...hyp.map(h => { const u = upd.filter(x => x.id === h.id).at(-1); return `- **${h.id}** ${h.statement} _Test:_ ${h.test} → ${u ? `**${u.status}** (${u.evidence.map(id => `[${id}]`).join(" ")}): ${u.reason}` : "not resolved"}`; }), "");
   const gaps = of("gap");
   if (gaps.length) lines.push("## Evidence gaps", "", ...gaps.map(g => `- **${g.missing}.** Needed for: ${g.why}${g.toolsTried?.length ? ` Tools tried: ${g.toolsTried.join(", ")}.` : ""} Alternatives tried: ${g.alternatives} Effect: ${g.effect}`), "");
+  const requests = gaps.flatMap(g => (g.request ? [g.request] : []));
+  if (requests.length) lines.push("## Data requests", "", "| Item | From | Why | Would change |", "|---|---|---|---|", ...requests.map(d => `| ${cell(d.item)} | ${cell(d.from)} | ${cell(d.why)} | ${cell(d.wouldChange)} |`), "");
   const declined = of("step_declined");
   if (declined.length) lines.push("## Steps declined", "", ...declined.map(d => `- **${d.step}**: ${d.reason}`), "");
   const con = of("contradiction");

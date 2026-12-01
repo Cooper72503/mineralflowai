@@ -7,6 +7,7 @@
  * so a finding is traceable when every number it states can be found in the
  * evidence it cites (see `traceClaims`).
  */
+import type { DataRequest } from "./contracts";
 
 /** What an evidence item applies to. "wells" is a sample of wells, which is not the field. */
 export type Level = "well" | "wells" | "lease" | "field" | "regional";
@@ -51,8 +52,29 @@ export interface Quantity { value: number; unit: string; evidence: string; path:
  */
 export interface Claim { statement: string; basis: Basis; scope: Level; quantities: Quantity[]; evidence: string[]; reasoning: string; standing?: "established" | "interpretation" | "hypothesis"; hypothesis?: string }
 export type Recommendation = "pursue" | "investigate_further" | "reject" | "not_applicable";
+
+/**
+ * The parts of a reservoir assessment. A finding states, for each, whether it was completed, partly done or not
+ * assessed; only an investigation that completed all of them is a complete reservoir assessment.
+ */
+export const ASSESSMENT_COMPONENTS = ["geology", "completions", "hydrocarbon_evidence", "rock_quality", "volumes", "recovery", "development_economics"] as const;
+export type AssessmentComponent = (typeof ASSESSMENT_COMPONENTS)[number];
+export const COMPONENT_LABEL: Record<AssessmentComponent, string> = {
+  geology: "Geology: formations penetrated, tops, structure", completions: "Completion history: completed and uncompleted intervals",
+  hydrocarbon_evidence: "Hydrocarbon evidence: tests, shows, production, logs", rock_quality: "Reservoir rock quality: logs, core, published calibrations",
+  volumes: "In-place volumes", recovery: "Recovery: history, decline, recovery scenarios", development_economics: "Development potential and economic screening",
+};
+export type ComponentStatus = "completed" | "partial" | "not_assessed";
+export interface ComponentAssessment { component: AssessmentComponent; status: ComponentStatus; evidence: string[]; note: string }
+/** coverage is decided by the gate, never by the model: complete only when every component was completed. */
+export interface Assessment { coverage: "complete" | "partial"; components: ComponentAssessment[] }
+
 export interface Finding { question: string; finding: string; claims: Claim[]; uncertainty: string; limitations: string[]; furtherResearch: string[];
-  recommendation?: Recommendation; recommendationReasoning?: string; recommendationClaims?: number[]; nextSteps?: string[] }
+  recommendation?: Recommendation; recommendationReasoning?: string; recommendationClaims?: number[]; nextSteps?: string[];
+  /** Which assessment components the investigation completed (absent on findings recorded before 2026-11-30). */
+  assessment?: Assessment;
+  /** Targeted requests for the evidence the investigation could not obtain (from its recorded gaps). */
+  dataRequests?: DataRequest[] }
 
 export type Entry =
   | { seq: number; at: string; type: "question"; text: string }
@@ -63,7 +85,7 @@ export type Entry =
   | { seq: number; at: string; type: "hypothesis"; id: string; statement: string; test: string }
   | { seq: number; at: string; type: "hypothesis_update"; id: string; status: "supported" | "refuted" | "unresolved"; evidence: string[]; reason: string }
   | { seq: number; at: string; type: "assessment"; evidence: string; relevance: Grade; reliability: Grade; reason: string }
-  | { seq: number; at: string; type: "gap"; missing: string; why: string; alternatives: string; effect: string; toolsTried?: string[] }
+  | { seq: number; at: string; type: "gap"; missing: string; why: string; alternatives: string; effect: string; toolsTried?: string[]; request?: DataRequest }
   | { seq: number; at: string; type: "step_declined"; step: string; reason: string }
   | { seq: number; at: string; type: "contradiction"; evidence: string[]; description: string; resolution: string }
   | { seq: number; at: string; type: "conclusion_rejected"; problems: string[] }
@@ -102,6 +124,11 @@ export class Ledger {
   get finding(): Finding | null {
     const f = [...this.entries].reverse().find(e => e.type === "finding");
     return f && f.type === "finding" ? f.finding : null;
+  }
+
+  /** The data requests of every recorded gap, in order. */
+  get dataRequests(): DataRequest[] {
+    return this.entries.flatMap(e => (e.type === "gap" && e.request ? [e.request] : []));
   }
 
   toJSON() { return { entries: this.entries, evidence: [...this.evidence.values()] }; }

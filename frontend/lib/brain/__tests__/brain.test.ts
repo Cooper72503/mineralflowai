@@ -52,6 +52,12 @@ function scripted(turns: Turn[], opts: { refuseAt?: number } = {}) {
 }
 
 const NA = { recommendation: "not_applicable", recommendation_reasoning: "A structural question about a field; there is no prospect to recommend.", recommendation_claims: [], next_steps: [] };
+/** The assessment a structural research question supports: geology from the structure map, the rest outside the question. */
+const ASSESSMENT = [
+  { component: "geology", status: "completed", evidence: ["E6"], note: "Structure of the Wichita-Albany from three filed tops." },
+  { component: "completions", status: "partial", evidence: ["E3"], note: "Filings read for tops only; perforations not inventoried." },
+  ...["hydrocarbon_evidence", "rock_quality", "volumes", "recovery", "development_economics"].map(component => ({ component, status: "not_assessed", evidence: [], note: "Outside this structural question; no evidence was sought." })),
+];
 
 /** The JSON a tool returned for the most recent result in the conversation that matches `pick`. */
 function lastResult(conversation: ConvTurn[], pick: (o: Record<string, unknown>) => boolean): Record<string, unknown> {
@@ -68,7 +74,7 @@ describe("the reasoning loop", () => {
         ...["4216500001", "4216500002", "4216500003"].map(a => ({ tool: "get_completion_records", input: { api10: a } }))],
       [{ tool: "structure_from_tops", input: { formation: "WICHITA", completion_evidence: ["E3", "E4", "E5"] } }],
       [{ tool: "conclude", input: { finding: "The Wichita-Albany dips 999 ft/mile.", claims: [{ statement: "The top dips 999 ft/mile toward the east.", basis: "calculated", scope: "field", standing: "established", hypothesis: "",
-        quantities: [{ value: 999, unit: "ft/mile", evidence: "E6", path: "plane.dipFtPerMile" }], evidence: ["E6"], reasoning: "" }], uncertainty: "Low.", limitations: [], further_research: [], ...NA } }],
+        quantities: [{ value: 999, unit: "ft/mile", evidence: "E6", path: "plane.dipFtPerMile" }], evidence: ["E6"], reasoning: "" }], uncertainty: "Low.", limitations: [], further_research: [], ...NA, assessment: ASSESSMENT } }],
       [...["E3", "E4", "E5"].map(e => ({ tool: "assess_evidence", input: { evidence: e, relevance: "high", reliability: "medium", reason: "Operator-filed top on an approved W-2." } })),
         { tool: "update_hypothesis", input: { id: "H1", status: "unresolved", evidence: ["E6"], reason: "Three wells show dip but cannot show closure." } },
         ...["published_studies", "well_logs", "field_edges"].map(step => ({ tool: "decline_step", input: { step, reason: "This scripted test field has no studies, logs or edge wells to retrieve." } }))],
@@ -81,7 +87,7 @@ describe("the reasoning loop", () => {
               quantities: [{ value: -3000, unit: "ft", evidence: "E6", path: "highestSubseaFt" }, { value: -3100, unit: "ft", evidence: "E6", path: "lowestSubseaFt" }, { value: s.reliefFt, unit: "ft", evidence: "E6", path: "reliefFt" }] },
             { statement: `A plane through the three tops dips ${s.plane.dipFtPerMile} ft/mile toward azimuth ${s.plane.downDipAzimuthDeg} degrees.`, basis: "calculated", scope: "wells", standing: "established", hypothesis: "", evidence: ["E6"], reasoning: "",
               quantities: [{ value: s.plane.dipFtPerMile, unit: "ft/mile", evidence: "E6", path: "plane.dipFtPerMile" }, { value: s.plane.downDipAzimuthDeg, unit: "deg", evidence: "E6", path: "plane.downDipAzimuthDeg" }] },
-          ], uncertainty: "Three wells; tops are operator picks.", limitations: ["Three wells cannot establish closure."], further_research: ["Tops from more wells."], ...NA } }];
+          ], uncertainty: "Three wells; tops are operator picks.", limitations: ["Three wells cannot establish closure."], further_research: ["Tops from more wells."], ...NA, assessment: ASSESSMENT } }];
       },
     ]);
     const r = await investigate({ question: "What is the structure of the Wichita-Albany in TEST FIELD?", adapters: adapters(), model, now: () => "2026-11-24T00:00:00Z" });
