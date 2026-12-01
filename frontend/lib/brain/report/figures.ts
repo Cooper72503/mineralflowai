@@ -261,41 +261,184 @@ export function regionalMap(g: RegionalMapInput, evidenceId: string, wells: Well
     caption: `Contours of the ${g.formation} top as published by ${g.top.source.publisher} (${g.top.source.title}, ${g.top.source.publishedOn}), every ${step} ft relative to sea level, drawn as published within ${Math.round(half)} mi of the subject; not refitted to the wells. Offsets are TRRC map locations. ${v ? `Against ${v.wells} independently filed tops this map's error is ${v.rmseFt} ft RMS (bias ${v.biasFt} ft).` : "This map has not been validated against filed tops for this report."} A regional map value is an estimate for the location, not a measurement at the well. Source ${evidenceId}.` };
 }
 
-// ─── log evaluation panel (attached digital logs) ─────────────────────────
+// ─── log evaluation panel (attached or digitized logs) ────────────────────
+/** An evaluate_log_interval result: the PetroIntervalEvidence contract, with the fields older results lack left optional. */
 export interface LogEvalInput {
-  log: { file: string; api10: string | null }; interval: { formation: string; topFt: number; baseFt: number };
-  curve: { d: number; phi: number | null; sw: number | null; vsh: number | null; gr: number | null; rt: number | null; rhob: number | null }[];
+  log: { file?: string; api10: string | null; id?: string; digitized?: boolean }; interval: { formation: string; topFt: number; baseFt: number };
+  curve: { d: number; phi: number | null; sw: number | null; vsh: number | null; gr: number | null; rt: number | null; rhob: number | null; nphi?: number | null; lith?: string | null }[];
   parameters: Record<string, { value: number; unit: string; source: string }>;
+  models?: { porosity: string | null; shale: string | null; saturation: string | null; lithology: string | null };
+  hydrocarbonIntervals?: { topFt: number; baseFt: number; thicknessFt: number; meanPorosity: number; meanSw: number | null; fluidEvidence: string[] }[];
   porosity: { mean: number | null }; waterSaturation: { mean: number | null } | null; netPay: { netFt?: number; stopped?: string } | null; flags: string[];
 }
-/** Curves exactly as read from the attached log, and porosity and saturation as the engine computed them sample by sample. */
-export function logPanel(g: LogEvalInput, evidenceId: string): Panel {
+type CurveKey = "gr" | "vsh" | "rhob" | "nphi" | "rt" | "phi" | "sw";
+const LITH_PALETTE = ["#D9C38A", "#9FB0C7", "#C9A66B", "#A3B98B", "#B7A0B8", "#C4A0A0", "#8FB3A6"];
+/**
+ * Curves exactly as recorded (or as digitized and passed QC), and the engine's sample-by-sample porosity, saturation, shale
+ * volume and lithology. Hydrocarbon-bearing intervals are drawn where the evaluation itself reported them; the figure computes nothing.
+ * Display scales are the conventional track scales; values beyond a track are drawn at its edge.
+ */
+export function logPanel(g: LogEvalInput, evidenceId: string, id = "logs"): Panel {
   const title = `Log evaluation · ${g.interval.formation} ${fmt(g.interval.topFt)}–${fmt(g.interval.baseFt)} ft`;
-  if (!g.curve.length) return unavailable("logs", title, "The evaluation kept no samples to draw.");
-  const W = 700, H = 620, T = 46, B = 24, L = 56;
-  const tracks = [{ k: "gr", label: "Gamma ray (API)", lo: 0, hi: 150, log: false, color: "#3F7D3A" }, { k: "rhob", label: "Bulk density (g/cm3)", lo: 1.95, hi: 2.95, log: false, color: GAS },
-    { k: "rt", label: "Deep resistivity (ohm-m)", lo: 0.2, hi: 2000, log: true, color: INK }, { k: "phi", label: "Porosity (fraction)", lo: 0.3, hi: 0, log: false, color: WATER }, { k: "sw", label: "Water saturation", lo: 1, hi: 0, log: false, color: TEAL }] as const;
-  const tw = (W - L - 8) / tracks.length, d0 = g.interval.topFt, d1 = g.interval.baseFt;
+  if (!g.curve.length) return unavailable(id, title, "The evaluation kept no samples to draw.");
+  const has = (k: CurveKey) => g.curve.some(s => typeof s[k] === "number" && Number.isFinite(s[k] as number));
+  type Curve = { k: CurveKey; lo: number; hi: number; log: boolean; color: string; dash?: string; label: string };
+  const tracks: { label: string; curves: Curve[] }[] = [];
+  if (has("gr")) tracks.push({ label: "Gamma ray (API)", curves: [{ k: "gr", lo: 0, hi: 150, log: false, color: "#3F7D3A", label: "GR" }] });
+  if (has("vsh")) tracks.push({ label: "Shale volume", curves: [{ k: "vsh", lo: 0, hi: 1, log: false, color: "#8E6D2F", label: "Vsh" }] });
+  if (has("rhob") || has("nphi")) tracks.push({ label: has("nphi") ? "Density / neutron" : "Bulk density (g/cm3)", curves: [...(has("rhob") ? [{ k: "rhob" as const, lo: 1.95, hi: 2.95, log: false, color: GAS, label: "RHOB 1.95–2.95" }] : []), ...(has("nphi") ? [{ k: "nphi" as const, lo: 0.45, hi: -0.15, log: false, color: WATER, dash: "4 2", label: "NPHI 0.45–−0.15" }] : [])] });
+  if (has("rt")) tracks.push({ label: "Deep resistivity (ohm-m)", curves: [{ k: "rt", lo: 0.2, hi: 2000, log: true, color: INK, label: "RT" }] });
+  if (has("phi")) tracks.push({ label: "Porosity (fraction)", curves: [{ k: "phi", lo: 0.3, hi: 0, log: false, color: WATER, label: "PHI" }] });
+  if (has("sw")) tracks.push({ label: "Water saturation", curves: [{ k: "sw", lo: 1, hi: 0, log: false, color: TEAL, label: "SW" }] });
+  const liths = [...new Set(g.curve.map(s => s.lith).filter((x): x is string => !!x))];
+  const nTracks = tracks.length + (liths.length ? 1 : 0);
+  if (!nTracks) return unavailable(id, title, "The evaluation recorded no curve values to draw.");
+  const W = 700, H = 620, T = 52, B = 24, L = 60;
+  const tw = (W - L - 8) / nTracks, d0 = g.interval.topFt, d1 = g.interval.baseFt;
   const sy = (d: number) => T + ((d - d0) / (d1 - d0 || 1)) * (H - T - B);
   const shapes: Shape[] = [];
-  const phiMin = g.parameters.porosityCutoff?.value, swMax = g.parameters.swCutoff?.value;
-  // Pay flags where the engine's cutoffs are met (drawn left of the depth axis).
-  if (phiMin !== undefined) for (const s of g.curve) if (s.phi !== null && s.phi >= phiMin && (swMax === undefined || (s.sw !== null && s.sw <= swMax))) shapes.push({ t: "rect", x: L - 14, y: sy(s.d) - 1, w: 8, h: 2.5, fill: OIL });
-  for (const v of ticks(d0, d1, 8)) shapes.push({ t: "line", x1: L, y1: sy(v), x2: W - 8, y2: sy(v), stroke: GRID, sw: 0.6 }, { t: "text", x: L - 18, y: sy(v) + 3, s: fmt(v), size: 8.5, fill: MUTED, anchor: "end" });
+  const hc = g.hydrocarbonIntervals;
+  if (hc) for (const h of hc) shapes.push({ t: "rect", x: L, y: sy(h.topFt), w: W - 8 - L, h: Math.max(1.5, sy(h.baseFt) - sy(h.topFt)), fill: h.fluidEvidence.length ? "#E5F0E6" : "#F1F4E6" }, { t: "rect", x: L - 16, y: sy(h.topFt), w: 8, h: Math.max(1.5, sy(h.baseFt) - sy(h.topFt)), fill: OIL, opacity: h.fluidEvidence.length ? 1 : 0.45 });
+  else {
+    // Older results carry no intervals: flag the samples meeting the engine's stated cutoffs.
+    const phiMin = g.parameters.porosityCutoff?.value, swMax = g.parameters.swCutoff?.value;
+    if (phiMin !== undefined) for (const s of g.curve) if (s.phi !== null && s.phi >= phiMin && (swMax === undefined || (s.sw !== null && s.sw <= swMax))) shapes.push({ t: "rect", x: L - 16, y: sy(s.d) - 1, w: 8, h: 2.5, fill: OIL });
+  }
+  for (const v of ticks(d0, d1, 8)) shapes.push({ t: "line", x1: L, y1: sy(v), x2: W - 8, y2: sy(v), stroke: GRID, sw: 0.6 }, { t: "text", x: L - 20, y: sy(v) + 3, s: fmt(v), size: 8.5, fill: MUTED, anchor: "end" });
   tracks.forEach((tr, j) => {
     const x0 = L + j * tw + 4, x1 = x0 + tw - 8;
-    const sx = (v: number) => tr.log ? x0 + ((Math.log10(v) - Math.log10(tr.lo)) / (Math.log10(tr.hi) - Math.log10(tr.lo))) * (x1 - x0) : x0 + ((v - tr.lo) / (tr.hi - tr.lo)) * (x1 - x0);
-    shapes.push({ t: "rect", x: x0, y: T, w: x1 - x0, h: H - T - B, fill: "none", stroke: GRID }, { t: "text", x: (x0 + x1) / 2, y: T - 24, s: tr.label, size: 8.5, fill: INK, anchor: "middle", bold: true },
-      { t: "text", x: x0, y: T - 8, s: String(tr.lo), size: 7.5, fill: MUTED }, { t: "text", x: x1, y: T - 8, s: String(tr.hi), size: 7.5, fill: MUTED, anchor: "end" });
-    let run: [number, number][] = [];
-    const flush = () => { if (run.length > 1) shapes.push({ t: "poly", pts: run, stroke: tr.color, sw: 1 }); run = []; };
-    for (const s of g.curve) { const v = s[tr.k as keyof typeof s] as number | null; if (v === null || !Number.isFinite(v) || (tr.log && v <= 0)) { flush(); continue; } run.push([Math.max(x0, Math.min(x1, sx(v))), sy(s.d)]); }
-    flush();
+    shapes.push({ t: "rect", x: x0, y: T, w: x1 - x0, h: H - T - B, fill: "none", stroke: GRID }, { t: "text", x: (x0 + x1) / 2, y: T - 32, s: tr.label, size: 8.5, fill: INK, anchor: "middle", bold: true });
+    tr.curves.forEach((c, ci) => {
+      const sx = (v: number) => c.log ? x0 + ((Math.log10(v) - Math.log10(c.lo)) / (Math.log10(c.hi) - Math.log10(c.lo))) * (x1 - x0) : x0 + ((v - c.lo) / (c.hi - c.lo)) * (x1 - x0);
+      const yl = T - 18 + ci * 9;
+      shapes.push({ t: "text", x: x0, y: yl, s: String(c.lo), size: 7.5, fill: c.color }, { t: "text", x: x1, y: yl, s: String(c.hi), size: 7.5, fill: c.color, anchor: "end" });
+      let run: [number, number][] = [];
+      const flush = () => { if (run.length > 1) shapes.push({ t: "poly", pts: run, stroke: c.color, sw: 1, dash: c.dash }); run = []; };
+      for (const s of g.curve) { const v = s[c.k]; if (typeof v !== "number" || !Number.isFinite(v) || (c.log && v <= 0)) { flush(); continue; } run.push([Math.max(x0, Math.min(x1, sx(v))), sy(s.d)]); }
+      flush();
+    });
   });
-  shapes.push({ t: "text", x: 8, y: T - 24, s: "Depth (ft)", size: 8.5, fill: INK, bold: true });
+  if (liths.length) {
+    const x0 = L + tracks.length * tw + 4, x1 = x0 + tw - 8, col = new Map(liths.map((l, k) => [l, LITH_PALETTE[k % LITH_PALETTE.length]]));
+    shapes.push({ t: "rect", x: x0, y: T, w: x1 - x0, h: H - T - B, fill: "none", stroke: GRID }, { t: "text", x: (x0 + x1) / 2, y: T - 32, s: "Lithology (engine)", size: 8.5, fill: INK, anchor: "middle", bold: true });
+    const pts = g.curve.filter(s => s.lith);
+    pts.forEach((s, k) => { const next = pts[k + 1]?.d ?? s.d + (pts.length > 1 ? pts[1].d - pts[0].d : 1); shapes.push({ t: "rect", x: x0, y: sy(s.d), w: x1 - x0, h: Math.max(0.8, sy(next) - sy(s.d)), fill: col.get(s.lith!)! }); });
+  }
+  shapes.push({ t: "text", x: 6, y: T - 32, s: "Depth (ft)", size: 8.5, fill: INK, bold: true });
   const p = g.parameters, src = (k: string) => (p[k] ? `${p[k].value} ${p[k].unit} (${p[k].source.replace(/\s*\[E\d+\]$/, "")})` : "not supplied");
-  return { kind: "figure", id: "logs", title, w: W, h: H, shapes, legend: [{ label: "Meets the stated pay cutoffs", color: OIL, shape: "bar" }],
-    caption: `${g.log.file}${g.log.api10 ? ` (API ${g.log.api10})` : ""}. Gamma ray, bulk density and deep resistivity as recorded in the attached log; porosity φD = (ρma − ρb)/(ρma − ρf) with matrix density ${src("matrixDensity")} and fluid density ${src("fluidDensity")}; water saturation by Archie${p.rw ? ` with a ${p.a?.value}, m ${p.m?.value}, n ${p.n?.value}, Rw ${p.rw.value} ohm-m` : " (not computed: parameters missing)"}. Mean porosity ${g.porosity.mean ?? "—"}${g.waterSaturation?.mean != null ? `, mean Sw ${g.waterSaturation.mean}` : ""}${g.netPay?.netFt !== undefined ? `, net pay ${g.netPay.netFt} ft` : g.netPay?.stopped ? `; net pay not computed (${g.netPay.stopped})` : ""}. ${g.flags.join(" ")} Source ${evidenceId}.` };
+  const well = g.log.api10 ? `API ${g.log.api10.replace(/^42(\d{3})(\d{5})$/, "42-$1-$2")}` : "Well not identified in the log header";
+  const origin = g.log.digitized ? "Curves digitized from a scanned log image (passed the extractor's QC)" : "Curves as recorded in the attached digital log";
+  const method = g.models
+    ? `Porosity model ${g.models.porosity ?? "not computed"} (matrix density ${src("matrixDensity")}, fluid density ${src("fluidDensity")}); shale volume ${g.models.shale ?? "not computed"}; water saturation ${g.models.saturation ?? "not computed"}${p.rw ? ` (a ${p.a?.value ?? "—"}, m ${p.m?.value ?? "—"}, n ${p.n?.value ?? "—"}, Rw ${p.rw.value} ohm-m)` : ""}; lithology ${g.models.lithology ?? "not identified"}.`
+    : `Porosity φD = (ρma − ρb)/(ρma − ρf) with matrix density ${src("matrixDensity")} and fluid density ${src("fluidDensity")}; water saturation by Archie${p.rw ? ` with a ${p.a?.value}, m ${p.m?.value}, n ${p.n?.value}, Rw ${p.rw.value} ohm-m` : " (not computed: parameters missing)"}.`;
+  const legend: NonNullable<Figure["legend"]> = [
+    ...(hc ? [{ label: "Hydrocarbon-bearing interval with fluid evidence", color: OIL, shape: "bar" as const }, ...(hc.some(h => !h.fluidEvidence.length) ? [{ label: "Log indication only (no fluid evidence)", color: "#9DBF9F", shape: "bar" as const }] : [])] : [{ label: "Meets the stated pay cutoffs", color: OIL, shape: "bar" as const }]),
+    ...tracks.flatMap(t => t.curves.map(c => ({ label: c.label, color: c.color, shape: (c.dash ? "dash" : "line") as "dash" | "line" }))),
+    ...liths.map((l, k) => ({ label: l, color: LITH_PALETTE[k % LITH_PALETTE.length], shape: "bar" as const })),
+  ];
+  return { kind: "figure", id, title, w: W, h: H, shapes, legend,
+    caption: `${well}${g.log.id ? `, log ${g.log.id}` : ""}. ${origin}; porosity, saturation, shale volume and lithology are the engine's sample-by-sample results. ${method} Mean porosity ${g.porosity.mean ?? "—"}${g.waterSaturation?.mean != null ? `, mean Sw ${g.waterSaturation.mean}` : ""}${g.netPay?.netFt !== undefined ? `, net pay ${g.netPay.netFt} ft` : g.netPay?.stopped ? `; net pay not computed (${g.netPay.stopped})` : ""}. ${hc ? `Shaded: ${hc.length} interval${hc.length === 1 ? "" : "s"} the evaluation reported as meeting its pay cutoffs. ` : ""}${g.flags.join(" ")} Source ${evidenceId}.` };
+}
+
+// ─── digitized scanned-log curves ─────────────────────────────────────────
+export interface DigitizedInput {
+  scan: { id: string; page: number }; curves: { mnemonic: string; unit: string; track: number; scale: { left: number; right: number; log: boolean } }[];
+  depthCalibration: { method: string; residualFt: number; tiePoints: number }; confidence: number; qc: { check: string; passed: boolean; detail: string }[]; usable: boolean; validation: string;
+}
+/** Curves traced from a scanned log, drawn on the scales the extractor read from the log, only when every blocking QC check passed. */
+export function digitizedPanel(d: DigitizedInput, values: { depthFt: number[]; curves: Record<string, number[]> } | null, evidenceId: string, id: string): Panel {
+  const title = `Digitized curves · scan ${d.scan.id}, page ${d.scan.page}`;
+  if (!d.usable) { const failed = d.qc.filter(q => !q.passed); return unavailable(id, title, `Not drawn: the digitized curves did not pass quality control${failed.length ? ` (${failed.map(q => `${q.check}: ${q.detail}`).join("; ")})` : ""}. Curves from a scan are shown only when every blocking check passes. Source ${evidenceId}.`); }
+  if (!values || values.depthFt.length < 2) return unavailable(id, title, `The extractor passed QC but stored no curve values to draw. Source ${evidenceId}.`);
+  const byTrack = new Map<number, DigitizedInput["curves"]>(); for (const c of d.curves) if (values.curves[c.mnemonic.toUpperCase()]) byTrack.set(c.track, [...(byTrack.get(c.track) ?? []), c]);
+  if (!byTrack.size) return unavailable(id, title, `None of the digitized curves (${d.curves.map(c => c.mnemonic).join(", ")}) is in the stored values. Source ${evidenceId}.`);
+  const tracks = [...byTrack.entries()].sort((a, b) => a[0] - b[0]);
+  const W = 700, H = 560, T = 52, B = 24, L = 60, tw = (W - L - 8) / tracks.length;
+  const D = values.depthFt, d0 = Math.min(...D), d1 = Math.max(...D), sy = (v: number) => T + ((v - d0) / (d1 - d0 || 1)) * (H - T - B);
+  const palette = [INK, GAS, WATER, "#3F7D3A", "#8E6D2F"], shapes: Shape[] = [];
+  for (const v of ticks(d0, d1, 8)) shapes.push({ t: "line", x1: L, y1: sy(v), x2: W - 8, y2: sy(v), stroke: GRID, sw: 0.6 }, { t: "text", x: L - 8, y: sy(v) + 3, s: fmt(v), size: 8.5, fill: MUTED, anchor: "end" });
+  const legend: NonNullable<Figure["legend"]> = [];
+  tracks.forEach(([track, curves], j) => {
+    const x0 = L + j * tw + 4, x1 = x0 + tw - 8;
+    shapes.push({ t: "rect", x: x0, y: T, w: x1 - x0, h: H - T - B, fill: "none", stroke: GRID }, { t: "text", x: (x0 + x1) / 2, y: T - 32, s: `Track ${track}`, size: 8.5, fill: INK, anchor: "middle", bold: true });
+    curves.forEach((c, ci) => {
+      const color = palette[(j + ci) % palette.length], v = values.curves[c.mnemonic.toUpperCase()], { left, right, log } = c.scale;
+      const sx = (x: number) => log ? x0 + ((Math.log10(x) - Math.log10(left)) / (Math.log10(right) - Math.log10(left))) * (x1 - x0) : x0 + ((x - left) / (right - left)) * (x1 - x0);
+      shapes.push({ t: "text", x: x0, y: T - 18 + ci * 9, s: `${left}`, size: 7.5, fill: color }, { t: "text", x: x1, y: T - 18 + ci * 9, s: `${right}`, size: 7.5, fill: color, anchor: "end" });
+      let run: [number, number][] = [];
+      const flush = () => { if (run.length > 1) shapes.push({ t: "poly", pts: run, stroke: color, sw: 1 }); run = []; };
+      D.forEach((dep, k) => { const x = v[k]; if (!Number.isFinite(x) || (log && x <= 0)) { flush(); return; } run.push([Math.max(x0, Math.min(x1, sx(x))), sy(dep)]); });
+      flush();
+      legend.push({ label: `${c.mnemonic} (${c.unit})`, color, shape: "line" });
+    });
+  });
+  shapes.push({ t: "text", x: 6, y: T - 32, s: "Depth (ft)", size: 8.5, fill: INK, bold: true });
+  return { kind: "figure", id, title, w: W, h: H, shapes, legend,
+    caption: `Curves traced from a scanned raster log, drawn on the scales the extractor read from the log. Depth calibrated by ${d.depthCalibration.method} (${d.depthCalibration.tiePoints} tie points, residual ${d.depthCalibration.residualFt} ft); extraction confidence ${d.confidence}; every blocking QC check passed. Validation: ${d.validation} Digitized curves are readings of an image, not an interpretation. Source ${evidenceId}.` };
+}
+
+// ─── regional cross-section from published surfaces ───────────────────────
+export interface RegionalProfileInput { from: { lat: number; lng: number }; to: { lat: number; lng: number }; surfaces: { layer: string; formation: string; basin: string; points: { km: number; subseaFt: number | null; status: string }[] }[] }
+/** Published structure surfaces sampled along a line, drawn as read from the maps: solid where interpolated, dashed where extrapolated. */
+export function regionalProfile(g: RegionalProfileInput, evidenceId: string, subjectKm: number | null, id: string): Panel {
+  const title = "Regional profile from published structure maps";
+  const surfaces = g.surfaces.filter(s => s.points.filter(p => p.subseaFt !== null).length > 1);
+  if (!surfaces.length) return unavailable(id, title, `No published surface has two or more values along the line. Source ${evidenceId}.`);
+  const W = 700, H = 400, L = 70, R = 120, T = 30, B = 44;
+  const km = surfaces.flatMap(s => s.points.map(p => p.km)), k1 = Math.max(...km), zs = surfaces.flatMap(s => s.points.map(p => p.subseaFt).filter((z): z is number => z !== null));
+  const pad = Math.max(50, (Math.max(...zs) - Math.min(...zs)) * 0.08), hi = Math.max(...zs) + pad, lo = Math.min(...zs) - pad;
+  const X = (k: number) => L + (k / (k1 || 1)) * (W - L - R), Y = (z: number) => T + ((hi - z) / (hi - lo)) * (H - T - B);
+  const shapes: Shape[] = [];
+  for (const v of ticks(lo, hi, 7)) shapes.push({ t: "line", x1: L, y1: Y(v), x2: W - R, y2: Y(v), stroke: GRID, sw: 0.6 }, { t: "text", x: L - 6, y: Y(v) + 3, s: fmt(v), size: 8.5, fill: MUTED, anchor: "end" });
+  for (const v of ticks(0, k1, 8)) shapes.push({ t: "text", x: X(v), y: H - B + 14, s: String(v), size: 8.5, fill: MUTED, anchor: "middle" });
+  shapes.push({ t: "text", x: 14, y: (T + H - B) / 2, s: "Subsea (ft)", size: 9, fill: MUTED, anchor: "middle", rotate: -90 }, { t: "text", x: (L + W - R) / 2, y: H - 8, s: "Distance along the line (km)", size: 9, fill: MUTED, anchor: "middle" });
+  const colors = formationColors(surfaces.map(s => s.formation)), labelY: number[] = [];
+  for (const s of surfaces) {
+    const color = colors.get(formationKey(s.formation)) ?? MUTED, stroke = color === FAINT ? MUTED : color;
+    for (let k = 0; k + 1 < s.points.length; k++) {
+      const a = s.points[k], b = s.points[k + 1];
+      if (a.subseaFt === null || b.subseaFt === null) continue;
+      shapes.push({ t: "line", x1: X(a.km), y1: Y(a.subseaFt), x2: X(b.km), y2: Y(b.subseaFt), stroke, sw: 1.8, dash: a.status === "extrapolated" || b.status === "extrapolated" ? "5 3" : undefined });
+    }
+    const last = [...s.points].reverse().find(p => p.subseaFt !== null)!;
+    let ly = Y(last.subseaFt!) + 3; while (labelY.some(v => Math.abs(v - ly) < 11)) ly += 11; labelY.push(ly);
+    shapes.push({ t: "text", x: X(last.km) + 6, y: ly, s: `${s.formation} top`, size: 8.5, fill: INK });
+  }
+  if (subjectKm !== null) shapes.push({ t: "line", x1: X(subjectKm), y1: T, x2: X(subjectKm), y2: H - B, stroke: TEAL, sw: 1.2, dash: "3 3" }, { t: "text", x: X(subjectKm), y: T - 8, s: "Subject", size: 9, fill: TEAL, anchor: "middle", bold: true });
+  const ve = ((k1 * 3280.84) / (W - L - R)) / ((hi - lo) / (H - T - B));
+  return { kind: "figure", id, title, w: W, h: H, shapes,
+    legend: [...surfaces.map(s => ({ label: `${s.formation} (${s.basin})`, color: colors.get(formationKey(s.formation)) ?? MUTED, shape: "line" as const })), { label: "Extrapolated beyond the last contour", color: MUTED, shape: "dash" }],
+    caption: `Published structure surfaces sampled along the line from ${g.from.lat.toFixed(4)}, ${g.from.lng.toFixed(4)} to ${g.to.lat.toFixed(4)}, ${g.to.lng.toFixed(4)} (${Math.round(k1 * 10) / 10} km), drawn as read from the maps and not refitted; dashed where a value lies beyond the last published contour. Vertical exaggeration about ${fmt(ve)}×. Regional estimates from published maps, not well data; a filed top outranks them. Source ${evidenceId}.` };
+}
+
+// ─── generic series chart (forecasts, field production) ───────────────────
+/** One or more series that share a unit, drawn exactly as the evidence lists them. */
+export function seriesChart(id: string, title: string, series: { name: string; unit: string; points: [string, number][] }[], caption: string, bars = false): Panel {
+  const s = series.filter(x => x.points.length);
+  if (!s.length) return unavailable(id, title, "The evidence lists no values to draw.");
+  const unit = s[0].unit, use = s.filter(x => x.unit === unit);
+  const labels = [...new Set(use.flatMap(x => x.points.map(p => p[0])))];
+  if (labels.every(l => /^\d{4}(-\d{2})?(-\d{2})?$/.test(l))) labels.sort();
+  const idx = new Map(labels.map((l, k) => [l, k])), vals = use.flatMap(x => x.points.map(p => p[1]));
+  const W = 700, H = 340, L = 72, R = 14, T = 20, B = 44;
+  const lo = Math.min(0, ...vals), hi = Math.max(...vals, lo + 1);
+  const n = labels.length, step = (W - L - R) / Math.max(1, bars ? n : n - 1);
+  const X = (k: number) => (bars ? L + step * (k + 0.5) : L + k * step), Y = (v: number) => T + ((hi - v) / (hi - lo)) * (H - T - B);
+  const shapes: Shape[] = [];
+  for (const v of ticks(lo, hi, 5)) shapes.push({ t: "line", x1: L, y1: Y(v), x2: W - R, y2: Y(v), stroke: GRID, sw: 0.6 }, { t: "text", x: L - 6, y: Y(v) + 3, s: fmt(v), size: 8.5, fill: MUTED, anchor: "end" });
+  const every = Math.max(1, Math.ceil(n / 10));
+  labels.forEach((l, k) => { if (k % every === 0) shapes.push({ t: "text", x: X(k), y: H - B + 14, s: l, size: 8, fill: MUTED, anchor: "middle" }); });
+  const palette = [OIL, TEAL, "#8E6D2F", WATER, MUTED];
+  use.forEach((x, j) => {
+    const color = palette[j % palette.length];
+    if (bars && use.length === 1) for (const [l, v] of x.points) { const k = idx.get(l)!; shapes.push({ t: "rect", x: X(k) - Math.min(14, step * 0.35), y: Math.min(Y(v), Y(0)), w: Math.min(28, step * 0.7), h: Math.abs(Y(0) - Y(v)), fill: color }); }
+    else shapes.push({ t: "poly", pts: x.points.map(([l, v]) => [X(idx.get(l)!), Y(v)] as [number, number]), stroke: color, sw: 1.4 });
+  });
+  if (lo < 0) shapes.push({ t: "line", x1: L, y1: Y(0), x2: W - R, y2: Y(0), stroke: MUTED, sw: 0.8 });
+  shapes.push({ t: "text", x: 14, y: (T + H - B) / 2, s: unit, size: 9, fill: MUTED, anchor: "middle", rotate: -90 });
+  const dropped = s.filter(x => x.unit !== unit).map(x => x.name);
+  return { kind: "figure", id, title, w: W, h: H, shapes, legend: use.map((x, j) => ({ label: x.name, color: palette[j % palette.length], shape: bars && use.length === 1 ? "bar" as const : "line" as const })),
+    caption: `${caption}${dropped.length ? ` Not drawn on this axis (different unit): ${dropped.join(", ")}.` : ""}` };
 }
 
 // ─── charts ───────────────────────────────────────────────────────────────

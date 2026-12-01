@@ -91,7 +91,7 @@ export default function ReportView({ id }: { id: string }) {
         </> : null}
       </Sec>
       <Sec n="06" title="Completions and perforations"><FigurePanel p={m.panels.completions} /></Sec>
-      <Sec n="07" title="Petrophysical logs"><FigurePanel p={m.panels.logs} /></Sec>
+      <Sec n="07" title="Petrophysical logs">{m.panels.logs.map(p => <FigurePanel key={p.id} p={p} />)}</Sec>
       <Sec n="08" title="Offset production comparison"><FigurePanel p={m.panels.tests} /></Sec>
       <Sec n="09" title="Historical production"><FigurePanel p={m.panels.production} /></Sec>
       <Sec n="10" title="Reservoir calculations"><div className={r.calcs}>{m.calculations.map((x, k) => <div key={k} className={r.calc}><strong>{x.title}</strong>{x.lines.map((l, i) => <p key={i}>{l}</p>)}<span className={r.ref}>Source {x.ref}</span></div>)}</div></Sec>

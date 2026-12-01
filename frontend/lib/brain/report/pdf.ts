@@ -103,7 +103,7 @@ function Report({ m }: { m: ReportModel }) {
         ...m.panels.regional.map(p => panel(p))] : [];
       return figureSection("05", "Structural interpretation", maps[0], ...maps.slice(1).map(p => panel(p)), ...regionalBlock); })(),
     figureSection("06", "Completions and perforations", m.panels.completions),
-    figureSection("07", "Petrophysical logs", m.panels.logs),
+    figureSection("07", "Petrophysical logs", m.panels.logs[0], ...m.panels.logs.slice(1).map(p => panel(p))),
     figureSection("08", "Offset production comparison", m.panels.tests),
     figureSection("09", "Historical production", m.panels.production),
     section("10", "Reservoir calculations", ...m.calculations.map((x, k) => e(View, { key: k, style: s.box, wrap: false }, e(Text, { style: { fontSize: 9, fontWeight: 700 } }, x.title), ...x.lines.map((l, i) => e(Text, { key: i, style: s.p }, l)), e(Text, { style: s.ref }, `Source ${x.ref}`)))),
