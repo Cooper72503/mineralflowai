@@ -27,7 +27,7 @@
  * track scale, and traces pixels.
  */
 import type { DigitizedCurveEvidence } from "../../brain/contracts";
-import type { GrayImage } from "./raster-log-image";
+import { pageGray, pageImage, type GrayImage } from "./raster-log-image";
 
 // ── public types ──────────────────────────────────────────────────────────
 
@@ -694,6 +694,22 @@ function finish(o: DigitizeOptions, qc: QcCheck[], depth: { method: string; resi
   };
   if (usable) evidence.lasText = lasText({ well: o.mnemonic, source: "raster digitization", mnemonic: o.mnemonic, unit: o.unit, step: stepFt, rows, notes: [`Depth: ${depth?.method}; residual ${depth?.residualFt.toFixed(2)} ft`, `Scale: ${scale?.left} to ${scale?.right}${scale?.log ? " log" : ""} (${scale?.source})`, `Confidence ${evidence.confidence}`] });
   return { evidence, curve: rows.map(r => ({ depthFt: r.d, value: r.v })), ...rest };
+}
+
+/**
+ * Digitize a curve on one page of a scanned-log PDF. The page image is reduced by the smallest integer
+ * factor that keeps it under `maxPixels` (worker memory), and digitized at the resulting resolution.
+ */
+export async function digitizeScan(pdf: Uint8Array, o: Omit<DigitizeOptions, "dpi"> & { page?: number; maxPixels?: number }): Promise<DigitizeResult & { image: { widthPx: number; heightPx: number; dpi: number; factor: number; encoding: string } }> {
+  const page = o.page ?? 1, maxPixels = o.maxPixels ?? 120e6;
+  const src = await pageImage(pdf, page);
+  const srcDpi = src.dpiX && src.dpiX > 50 ? src.dpiX : 300;
+  let factor = 1; while ((src.width / factor) * (src.height / factor) > maxPixels) factor++;
+  const { image } = await pageGray(pdf, page, { factor, maxPixels });
+  const dpi = srcDpi / factor;
+  const r = await digitizeImage(image, { ...o, dpi });
+  if (!src.dpiX) r.evidence.qc.push({ check: "image_resolution_known", passed: false, detail: "the PDF page size does not give the scan resolution; 300 dpi was used for the layout search (not blocking — depth and scale are calibrated from the image itself)" });
+  return { ...r, image: { widthPx: image.width, heightPx: image.height, dpi, factor, encoding: src.filter } };
 }
 
 /** Default OCR engine: tesseract.js, one worker reused for every recognition in a digitization. */
