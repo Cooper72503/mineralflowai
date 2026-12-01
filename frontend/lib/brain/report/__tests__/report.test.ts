@@ -79,3 +79,15 @@ describe("report model from every evidence type", () => {
     for (const hit of text.matchAll(/reserves/gi)) expect(text.slice(Math.max(0, hit.index! - 6), hit.index)).toMatch(/not (a )?$/i);
   });
 });
+
+describe("report PDF", () => {
+  it("renders the full and the partial fixture without error", async () => {
+    const { renderInvestigationReport } = await import("../pdf");
+    const { PDFDocument } = await import("pdf-lib");
+    for (const inv of [fixtureInvestigation(), partialInvestigation()]) {
+      const pdf = await renderInvestigationReport(buildReport(inv));
+      expect(pdf.subarray(0, 5).toString()).toBe("%PDF-");
+      expect((await PDFDocument.load(pdf)).getPageCount()).toBeGreaterThan(8);
+    }
+  }, 60_000);
+});

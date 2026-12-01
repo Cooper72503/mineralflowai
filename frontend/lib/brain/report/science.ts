@@ -23,6 +23,8 @@ export function fmtNum(v: number): string {
   return String(Number(v.toPrecision(3)));
 }
 const withUnit = (v: string, unit: string) => (unit && unit !== "dimensionless" ? `${v} ${unit}` : v);
+/** First letter capitalised, for quantities stated in lower case by the engines. */
+export const sentence = (q: string) => q.charAt(0).toUpperCase() + q.slice(1);
 const humanize = (k: string) => k.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/_/g, " ").replace(/^./, c => c.toUpperCase());
 
 /** A calculation's value of any shape: a number, a low/central/high envelope, or a small record of named numbers. */

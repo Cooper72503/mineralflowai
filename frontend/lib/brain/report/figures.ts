@@ -284,12 +284,12 @@ export function logPanel(g: LogEvalInput, evidenceId: string, id = "logs"): Pane
   const has = (k: CurveKey) => g.curve.some(s => typeof s[k] === "number" && Number.isFinite(s[k] as number));
   type Curve = { k: CurveKey; lo: number; hi: number; log: boolean; color: string; dash?: string; label: string };
   const tracks: { label: string; curves: Curve[] }[] = [];
-  if (has("gr")) tracks.push({ label: "Gamma ray (API)", curves: [{ k: "gr", lo: 0, hi: 150, log: false, color: "#3F7D3A", label: "GR" }] });
-  if (has("vsh")) tracks.push({ label: "Shale volume", curves: [{ k: "vsh", lo: 0, hi: 1, log: false, color: "#8E6D2F", label: "Vsh" }] });
-  if (has("rhob") || has("nphi")) tracks.push({ label: has("nphi") ? "Density / neutron" : "Bulk density (g/cm3)", curves: [...(has("rhob") ? [{ k: "rhob" as const, lo: 1.95, hi: 2.95, log: false, color: GAS, label: "RHOB 1.95–2.95" }] : []), ...(has("nphi") ? [{ k: "nphi" as const, lo: 0.45, hi: -0.15, log: false, color: WATER, dash: "4 2", label: "NPHI 0.45–−0.15" }] : [])] });
-  if (has("rt")) tracks.push({ label: "Deep resistivity (ohm-m)", curves: [{ k: "rt", lo: 0.2, hi: 2000, log: true, color: INK, label: "RT" }] });
-  if (has("phi")) tracks.push({ label: "Porosity (fraction)", curves: [{ k: "phi", lo: 0.3, hi: 0, log: false, color: WATER, label: "PHI" }] });
-  if (has("sw")) tracks.push({ label: "Water saturation", curves: [{ k: "sw", lo: 1, hi: 0, log: false, color: TEAL, label: "SW" }] });
+  if (has("gr")) tracks.push({ label: "GR (API)", curves: [{ k: "gr", lo: 0, hi: 150, log: false, color: "#3F7D3A", label: "GR" }] });
+  if (has("vsh")) tracks.push({ label: "Vshale", curves: [{ k: "vsh", lo: 0, hi: 1, log: false, color: "#8E6D2F", label: "Vsh" }] });
+  if (has("rhob") || has("nphi")) tracks.push({ label: has("nphi") ? "RHOB / NPHI" : "RHOB (g/cm3)", curves: [...(has("rhob") ? [{ k: "rhob" as const, lo: 1.95, hi: 2.95, log: false, color: GAS, label: "RHOB 1.95–2.95" }] : []), ...(has("nphi") ? [{ k: "nphi" as const, lo: 0.45, hi: -0.15, log: false, color: WATER, dash: "4 2", label: "NPHI 0.45–−0.15" }] : [])] });
+  if (has("rt")) tracks.push({ label: "RT (ohm-m)", curves: [{ k: "rt", lo: 0.2, hi: 2000, log: true, color: INK, label: "RT" }] });
+  if (has("phi")) tracks.push({ label: "Porosity", curves: [{ k: "phi", lo: 0.3, hi: 0, log: false, color: WATER, label: "PHI" }] });
+  if (has("sw")) tracks.push({ label: "Sw", curves: [{ k: "sw", lo: 1, hi: 0, log: false, color: TEAL, label: "SW" }] });
   const liths = [...new Set(g.curve.map(s => s.lith).filter((x): x is string => !!x))];
   const nTracks = tracks.length + (liths.length ? 1 : 0);
   if (!nTracks) return unavailable(id, title, "The evaluation recorded no curve values to draw.");
@@ -320,7 +320,7 @@ export function logPanel(g: LogEvalInput, evidenceId: string, id = "logs"): Pane
   });
   if (liths.length) {
     const x0 = L + tracks.length * tw + 4, x1 = x0 + tw - 8, col = new Map(liths.map((l, k) => [l, LITH_PALETTE[k % LITH_PALETTE.length]]));
-    shapes.push({ t: "rect", x: x0, y: T, w: x1 - x0, h: H - T - B, fill: "none", stroke: GRID }, { t: "text", x: (x0 + x1) / 2, y: T - 32, s: "Lithology (engine)", size: 8.5, fill: INK, anchor: "middle", bold: true });
+    shapes.push({ t: "rect", x: x0, y: T, w: x1 - x0, h: H - T - B, fill: "none", stroke: GRID }, { t: "text", x: (x0 + x1) / 2, y: T - 32, s: "Lithology", size: 8.5, fill: INK, anchor: "middle", bold: true });
     const pts = g.curve.filter(s => s.lith);
     pts.forEach((s, k) => { const next = pts[k + 1]?.d ?? s.d + (pts.length > 1 ? pts[1].d - pts[0].d : 1); shapes.push({ t: "rect", x: x0, y: sy(s.d), w: x1 - x0, h: Math.max(0.8, sy(next) - sy(s.d)), fill: col.get(s.lith!)! }); });
   }
