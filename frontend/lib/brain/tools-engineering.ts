@@ -20,6 +20,8 @@ import type { Assumption, EngineeringEvidence, EngineeringGroup, FieldProduction
 import { stopped, toStb, type Calc, type Input, type SourceKind, type Unit, type UsedInput } from "../engineering/evidence";
 import { futureRecoverable, historicalRecovery, NOT_RESERVES, PROCESS_LABEL, ultimateRecoverable, type RecoveryProcess } from "../engineering/recovery";
 import { remainingOilInPlace, type CumulativeProduction } from "../engineering/depletion";
+import { co2Miscibility, co2Screening, co2Utilization, displacementEfficiency, incrementalRecovery, mobilityRatio, volumetricSweep } from "../engineering/eor";
+import { cornerEnvelope } from "../engineering/uncertainty";
 import { bufferedArea, convexHull, distinctLocations, FT2_PER_ACRE, median, nearestNeighbourFt, polygonArea, polygonPerimeter, projectToFeet, unprojectFromFeet } from "../engineering/acreage";
 import { hydrocarbonPoreVolume, oilInPlace, oilInPlacePerAcreFoot, type Envelope, type VolumetricInputs } from "../engineering/volumetrics";
 import { ROZ_DATASET } from "../geology/san-andres-roz";
@@ -787,4 +789,78 @@ const productionForecast: ToolDef = {
   },
 };
 
-export const ENGINEERING_TOOLS: readonly ToolDef[] = [reservoirAcreage, volumetricOilInPlace, historicalRecoveryTool, remainingOilTool, recoveryScenarios, productionForecast];
+// ─── eor_assessment ─────────────────────────────────────────────────────────
+
+const FRAC: Unit[] = ["fraction", "percent"];
+const EOR_SPEC: Spec = {
+  api_gravity: { label: "oil gravity", want: ["degAPI"] }, viscosity: { label: "reservoir oil viscosity", want: ["cp"] }, oil_saturation: { label: "current oil saturation of the target", want: FRAC }, depth: { label: "target depth", want: ["ft"] },
+  reservoir_pressure: { label: "reservoir pressure", want: ["psia"] }, mmp: { label: "CO2 minimum miscibility pressure", want: ["psia"] }, fracture_pressure: { label: "fracture pressure", want: ["psia"] },
+  soi: { label: "oil saturation at the start of the displacement", want: FRAC }, sor: { label: "residual oil saturation to the displacing fluid", want: FRAC }, boi: { label: "oil FVF at the start of the displacement", want: ["rb/stb"] }, bo: { label: "oil FVF at the end of the displacement", want: ["rb/stb"] },
+  areal_sweep: { label: "areal sweep efficiency", want: FRAC }, vertical_sweep: { label: "vertical sweep efficiency", want: FRAC }, volumetric_sweep: { label: "volumetric sweep efficiency", want: FRAC },
+  krw: { label: "water relative permeability at residual oil", want: ["dimensionless"] }, kro: { label: "oil relative permeability at initial water", want: ["dimensionless"] }, water_viscosity: { label: "water viscosity at reservoir conditions", want: ["cp"] },
+  target_oil: { label: "stock-tank oil in place in the target", want: OIL_UNITS }, purchased_co2: { label: "purchased CO2", want: ["Bcf", "MMt"] }, oil_recovered: { label: "incremental oil recovered", want: OIL_UNITS },
+};
+
+/** Re-run the incremental-recovery chain (shared with sensitivity_analysis). */
+function incrementalRun(x: Record<string, Input>, process: RecoveryProcess, targetName: string) {
+  const displacement = displacementEfficiency({ soi: x.soi, sor: x.sor, boi: x.boi, bo: x.bo, process });
+  const sweep = volumetricSweep({ areal: x.areal_sweep, vertical: x.vertical_sweep, volumetric: x.volumetric_sweep });
+  return { displacement, sweep, incremental: incrementalRecovery({ targetOil: x.target_oil, displacement, sweep, process, targetName }) };
+}
+
+const eorAssessment: ToolDef = {
+  spec: { name: "eor_assessment", description: "Waterflood or CO2-EOR assessment from documented inputs with MineralFlow's EOR engine: CO2 miscible-flood screening against published criteria (Taber, Martin and Seright 1997; undocumented criteria stay undetermined), miscibility against a documented MMP, end-point mobility ratio, displacement efficiency from Soi and Sor, volumetric sweep (areal × vertical, or documented), recovery efficiency E_D × E_V, incremental technically recoverable oil for a named target with its own oil in place (e.g. a volumetric_oil_in_place result), and CO2 utilization from stated volumes. Each part runs only with its evidence and otherwise lists what it needs.",
+    parameters: obj({ subject: str("The reservoir or unit assessed"), process: { type: "string", enum: ["waterflood", "co2_eor"], description: "Displacement process" }, target_name: str("The target interval, e.g. 'residual oil zone below the main pay'"),
+      inputs: refList(Object.keys(EOR_SPEC), "One entry per documented input"), requester_assumptions: requesterList(Object.keys(EOR_SPEC)) }) },
+  async run(i: { subject: string; process: "waterflood" | "co2_eor"; target_name: string; inputs: NamedRef[]; requester_assumptions: RequesterValue[] }, ctx) {
+    if (RESERVES_ASK.test(i.subject) || RESERVES_ASK.test(i.target_name)) return reservesRefusal("The subject or target");
+    const { got, problems } = collect(ctx, EOR_SPEC, i.inputs, i.requester_assumptions);
+    if (problems.length) return err(`Inputs refused: ${problems.join("; ")}`);
+    const subject = i.subject.trim() || "reservoir", target = i.target_name.trim() || subject, x = Object.fromEntries(Object.entries(got).map(([k, g]) => [k, g.input]));
+    const has = (...k: string[]) => k.some(n => got[n]);
+    const parts: Record<string, Calc<unknown> | null> = {
+      screening: i.process === "co2_eor" ? co2Screening({ apiGravity: x.api_gravity, reservoirViscosity: x.viscosity, oilSaturation: x.oil_saturation, depthFt: x.depth }) : null,
+      miscibility: i.process === "co2_eor" && has("reservoir_pressure", "mmp") ? co2Miscibility({ reservoirPressure: x.reservoir_pressure, mmp: x.mmp, fracturePressure: x.fracture_pressure }) : null,
+      mobility: has("krw", "kro", "water_viscosity") ? mobilityRatio({ krw: x.krw, muW: x.water_viscosity, kro: x.kro, muO: x.viscosity }) : null,
+    };
+    const chain = has("soi", "sor", "areal_sweep", "vertical_sweep", "volumetric_sweep", "target_oil") ? incrementalRun(x, i.process, target) : null;
+    parts.displacement = chain?.displacement ?? null; parts.sweep = chain?.sweep ?? null; parts.incremental = got.target_oil ? chain?.incremental ?? null : null;
+    const d = chain?.displacement, s = chain?.sweep;
+    const recoveryEfficiency = d?.status === "calculated" && s?.status === "calculated" ? cornerEnvelope([{ name: "ED", c: d.value.central, lo: d.value.low ?? d.value.central, hi: d.value.high ?? d.value.central }, { name: "EV", c: s.value.central, lo: s.value.low ?? s.value.central, hi: s.value.high ?? s.value.central }], v => v.ED * v.EV) : null;
+    parts.utilization = has("purchased_co2", "oil_recovered") ? co2Utilization({ purchasedCo2: x.purchased_co2, oilRecovered: x.oil_recovered }) : null;
+    const done = Object.entries(parts).filter(([, c]) => c?.status === "calculated").map(([k]) => k);
+    const notRun = Object.entries(parts).filter(([, c]) => !c).map(([k]) => k);
+    const stoppedParts = Object.entries(parts).filter(([, c]) => c?.status === "stopped") as [string, Extract<Calc<unknown>, { status: "stopped" }>][];
+    const NEEDS: Record<string, string> = { screening: "oil gravity, reservoir oil viscosity, current oil saturation and depth", miscibility: "reservoir pressure and a measured CO2 MMP", mobility: "krw, kro, water and oil viscosity", displacement: "Soi and Sor from core floods or a documented study", sweep: "areal and vertical (or volumetric) sweep from a documented study", incremental: "the target's own oil in place plus displacement and sweep", utilization: "purchased CO2 and incremental oil volumes" };
+    const inputFlags = Object.values(got).map(g => g.analog).filter((f): f is string => !!f);
+    const EQ = "E_R = E_D × E_V;  ΔN = N_target × E_D × E_V";
+    const value = { process: i.process, target, parts, recoveryEfficiency, completed: done, notAssessed: notRun.filter(k => !(i.process === "waterflood" && (k === "screening" || k === "miscibility"))) };
+    const calc: Calc<typeof value> = !done.length
+      ? stopped(`${PROCESS_LABEL[i.process]} assessment`, EQ, [...stoppedParts.flatMap(([k, c]) => c.missing.map(m => `${k}: ${m}`)), ...(!stoppedParts.length ? [`documented inputs for at least one part: ${Object.entries(NEEDS).filter(([k]) => i.process === "co2_eor" || !["screening", "miscibility", "utilization"].includes(k)).map(([k, v]) => `${k} (${v})`).join("; ")}`] : [])], stoppedParts.flatMap(([k, c]) => c.invalid.map(m => `${k}: ${m}`)))
+      : { status: "calculated", quantity: `${PROCESS_LABEL[i.process]} assessment, ${target}`, value, unit: "mixed", equation: EQ, method: `Parts completed: ${done.join(", ")}`,
+        inputs: Object.values(parts).flatMap(c => (c?.status === "calculated" ? c.inputs : [])).filter((u, k, a) => a.findIndex(v => v.symbol === u.symbol && v.value === u.value) === k),
+        flags: [...new Set([...inputFlags, ...Object.values(parts).flatMap(c => (c?.status === "calculated" ? c.flags : [])), ...stoppedParts.map(([k, c]) => `${k} not performed: ${c.reason}`), ...(value.notAssessed.length ? [`Not assessed (no documented inputs): ${value.notAssessed.map(k => `${k} — needs ${NEEDS[k]}`).join("; ")}.`] : [])])] };
+    const inc = parts.incremental?.status === "calculated" ? (parts.incremental.value as Envelope) : null;
+    const rows: (string | number | null)[][] = [];
+    if (parts.screening?.status === "calculated") for (const c of (parts.screening.value as { criteria: { criterion: string; status: string; detail: string }[] }).criteria) rows.push([`Screen: ${c.criterion}`, c.status, c.detail]);
+    if (parts.miscibility?.status === "calculated") { const m = parts.miscibility.value as { miscible: boolean; marginPsi: number }; rows.push(["Miscibility", m.miscible ? "miscible" : "immiscible", `pressure − MMP = ${r0(m.marginPsi)} psi`]); }
+    if (parts.mobility?.status === "calculated") rows.push(["Mobility ratio", r1((parts.mobility.value as number) * 100) / 100, (parts.mobility as { flags: string[] }).flags[0]]);
+    const envRow = (label: string, env: Envelope | null, unit: string, k = 1) => { if (env) rows.push([label, `${env.low === null ? "—" : fmt(env.low / k, 3)} / ${fmt(env.central / k, 3)} / ${env.high === null ? "—" : fmt(env.high / k, 3)}`, `${unit} (low / central / high)`]); };
+    if (d?.status === "calculated") envRow("Displacement efficiency", d.value, "fraction");
+    if (s?.status === "calculated") envRow("Volumetric sweep", s.value, "fraction");
+    envRow("Recovery efficiency E_D × E_V", recoveryEfficiency, "fraction");
+    envRow("Incremental technically recoverable oil", inc, "MMstb", 1e6);
+    if (parts.utilization?.status === "calculated") rows.push(["CO2 utilization", Math.round((parts.utilization.value as number) * 100) / 100, (parts.utilization as { unit: string }).unit]);
+    const applicability = ["Screening identifies candidates; it does not establish recoverable oil.", "Displacement and sweep apply to this target only as far as their sources' rock, fluids and pattern resemble it.", "Incremental oil is technically recoverable for the stated process with no development plan, cost or price applied.", NOT_RESERVES];
+    const ev: EngineeringEvidence<unknown> = { group: "eor", title: `${PROCESS_LABEL[i.process].replace(/^\w/, c => c.toUpperCase())} assessment — ${target}`, subject, calc, assumptions: Object.values(got).map(g => g.assumption), applicability, classification: inc ? "technically_recoverable" : "screening", ...(rows.length ? { table: { columns: ["Part", "Result", "Detail"], rows } } : {}) };
+    const units: Record<string, string> = { "calc.value.parts.mobility.value": "dimensionless", "calc.value.parts.miscibility.value.marginPsi": "psi" };
+    for (const f of ["central", "low", "high"]) { units[`calc.value.parts.displacement.value.${f}`] = "fraction"; units[`calc.value.parts.sweep.value.${f}`] = "fraction"; units[`calc.value.recoveryEfficiency.${f}`] = "fraction"; units[`calc.value.parts.incremental.value.${f}`] = "stb"; }
+    if (parts.utilization?.status === "calculated") units["calc.value.parts.utilization.value"] = (parts.utilization as { unit: string }).unit;
+    const summary = calc.status === "calculated" ? `${PROCESS_LABEL[i.process]} assessment of ${target}: ${done.join(", ")}${inc ? `; incremental ${fmt(inc.central / 1e6, 2)} MMstb technically recoverable` : ""}${parts.screening?.status === "calculated" ? `; screen ${(parts.screening.value as { overall: string }).overall}` : ""}` : `${PROCESS_LABEL[i.process]} assessment of ${target} not performed: ${calc.reason}`;
+    const e = recordEngineering(ctx, "eor_assessment", ev, { derivedFrom: Object.values(got).flatMap(g => (g.evidence ? [g.evidence.id] : [])), units, summary, engine: "eor", inputFlags,
+      recipe: got.target_oil ? { engine: "incremental_recovery", inputs: x, options: { process: i.process, targetName: target } } : undefined });
+    return answer(e);
+  },
+};
+
+export const ENGINEERING_TOOLS: readonly ToolDef[] = [reservoirAcreage, volumetricOilInPlace, historicalRecoveryTool, remainingOilTool, recoveryScenarios, productionForecast, eorAssessment];
