@@ -26,6 +26,9 @@ import { bufferedArea, convexHull, distinctLocations, FT2_PER_ACRE, median, near
 import { hydrocarbonPoreVolume, oilInPlace, oilInPlacePerAcreFoot, type Envelope, type VolumetricInputs } from "../engineering/volumetrics";
 import { ROZ_DATASET } from "../geology/san-andres-roz";
 import { fitArpsDecline, fitArpsDeclineWindowed, forecastToTerminalRate, type DeclineCurveFit } from "../trrc/decline-curve";
+import { defaultAssumptions, evaluatePrototype, type AssumptionKey, type EconomicsAsset, type EconomicsAssumptions } from "../trrc/economics-provider";
+import { getPriceDeck } from "../trrc/eia-pricing";
+import { classifyBasin } from "../trrc/basin-benchmarks";
 import { MEASUREMENTS } from "../geology/evidence/registry";
 import { normUnit, statedNumbers, unitOf, valueAt, type EvidenceItem, type Level } from "./ledger";
 import { err, json, obj, str, strs, type ToolContext, type ToolDef } from "./tool-kit";
@@ -58,6 +61,8 @@ function declaredUnit(e: EvidenceItem, path: string): string | undefined {
   const u = unitOf(e, path);
   if (u) return u;
   if (e.tool === "search_published_studies" && (e.data as { dataset?: string } | null)?.dataset === ROZ_DATASET) return ROZ_UNITS.find(([re]) => re.test(path))?.[1];
+  // Well-list tools count wells by map status (statuses.oil, counts.injection …) without declaring the unit.
+  if (["list_field_wells", "find_nearby_wells", "find_wells_around_field"].includes(e.tool) && /^(statuses|counts)\.\w+$/.test(path)) return "count";
   return undefined;
 }
 const canonUnit = (declared: string | undefined, want: readonly Unit[]): Unit | null => (declared ? want.find(u => normUnit(u) === normUnit(declared)) ?? null : null);
@@ -124,13 +129,13 @@ const usedOf = (name: string, symbol: string, g: Got, value = g.input.value, uni
 
 // ─── reserves language ──────────────────────────────────────────────────────
 
-const RESERVES_ASK = /\breserves?\b|\b(?:1P|2P|3P|PDP|PUD|PDNP)\b/i;
+const RESERVES_ASK = /\breserves\b|\b(?:proved|proven|probable|possible)\s+(?:developed\s+|undeveloped\s+)?reserve\b|\b(?:1P|2P|3P|PDP|PUD|PDNP)\b/i;
 /** Refusal for a request that frames an estimate as reserves. */
 export const reservesRefusal = (where: string) => err(`${where} frames the estimate as reserves. MineralFlow never classifies an estimate as proved, probable or possible reserves: reserves need a defined development project, costs, prices and commerciality under SPE-PRMS, which these tools do not establish. Restate it as oil in place, technically recoverable oil, historical recovery, a forecast or an economic screening.`);
 /** Reserves wording left in a text once the standard disclaimers and negated phrases are removed. */
 export function reservesLanguage(text: string): string | null {
-  const t = text.split(NOT_RESERVES).join(" ").replace(/\b(?:not|never|no|nor|without)\b[^.;:]*?\breserves?\b/gi, " ").replace(/reserves need a defined development project[^.]*\./gi, " ");
-  const m = t.match(/[^.]*\breserves?\b[^.]*/i);
+  const t = text.split(NOT_RESERVES).join(" ").replace(/\b(?:not|never|no|nor|without)\b[^.;:]*?\breserves\b/gi, " ").replace(/reserves need a defined development project[^.]*\./gi, " ");
+  const m = t.match(/[^.]*(?:\breserves\b|\b(?:proved|proven|probable|possible)\s+(?:developed\s+|undeveloped\s+)?reserve\b)[^.]*/i);
   return m ? m[0].trim() : null;
 }
 
@@ -863,4 +868,104 @@ const eorAssessment: ToolDef = {
   },
 };
 
-export const ENGINEERING_TOOLS: readonly ToolDef[] = [reservoirAcreage, volumetricOilInPlace, historicalRecoveryTool, remainingOilTool, recoveryScenarios, productionForecast, eorAssessment];
+// ─── economic_screening ─────────────────────────────────────────────────────
+
+const ECON_UNITS: Partial<Record<AssumptionKey, string>> = { oilPriceUsdBbl: "USD/bbl", gasPriceUsdMcf: "USD/mcf", gasDifferentialUsdMcf: "USD/mcf", nglYieldBblPerMmcf: "bbl/mmcf", nglPriceUsdBbl: "USD/bbl", discountRatePct: "percent", oilSeverancePct: "percent", gasSeverancePct: "percent", adValoremPct: "percent",
+  loeUsdPerBoe: "USD/boe", fixedOpexUsdPerWellMonth: "USD/well-month", workoverUsdPerBoe: "USD/boe", netRevenueInterest: "fraction", workingInterest: "fraction", operatorNri: "fraction", downsidePricePct: "percent", upsidePricePct: "percent", askingPriceUsd: "USD" };
+const ECON_KEYS = Object.keys(ECON_UNITS) as AssumptionKey[];
+const ECON_SPEC: Spec = { ...Object.fromEntries(ECON_KEYS.map(k => [k, { label: k, want: [ECON_UNITS[k]!] as unknown as Unit[] }])), producing_wells: { label: "producing wells", want: ["count"] as unknown as Unit[] } };
+/** Where a default comes from, honestly: statute, convention, or MineralFlow's own screening standard. */
+const DEFAULT_SOURCE: Partial<Record<AssumptionKey, string>> = {
+  oilSeverancePct: "Texas statute: oil production tax 4.6% of market value (Tax Code §202.052)", gasSeverancePct: "Texas statute: gas production tax 7.5% of market value (Tax Code §201.052)",
+  discountRatePct: "10% discount rate, the PV-10 convention used in SEC and industry reporting", adValoremPct: "MineralFlow screening estimate of ad valorem tax as a share of revenue, not the county's rate",
+  fixedOpexUsdPerWellMonth: "MineralFlow screening standard fixed cost per producing well-month", workoverUsdPerBoe: "MineralFlow screening standard workover reserve",
+  operatorNri: "MineralFlow screening standard lease net revenue interest (0.75), not this lease's burden", downsidePricePct: "MineralFlow screening standard price downside", upsidePricePct: "MineralFlow screening standard price upside",
+  gasDifferentialUsdMcf: "none assumed (no basis differential entered)", nglYieldBblPerMmcf: "none assumed (no plant yield entered)", nglPriceUsdBbl: "none assumed",
+};
+
+type EconRecipe = { asset: EconomicsAsset; assumptions: EconomicsAssumptions };
+function economicsRun(asset: EconomicsAsset, a: EconomicsAssumptions) { return evaluatePrototype(asset, a); }
+
+const economicScreening: ToolDef = {
+  spec: { name: "economic_screening", description: "Economic screening of a lease or unit's forecast production with MineralFlow's economics provider (Arps decline to the operator's economic limit, monthly cash flow, PV at the stated discount rate) for downside / base / upside prices. Interest: gross 8/8ths working interest at the lease NRI, a working interest, or a royalty (the last two need their decimals from evidence or the requester). Prices come from the requester, from evidence, or a live EIA price deck recorded as evidence; the placeholder deck is never used. Every other assumption is listed with its basis: evidence, requester, or a flagged published default (Texas statutory taxes, PV-10 convention, basin operating-cost reference ranges, MineralFlow screening standards). A screening, not an appraisal or fair-market value, and not reserves.",
+    parameters: obj({ subject: str("The lease or unit evaluated"), production_evidence: strs("get_lease_production evidence ids (summed by month)"), producing_wells: ref("Number of producing wells (e.g. list_field_wells 'statuses.oil'), from evidence"),
+      interest_type: { type: "string", enum: ["gross_8_8ths", "working", "royalty"], description: "The interest evaluated" }, county: str("County, for the basin operating-cost reference range"), field_name: str("TRRC field name, for the same"),
+      assumptions: refList([...ECON_KEYS], "Assumptions with evidence (e.g. a lease's NRI, an operator's LOE), by EconomicsAssumptions name"), requester_assumptions: requesterList([...ECON_KEYS, "producing_wells"]) }) },
+  async run(i: { subject: string; production_evidence: string[]; producing_wells: Ref; interest_type: "gross_8_8ths" | "working" | "royalty"; county: string; field_name: string; assumptions: NamedRef[]; requester_assumptions: RequesterValue[] }, ctx) {
+    if (RESERVES_ASK.test(i.subject)) return reservesRefusal("The subject");
+    const subject = i.subject.trim() || "lease";
+    const m = monthlyOil(ctx, i.production_evidence);
+    if (typeof m === "string") return err(`Inputs refused: ${m}`);
+    const { got, problems } = collect(ctx, ECON_SPEC, [...i.assumptions, { name: "producing_wells", ...i.producing_wells }], i.requester_assumptions);
+    if (problems.length) return err(`Inputs refused: ${problems.join("; ")}`);
+    const missing: string[] = [], derived = [...m.sources.map(s => s.id)], flags: string[] = [];
+    // Prices: requester or evidence, else a live EIA deck; never the placeholder deck.
+    let priceBasis = "", deckEvidence: EvidenceItem | null = null;
+    if (!got.oilPriceUsdBbl || !got.gasPriceUsdMcf) {
+      const deck = await getPriceDeck();
+      if (deck.source === "static_fallback") missing.push(`${[!got.oilPriceUsdBbl && "an oil price", !got.gasPriceUsdMcf && "a gas price"].filter(Boolean).join(" and ")} (USD) from the requester or evidence: no live EIA price is available and the placeholder deck is never used`);
+      else {
+        deckEvidence = ctx.ledger.addEvidence({ tool: "eia_price_deck", kind: "record", units: { wtiSpotUsdBbl: "USD/bbl", henryHubUsdMcf: "USD/mcf" }, summary: `EIA WTI ${deck.wtiSpotUsdBbl} USD/bbl, Henry Hub ${deck.henryHubUsdMcf} USD/mcf (${deck.asOf})`, source: { label: `U.S. EIA spot prices (WTI Cushing RWTC, Henry Hub RNGWHHD), period ${deck.asOf}${deck.fromSnapshot ? ", recorded pull" : ""}`, locator: deck.retrievedAt ? `retrieved ${deck.retrievedAt}` : undefined }, scope: { level: "regional", subject: "U.S. benchmark prices" }, data: deck });
+        derived.push(deckEvidence.id);
+        priceBasis = `EIA spot, ${deck.asOf} [${deckEvidence.id}]`;
+        if (!got.oilPriceUsdBbl) got.oilPriceUsdBbl = fromEvidence(ctx, "oil price", { evidence: deckEvidence.id, path: "wtiSpotUsdBbl" }, ["USD/bbl"] as unknown as Unit[], { noRange: true }) as Got;
+        if (!got.gasPriceUsdMcf) got.gasPriceUsdMcf = fromEvidence(ctx, "gas price", { evidence: deckEvidence.id, path: "henryHubUsdMcf" }, ["USD/mcf"] as unknown as Unit[], { noRange: true }) as Got;
+        flags.push("Prices are benchmark spot prices (WTI Cushing, Henry Hub), not this lease's realized prices; no differential is applied unless entered.");
+      }
+    }
+    if (!got.producing_wells) missing.push("the number of producing wells (from evidence, e.g. list_field_wells statuses, or the requester), which sets the fixed operating cost and the economic limit");
+    if (i.interest_type !== "gross_8_8ths" && !got.netRevenueInterest) missing.push(`the ${i.interest_type} interest's net revenue interest (decimal) from evidence or the requester`);
+    if (i.interest_type === "working" && !got.workingInterest) missing.push("the working interest (decimal) from evidence or the requester");
+    const reported = m.rows.filter((r): r is { month: string; oilBbl: number } => typeof r.oilBbl === "number");
+    const EQ = "PV = Σ net cash flow_t / (1 + i)^(t/12), net = revenue − production taxes − operating costs, to the operator's economic limit";
+    const assumptionsOut: Assumption[] = [];
+    let calc: Calc<unknown>, table: EngineeringEvidence["table"] | undefined, series: EngineeringEvidence["series"] | undefined, recipe: Recipe | undefined;
+    if (missing.length) calc = stopped("economic screening", EQ, missing, []);
+    else {
+      const base = defaultAssumptions({ oilPriceUsdBbl: got.oilPriceUsdBbl!.input.value, gasPriceUsdMcf: got.gasPriceUsdMcf!.input.value, priceBasis, fieldName: i.field_name || null, county: i.county || null, operatorNri: null, operatorNriBasis: null });
+      const a: EconomicsAssumptions = { ...base.assumptions };
+      const basin = classifyBasin(i.field_name || null, i.county || null);
+      for (const k of ECON_KEYS) if (got[k]) (a as unknown as Record<string, number>)[k] = got[k].input.value;
+      if (i.interest_type === "gross_8_8ths") { a.interestType = "working"; a.workingInterest = 1; a.netRevenueInterest = a.operatorNri; }
+      else { a.interestType = i.interest_type; if (i.interest_type === "royalty") a.workingInterest = 1; }
+      for (const k of ECON_KEYS) {
+        if (got[k]) { assumptionsOut.push({ ...got[k].assumption, name: k }); continue; }
+        if (k === "askingPriceUsd" || (i.interest_type === "gross_8_8ths" && (k === "netRevenueInterest" || k === "workingInterest")) || (i.interest_type === "royalty" && k === "workingInterest")) continue;
+        const src = k === "loeUsdPerBoe" ? (basin ? `${base.basis.loeUsdPerBoe} — MineralFlow internal reference range for the basin, not a published cost survey or this lease's costs` : "MineralFlow generic screening operating cost ($12/BOE): the county and field match no basin reference range") : DEFAULT_SOURCE[k] ?? base.basis[k];
+        assumptionsOut.push({ name: k, value: (a as unknown as Record<string, number>)[k], unit: ECON_UNITS[k]!, basis: "published_default", source: src });
+      }
+      if (i.interest_type === "gross_8_8ths") assumptionsOut.push({ name: "interest", value: "gross 8/8ths working interest at the lease NRI", unit: "", basis: got.operatorNri ? got.operatorNri.assumption.basis : "published_default", source: got.operatorNri ? got.operatorNri.assumption.source : DEFAULT_SOURCE.operatorNri! });
+      const wells = got.producing_wells!.input.value;
+      const gasByMonth = reported.map(r => m.gas.get(r.month) ?? 0);
+      const asset: EconomicsAsset = { key: subject, name: subject, monthlyOilBbl: reported.map(r => r.oilBbl), monthlyGasMcf: gasByMonth, lastReportedMonth: reported.at(-1)?.month ?? null, producingWells: wells, fieldName: i.field_name || null, county: i.county || null };
+      const res = economicsRun(asset, a);
+      const defaults = assumptionsOut.filter(x => x.basis === "published_default").map(x => x.name);
+      if (res.status !== "calculated" || !res.scenarios) calc = stopped("economic screening", EQ, [], [res.reason ?? "the economics provider could not evaluate the asset"]);
+      else {
+        const sc = res.scenarios, pick = (s: typeof sc.base) => ({ oilPriceUsdBbl: r1(s.oilPriceUsdBbl * 100) / 100, presentValueUsd: r0(s.presentValue), undiscountedNetUsd: r0(s.undiscountedNet), lifeMonths: s.lifeMonths, netOilBbl: r0(s.netOilBbl), atHorizonCap: s.atHorizonCap });
+        const value = { interest: i.interest_type, discountRatePct: a.discountRatePct, scenarios: { downside: pick(sc.downside), base: pick(sc.base), upside: pick(sc.upside) }, remainingGrossOilBbl: r0(res.forecast.remainingGrossOilBbl), decline: res.forecast.fit ? { b: res.forecast.fit.b, currentAnnualDeclinePct: r1(res.forecast.fit.currentAnnualDeclinePct), rSquared: Math.round(res.forecast.fit.rSquared * 100) / 100 } : null };
+        flags.push(...res.disclosures, `Published defaults in use (replace with evidence where it exists): ${defaults.join(", ")}.`, ...Object.values(got).map(g => g.analog).filter((f): f is string => !!f), "An economic screening of forecast lease production: not an appraisal, a fair-market value or reserves.");
+        if (reported.length < 24) flags.push(`Short production history (${reported.length} reported months): the forecast behind the cash flow is weakly constrained.`);
+        calc = { status: "calculated", quantity: `economic screening (${i.interest_type === "gross_8_8ths" ? "gross 8/8ths working interest" : `${i.interest_type} interest`})`, value, unit: "USD", equation: EQ, method: `${res.provider.name}, version ${res.provider.version}`,
+          inputs: [{ name: `reported monthly oil ${reported[0]?.month} to ${reported.at(-1)?.month}`, symbol: "q", value: reported.reduce((s, r) => s + r.oilBbl, 0), unit: "bbl", source: { kind: "production_record", citation: m.sources.map(citation).join("; "), locator: "monthly[]" }, basis: `${reported.length} reported months` },
+            ...Object.entries(got).map(([k, g]) => usedOf(k, k, g))], flags: [...new Set(flags)] };
+        table = { columns: ["Scenario", "Oil price (USD/bbl)", `PV at ${a.discountRatePct}% (USD)`, "Undiscounted net (USD)", "Life (months)", "Net oil (bbl)"], rows: (["downside", "base", "upside"] as const).map(s => [s, value.scenarios[s].oilPriceUsdBbl, value.scenarios[s].presentValueUsd, value.scenarios[s].undiscountedNetUsd, value.scenarios[s].lifeMonths, value.scenarios[s].netOilBbl]) };
+        series = (["downside", "base", "upside"] as const).map(s => ({ name: `Net cash flow, ${s}`, unit: "USD/year", points: sc[s].annual.map(y => [`year ${y.year}`, r0(y.net)] as [string, number]) }));
+        const lo = basin ? basin.loeUsdPerBoeRange : null;
+        const inputs: Record<string, Input> = { oilPriceUsdBbl: { value: a.oilPriceUsdBbl, low: a.oilPriceUsdBbl * (1 + a.downsidePricePct / 100), high: a.oilPriceUsdBbl * (1 + a.upsidePricePct / 100), unit: "USD/bbl" as Unit, source: got.oilPriceUsdBbl!.input.source, basis: "downside/upside price percentages" },
+          loeUsdPerBoe: { value: a.loeUsdPerBoe, ...(lo && !got.loeUsdPerBoe ? { low: lo[0], high: lo[1] } : {}), unit: "USD/boe" as Unit, source: got.loeUsdPerBoe?.input.source ?? { kind: "user_entry", citation: "published default" }, basis: lo && !got.loeUsdPerBoe ? "basin reference range" : "no documented range" } };
+        recipe = { engine: "economics", inputs, options: { asset, assumptions: a } satisfies EconRecipe };
+      }
+    }
+    const applicability = ["Lease-level production forecast by Arps decline to the operator's economic limit; no capital program, injection change, infill or CO2 project is modelled.", "Assumptions marked published_default are generic: replace them with the lease's own costs, burdens and realized prices.", "Screening, not an appraisal or fair-market value.", NOT_RESERVES];
+    const ev: EngineeringEvidence<unknown> = { group: "economics", title: `Economic screening — ${subject}`, subject, calc, assumptions: assumptionsOut, applicability, classification: "economic_screening", ...(table ? { table } : {}), ...(series ? { series } : {}) };
+    const units: Record<string, string> = { "calc.value.discountRatePct": "percent", "calc.value.remainingGrossOilBbl": "bbl", "calc.value.decline.currentAnnualDeclinePct": "%/year" };
+    for (const s of ["downside", "base", "upside"]) Object.assign(units, { [`calc.value.scenarios.${s}.oilPriceUsdBbl`]: "USD/bbl", [`calc.value.scenarios.${s}.presentValueUsd`]: "USD", [`calc.value.scenarios.${s}.undiscountedNetUsd`]: "USD", [`calc.value.scenarios.${s}.lifeMonths`]: "months", [`calc.value.scenarios.${s}.netOilBbl`]: "bbl" });
+    const v = calc.status === "calculated" ? (calc.value as { scenarios: Record<string, { presentValueUsd: number }> ; discountRatePct: number }) : null;
+    const summary = v ? `Economic screening of ${subject}: PV at ${v.discountRatePct}% ${fmt(v.scenarios.downside.presentValueUsd)} / ${fmt(v.scenarios.base.presentValueUsd)} / ${fmt(v.scenarios.upside.presentValueUsd)} USD (downside / base / upside)` : `Economic screening of ${subject} not performed: ${calc.status === "stopped" ? calc.reason : ""}`;
+    const e = recordEngineering(ctx, "economic_screening", ev, { derivedFrom: [...derived, ...Object.values(got).flatMap(g => (g.evidence ? [g.evidence.id] : []))], units, summary, engine: "economics", inputFlags: flags, recipe });
+    return answer(e);
+  },
+};
+
+export const ENGINEERING_TOOLS: readonly ToolDef[] = [reservoirAcreage, volumetricOilInPlace, historicalRecoveryTool, remainingOilTool, recoveryScenarios, productionForecast, eorAssessment, economicScreening];
