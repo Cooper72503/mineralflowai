@@ -7,7 +7,8 @@ import React from "react";
 import path from "node:path";
 import { Circle, Document, Font, Line, Link, Page, Polygon, Polyline, Rect, StyleSheet, Svg, Text, View, renderToBuffer } from "@react-pdf/renderer";
 import type { Panel, Shape } from "./figures";
-import type { ReportModel } from "./model";
+import { SECTION_GROUPS, sectionNumber, type ReportModel, type SectionKey } from "./model";
+import { fmtNum, sentence as humanQuantity, STATUS_LABEL, type EngineeringItem, type PetroInterval } from "./science";
 
 const e = React.createElement;
 const FONT_DIR = path.join(process.cwd(), "lib", "trrc", "gold", "fonts");
@@ -81,42 +82,99 @@ function Report({ m }: { m: ReportModel }) {
       e(Text, { style: [s.small, { marginTop: 70 }] }, m.provenance)));
 
   const claimsBy = (st: string) => (f?.claims ?? []).map((cl, i) => ({ cl, n: i + 1 })).filter(x => (x.cl.standing ?? "established") === st);
+  const N = (k: SectionKey) => sectionNumber(m, k), TITLE = (k: SectionKey) => m.sections.find(x => x.key === k)?.title ?? k;
+  const sec = (k: SectionKey, ...children: React.ReactNode[]) => section(N(k), TITLE(k), ...children);
+  const figSec = (k: SectionKey, first: Panel, ...rest: React.ReactNode[]) => figureSection(N(k), TITLE(k), first, ...rest);
+  const note = (title: string, reason: string) => panel({ kind: "unavailable", id: title, title, reason });
+  const bullets = (list: string[], key: string) => list.map((l, k) => e(Text, { key: `${key}${k}`, style: s.p }, `• ${l}`));
+  const h3 = (t: string, color?: string) => e(Text, { style: color ? [s.h3, { color }] : s.h3 }, t);
+  const engCard = (x: EngineeringItem) => e(View, { key: x.ref, style: [s.box, { borderLeftWidth: 2, borderColor: x.status === "stopped" ? c.amber : c.teal }] },
+    e(View, { wrap: false },
+      e(Text, { style: { fontSize: 9.5, fontWeight: 700 } }, x.title),
+      e(Text, { style: [s.small, { marginBottom: 3 }] }, `${x.classificationLabel} · ${x.groupLabel} · ${x.subject} · ${x.status === "stopped" ? "stopped" : "calculated"} · source ${x.ref}`),
+      x.result ? e(Text, { style: [s.p, { fontWeight: 700 }] }, `${humanQuantity(x.quantity)}: ${x.result}`) : e(Text, { style: [s.p, { color: c.amber }] }, `${humanQuantity(x.quantity)} not calculated: ${x.stop?.reason ?? "no reason recorded"}`),
+      e(Text, { style: s.p }, `Equation: ${x.equation}${x.method ? ` · Method: ${x.method}` : ""}`)),
+    x.inputs.length ? table([{ label: "Input", w: "24%" }, { label: "Symbol", w: "9%" }, { label: "Value", w: "17%" }, { label: "Source", w: "50%" }], x.inputs.map(i => [i.name, i.symbol, i.value, [i.source, i.basis].filter(Boolean).join(" · ")])) : null,
+    x.stop && (x.stop.missing.length || x.stop.invalid.length) ? e(Text, { style: s.p }, [x.stop.missing.length ? `Missing: ${x.stop.missing.join("; ")}.` : "", x.stop.invalid.length ? `Invalid: ${x.stop.invalid.join("; ")}.` : ""].filter(Boolean).join(" ")) : null,
+    x.assumptions.length ? table([{ label: "Assumption", w: "24%" }, { label: "Value", w: "16%" }, { label: "Basis", w: "16%" }, { label: "Source", w: "44%" }], x.assumptions.map(a => [a.name, a.value, a.basis, `${a.source}${a.ref ? ` [${a.ref}]` : ""}`])) : null,
+    x.table ? table(x.table.columns.map(col => ({ label: col, w: `${Math.floor(100 / x.table!.columns.length)}%` })), x.table.rows) : null,
+    ...(m.panels.series[x.ref] ?? []).map(p => panel(p)),
+    x.applicability.length ? e(Text, { style: s.small }, `Limits of use: ${x.applicability.join(" ")}`) : null,
+    x.flags.length ? e(Text, { style: s.small }, `Flags: ${x.flags.join(" ")}`) : null);
+  const cards = (k: keyof typeof SECTION_GROUPS) => m.engineering.filter(x => SECTION_GROUPS[k].includes(x.group)).map(engCard);
+  const petroBlock = (p: PetroInterval) => e(View, { key: p.ref, style: { marginBottom: 8 } },
+    e(View, { wrap: false, minPresenceAhead: 80 } as never, h3(`${p.title} · ${p.well}${p.digitized ? " · digitized curves" : ""}`), e(Text, { style: s.small }, `Log ${p.logId}; gross ${fmtNum(p.grossFt)} ft; ${p.samples}. Source ${p.ref}.`)),
+    p.models.length ? table([{ label: "Model", w: "30%" }, { label: "Used", w: "70%" }], p.models.map(x => [x.label, x.value])) : e(Text, { style: s.small }, "The evaluation does not state its models."),
+    p.parameters.length ? table([{ label: "Parameter", w: "28%" }, { label: "Value", w: "16%" }, { label: "Source", w: "48%" }, { label: "Evidence", w: "8%" }], p.parameters.map(x => [x.name, x.value, x.source, x.ref])) : null,
+    p.stats.length ? table([{ label: "Property", w: "32%" }, { label: "Mean", w: "17%" }, { label: "P10", w: "17%" }, { label: "P50", w: "17%" }, { label: "P90", w: "17%" }], p.stats.map(x => [x.property, x.mean, x.p10, x.p50, x.p90])) : null,
+    e(Text, { style: s.p }, `Lithology: ${p.lithology ?? "not identified"}. Net reservoir: ${p.netReservoir}. Net pay: ${p.netPay}`),
+    p.flags.length ? e(Text, { style: s.small }, `Flags: ${p.flags.join(" ")}`) : null,
+    e(Text, { style: s.small }, `Validation: ${p.validation}`));
+  const A = m.assessment;
   const body = e(Page, { size: "LETTER", style: s.page, wrap: true }, running, footer, ...([
-    section("01", "Executive assessment",
+    sec("executive",
       m.recommendation ? e(View, { style: [s.box, { backgroundColor: recBg }] }, e(Text, { style: { fontSize: 11, fontWeight: 700, color: recColor } }, m.recommendation.label), e(Text, { style: [s.p, { marginTop: 4 }] }, m.recommendation.reasoning)) : e(Text, { style: s.p }, "No recommendation was accepted."),
       f ? e(Text, { style: [s.p, { fontSize: 10 }] }, f.finding) : e(Text, { style: s.p }, "The investigation did not reach an accepted finding."),
-      e(View, { style: { flexDirection: "row", marginTop: 4 } }, ...m.metrics.map((x, k) => e(View, { key: k, style: s.metric }, e(Text, { style: { fontSize: 7, color: c.muted } }, x.label), e(Text, { style: { fontSize: 12, fontWeight: 700 } }, x.value), x.note ? e(Text, { style: { fontSize: 6.5, color: c.muted } }, x.note) : null)))),
-    m.subject ? section("02", "Subject well overview", table([{ label: "Item", w: "28%" }, { label: "Record", w: "62%" }, { label: "Source", w: "10%" }], m.subject.rows.map(r => [r.label, r.value, r.ref ?? ""])), panel(m.panels.location)) : figureSection("02", "Location", m.panels.location),
-    figureSection("03", "Stratigraphic column and formations", m.panels.strat,
-      m.formations.length ? table([{ label: "Formation", w: "17%" }, { label: "At the subject", w: "20%" }, { label: "Offset tops (ft)", w: "13%" }, { label: "Offset wells", w: "15%" }, { label: "Structure", w: "18%" }, { label: "Assessment", w: "17%" }],
-        m.formations.map(r => [r.name, `${r.subjectStatus}${r.subjectDepthFt ? ` · ${Math.round(r.subjectDepthFt).toLocaleString()} ft${r.subjectDepthBasis && r.subjectDepthBasis !== "filed" ? " (composite)" : ""}` : ""}`, r.offsetDepthFt ? `${Math.round(r.offsetDepthFt[0]).toLocaleString()}–${Math.round(r.offsetDepthFt[1]).toLocaleString()}` : "—", `${r.offsetsPerforated} perforated · ${r.offsetsOilOnTest} oil on test · ${r.offsetsIsolatedOil} isolated`, r.structure ?? "—", [r.target, ...r.claims.map(x => `claim ${x.n} (${x.standing})`)].filter(Boolean).join("; ") || "—"])) : e(Text, { style: s.p }, "No formation tops were retrieved."),
-      e(Text, { style: s.small }, "Offset wells: offsets that perforated the formation, those whose initial test recovered oil, and those whose test isolated this formation. Commingled tests cannot be assigned to one formation.")),
-    figureSection("04", "Geological cross-section", m.panels.xsec),
-    ...(() => { const maps: Panel[] = m.panels.structures.length ? m.panels.structures : [{ kind: "unavailable", id: "structure", title: "Structure map", reason: "No formation had filed tops in three or more located wells, so no structure was mapped." }];
-      const g = m.regional;
-      const regionalBlock = g ? [e(Text, { style: s.h3 }, "Published regional surfaces at the subject"), ...(g.setting ? [e(Text, { style: s.p }, g.setting)] : []),
+      e(View, { style: [s.box, { backgroundColor: A.partial ? c.amberDim : c.greenDim }], wrap: false }, e(Text, { style: { fontSize: 10, fontWeight: 700, color: A.partial ? c.amber : c.green } }, `${A.label} · ${A.completed} of ${A.total} components`), e(Text, { style: [s.p, { marginTop: 3 }] }, A.statement)),
+      table([{ label: "Assessment component", w: "27%" }, { label: "Status", w: "13%" }, { label: "Basis in the evidence", w: "45%" }, { label: "Evidence", w: "15%" }], A.components.map(x => [x.name, STATUS_LABEL[x.status], x.detail, x.refs.slice(0, 4).join(", ") + (x.refs.length > 4 ? " …" : "")])),
+      A.declared.length ? e(Text, { style: s.small }, `Components as the conclusion declares them: ${A.declared.map(x => `${x.name} (${x.status}${x.note ? `: ${x.note}` : ""})`).join("; ")}.`) : null,
+      e(View, { style: { flexDirection: "row", marginTop: 6 } }, ...m.metrics.map((x, k) => e(View, { key: k, style: s.metric }, e(Text, { style: { fontSize: 7, color: c.muted } }, x.label), e(Text, { style: { fontSize: 12, fontWeight: 700 } }, x.value), x.note ? e(Text, { style: { fontSize: 6.5, color: c.muted } }, x.note) : null)))),
+    m.subject ? sec("subject", table([{ label: "Item", w: "28%" }, { label: "Record", w: "62%" }, { label: "Source", w: "10%" }], m.subject.rows.map(r => [r.label, r.value, r.ref ?? ""])), panel(m.panels.location)) : figSec("subject", m.panels.location),
+    (() => { const g = m.regional;
+      if (!g) return sec("setting", note("Geological setting", "No published regional surface or setting record was retrieved for this location, so the regional setting (sub-basin, mapped surfaces, faults) is not described."));
+      return sec("setting", ...(g.setting ? [e(Text, { style: s.p }, g.setting)] : []), h3("Published regional surfaces at the subject"),
         table([{ label: "Formation (map)", w: "20%" }, { label: "Mapped top", w: "15%" }, { label: "Est. depth", w: "11%" }, { label: "Filed top", w: "14%" }, { label: "Map − filed", w: "10%" }, { label: "Map error", w: "18%" }, { label: "Published", w: "12%" }],
-          g.rows.map(x => [`${x.formation} (${x.basin})`, x.mappedTopSubseaFt !== null ? `${x.mappedTopSubseaFt} ft subsea, ${x.status}` : "—", x.depthBelowGroundFt !== null ? `${x.depthBelowGroundFt} ft` : "—",
+          g.rows.map(x => [`${x.formation} (${x.basin})${x.thicknessFt !== null ? ` · ${x.thicknessFt} ft thick` : ""}`, x.mappedTopSubseaFt !== null ? `${x.mappedTopSubseaFt} ft subsea, ${x.status}` : "—", x.depthBelowGroundFt !== null ? `${x.depthBelowGroundFt} ft` : "—",
             x.filedTvdFt !== null ? `${Math.round(x.filedTvdFt)} ft TVD${x.match === "interpretive" ? " (name by usage)" : ""}` : "—", x.differenceFt !== null ? `${x.differenceFt > 0 ? "+" : ""}${x.differenceFt} ft` : "—", x.validated, `${x.published} · ${x.ref}`])),
         e(Text, { style: s.small }, "Read from published contour maps at the subject's surface location. Interpolated values lie between two published contours; extrapolated values lie beyond the last contour. Depth is the USGS ground elevation minus the mapped top; drilling depths are measured from the rig floor, normally 15–35 ft higher. Regional estimates, not measurements at the well; a filed top outranks them."),
-        ...(g.checks.length ? [e(Text, { style: s.h3 }, "Consistency between published maps"), ...g.checks.map((c, k) => e(Text, { key: `c${k}`, style: s.p }, `• ${c}`))] : []),
-        ...m.panels.regional.map(p => panel(p))] : [];
-      return figureSection("05", "Structural interpretation", maps[0], ...maps.slice(1).map(p => panel(p)), ...regionalBlock); })(),
-    figureSection("06", "Completions and perforations", m.panels.completions),
-    figureSection("07", "Petrophysical logs", m.panels.logs),
-    figureSection("08", "Offset production comparison", m.panels.tests),
-    figureSection("09", "Historical production", m.panels.production),
-    section("10", "Reservoir calculations", ...m.calculations.map((x, k) => e(View, { key: k, style: s.box, wrap: false }, e(Text, { style: { fontSize: 9, fontWeight: 700 } }, x.title), ...x.lines.map((l, i) => e(Text, { key: i, style: s.p }, l)), e(Text, { style: s.ref }, `Source ${x.ref}`)))),
-    section("11", "Bypassed pay and undeveloped intervals", ...(m.targets.length ? m.targets.map((t, k) => e(View, { key: k, style: { marginBottom: 6 } }, e(Text, { style: s.h3 }, t.label), e(Text, { style: s.p }, t.items.length ? t.items.join("; ") + "." : "None identified."), e(Text, { style: s.small }, t.note))) : [e(Text, { style: s.p }, "No interval inventory was made for a subject well.")]),
-      ...claimsBy("hypothesis").map(x => e(Text, { key: x.n, style: [s.p, { color: c.amber }] }, `Hypothesis (claim ${x.n}): ${x.cl.statement}`))),
-    section("12", "Geological interpretation", ...STANDING.map(([st, label, col]) => { const list = claimsBy(st); return list.length ? e(View, { key: st }, e(Text, { style: [s.h3, { color: col }] }, label), ...list.map(x => e(View, { key: x.n, style: { marginBottom: 5 }, wrap: false }, e(Text, { style: s.p }, `${x.n}. ${x.cl.statement}`), x.cl.reasoning ? e(Text, { style: s.small }, `Reasoning: ${x.cl.reasoning}`) : null, e(Text, { style: s.ref }, `${x.cl.basis}, ${x.cl.scope} · evidence ${x.cl.evidence.join(", ")}`)))) : null; })),
-    section("13", "Geological risks and uncertainties", e(Text, { style: s.p }, m.risks.uncertainty), e(Text, { style: s.h3 }, "Limitations"), ...m.risks.limitations.map((l, k) => e(Text, { key: k, style: s.p }, `• ${l}`)),
-      ...(m.risks.gaps.length ? [e(Text, { style: s.h3 }, "Evidence that could not be obtained"), ...m.risks.gaps.map((l, k) => e(Text, { key: `g${k}`, style: s.p }, `• ${l}`))] : []),
-      ...(m.risks.contradictions.length ? [e(Text, { style: s.h3 }, "Contradictions"), ...m.risks.contradictions.map((l, k) => e(Text, { key: `c${k}`, style: s.p }, `• ${l}`))] : []),
-      ...(m.risks.openHypotheses.length ? [e(Text, { style: s.h3 }, "Unresolved hypotheses"), ...m.risks.openHypotheses.map((l, k) => e(Text, { key: `h${k}`, style: s.p }, `• ${l}`))] : [])),
-    section("14", "Redevelopment recommendation", m.recommendation ? e(View, {}, e(Text, { style: { fontSize: 11, fontWeight: 700, color: recColor, marginBottom: 4 } }, m.recommendation.label), e(Text, { style: s.p }, m.recommendation.reasoning), m.recommendation.restsOn.length ? e(Text, { style: s.small }, `Rests on claims ${m.recommendation.restsOn.join(", ")}.`) : null,
-      e(Text, { style: s.h3 }, "Next steps"), ...m.recommendation.nextSteps.map((x, k) => e(Text, { key: k, style: s.p }, `• ${x}`))) : e(Text, { style: s.p }, "No recommendation was accepted.")),
-    section("15", "Source references", e(Text, { style: s.small }, "Every evidence item the investigation retrieved or calculated. Filings link to the Railroad Commission of Texas record; SHA-256 identifies the exact document retained."),
+        ...(g.checks.length ? [h3("Consistency between published maps"), ...bullets(g.checks, "c")] : [])); })(),
+    figSec("strat", m.panels.strat),
+    (() => { const maps: Panel[] = m.panels.structures.length ? m.panels.structures : [{ kind: "unavailable", id: "structure", title: "Structure map from filed tops", reason: "No formation had filed tops in three or more located wells, so no surface was fitted." }];
+      const structCalcs = m.calculations.filter(x => x.title.startsWith("Structure"));
+      return figSec("structure", maps[0], ...maps.slice(1).map(p => panel(p)), ...structCalcs.map((x, k) => e(View, { key: `sc${k}`, style: s.box, wrap: false }, e(Text, { style: { fontSize: 9, fontWeight: 700 } }, x.title), ...x.lines.map((l, i) => e(Text, { key: i, style: s.p }, l)), e(Text, { style: s.ref }, `Source ${x.ref}`))),
+        ...(m.panels.regional.length ? [h3("Published regional structure contours"), ...m.panels.regional.map(p => panel(p))] : [note("Published regional structure contours", "No published structure map with contours near the subject was retrieved.")])); })(),
+    figSec("xsec", m.panels.xsec, ...(m.panels.regionalProfiles.length ? m.panels.regionalProfiles.map(p => panel(p)) : [note("Regional profile from published maps", "No regional cross-section was sampled from published structure maps for this investigation.")])),
+    figSec("completions", m.panels.completions, panel(m.panels.tests)),
+    figSec("logs", m.panels.logs[0], ...m.panels.logs.slice(1).map(p => panel(p)),
+      ...(m.digitized.length ? [h3("Digitized scanned logs"), table([{ label: "Scan", w: "14%" }, { label: "Curves", w: "26%" }, { label: "Depth calibration", w: "24%" }, { label: "Conf.", w: "6%" }, { label: "Usable", w: "8%" }, { label: "QC", w: "22%" }], m.digitized.map(x => [`${x.scan} [${x.ref}]`, x.curves, x.calibration, x.confidence, x.usable ? "Yes" : "No", x.qc])), ...m.panels.digitized.map(p => panel(p))] : []),
+      e(Text, { style: s.small }, m.logs.lines.join(" "))),
+    sec("formations",
+      m.formations.length ? table([{ label: "Formation", w: "17%" }, { label: "At the subject", w: "20%" }, { label: "Offset tops (ft)", w: "13%" }, { label: "Offset wells", w: "15%" }, { label: "Structure", w: "18%" }, { label: "Assessment", w: "17%" }],
+        m.formations.map(r => [r.name, `${r.subjectStatus}${r.subjectDepthFt ? ` · ${Math.round(r.subjectDepthFt).toLocaleString()} ft${r.subjectDepthBasis && r.subjectDepthBasis !== "filed" ? " (composite)" : ""}` : ""}`, r.offsetDepthFt ? `${Math.round(r.offsetDepthFt[0]).toLocaleString()}–${Math.round(r.offsetDepthFt[1]).toLocaleString()}` : "—", `${r.offsetsPerforated} perforated · ${r.offsetsOilOnTest} oil on test · ${r.offsetsIsolatedOil} isolated`, r.structure ?? "—", [r.target, ...r.claims.map(x => `claim ${x.n} (${x.standing})`)].filter(Boolean).join("; ") || "—"])) : e(Text, { style: s.p }, "No formation tops were retrieved."),
+      e(Text, { style: s.small }, "Offset wells: offsets that perforated the formation, those whose initial test recovered oil, and those whose test isolated this formation. Commingled tests cannot be assigned to one formation."),
+      h3("Bypassed pay and undeveloped intervals"),
+      ...(m.targets.length ? m.targets.map((t, k) => e(View, { key: `t${k}`, style: { marginBottom: 4 }, wrap: false }, e(Text, { style: [s.p, { fontWeight: 700 }] }, t.label), e(Text, { style: s.p }, t.items.length ? t.items.join("; ") + "." : "None identified."), e(Text, { style: s.small }, t.note))) : [e(Text, { style: s.p }, "No interval inventory was made for a subject well.")]),
+      ...claimsBy("hypothesis").map(x => e(Text, { key: `hy${x.n}`, style: [s.p, { color: c.amber }] }, `Hypothesis (claim ${x.n}): ${x.cl.statement}`))),
+    sec("petro", ...(m.petro.length ? [e(Text, { style: s.small }, "Log-derived estimates for the evaluated wells, not core measurements. Every parameter is listed with its source; none is assumed."), ...m.petro.map(petroBlock)]
+      : [note("Petrophysical interpretation", "No log interval was evaluated: no digital log was attached, and no scanned log was digitized with usable curves. Porosity, saturation, shale volume, lithology and net pay are therefore not stated.")])),
+    sec("hc", ...(m.hcIntervals.length ? [table([{ label: "Formation", w: "13%" }, { label: "Well", w: "12%" }, { label: "Interval (ft)", w: "13%" }, { label: "Thick (ft)", w: "8%" }, { label: "Mean φ", w: "8%" }, { label: "Mean Sw", w: "9%" }, { label: "Fluid evidence", w: "31%" }, { label: "Source", w: "6%" }],
+      m.hcIntervals.map(h => [h.formation, h.well, `${fmtNum(h.topFt)}–${fmtNum(h.baseFt)}`, fmtNum(h.thicknessFt), h.meanPorosity, h.meanSw, h.fluidEvidence, h.ref])), e(Text, { style: s.small }, "Contiguous intervals meeting the evaluation's stated pay cutoffs. An interval is hydrocarbon-bearing on the evidence only where fluid evidence (a test, show or production) is cited; otherwise it is a log indication.")]
+      : [note("Hydrocarbon-bearing intervals", m.petro.length ? "The log evaluations reported no interval meeting their pay cutoffs, or none had cutoffs to apply." : "No log interval was evaluated, so no hydrocarbon-bearing interval is identified from logs.")])),
+    sec("calcs", ...cards("calcs"), ...(m.volumesNote ? [note("Volumes in place", m.volumesNote)] : []),
+      ...(m.calculations.filter(x => !x.title.startsWith("Structure")).length ? [h3("Geological calculations"), ...m.calculations.filter(x => !x.title.startsWith("Structure")).map((x, k) => e(View, { key: `gc${k}`, style: s.box, wrap: false }, e(Text, { style: { fontSize: 9, fontWeight: 700 } }, x.title), ...x.lines.map((l, i) => e(Text, { key: i, style: s.p }, l)), e(Text, { style: s.ref }, `Source ${x.ref}`)))] : [])),
+    figSec("production", m.panels.production,
+      ...(m.production.leases.length ? [table([{ label: "Lease", w: "20%" }, { label: "Reported", w: "30%" }, { label: "Months", w: "15%" }, { label: "Cumulative oil (online)", w: "25%" }, { label: "Source", w: "10%" }], m.production.leases.map(x => [x.lease, x.span, String(x.months), x.cumulativeOil, x.ref]))] : []),
+      ...(m.production.declines.length ? [h3("Decline fits"), table([{ label: "Lease", w: "13%" }, { label: "Window", w: "20%" }, { label: "b", w: "7%" }, { label: "Decline", w: "11%" }, { label: "R²", w: "7%" }, { label: "Remaining to limit", w: "34%" }, { label: "Source", w: "8%" }], m.production.declines.map(x => [x.lease, x.window, x.b, x.currentDecline, x.rSquared, x.remaining, x.ref]))] : []),
+      ...(m.production.fields.length ? [h3("Field production"), table([{ label: "Field", w: "24%" }, { label: "Number", w: "12%" }, { label: "Discovered", w: "13%" }, { label: "Depth", w: "10%" }, { label: "Cumulative oil", w: "18%" }, { label: "As of", w: "13%" }, { label: "Source", w: "10%" }], m.production.fields.map(x => [x.name, x.number, x.discovery, x.depth, x.cumulativeOil, x.asOf, x.ref])), ...m.panels.fieldProduction.map(p => panel(p))] : []),
+      ...(cards("production").length ? [h3("Production forecasts"), ...cards("production")] : [])),
+    (() => { const items = m.engineering.filter(x => SECTION_GROUPS.recovery.includes(x.group));
+      return sec("recovery", ...(items.length ? [table([{ label: "Scenario", w: "30%" }, { label: "Classification", w: "18%" }, { label: "Result", w: "44%" }, { label: "Source", w: "8%" }], items.map(x => [x.title, x.classificationLabel, x.result ?? `Stopped: ${x.stop?.reason ?? ""}`, x.ref])), ...cards("recovery")]
+        : [note("Recovery scenarios", m.engineering.some(x => x.group === "volumetrics" || x.group === "legacy_oip") ? "No recovery or EOR calculation is in the evidence." : "No recovery scenario was calculated: recovery needs oil in place, which was not calculated from evidence.")])); })(),
+    sec("economics", ...(cards("economics").length ? [e(View, { style: [s.box, { backgroundColor: c.amberDim }], wrap: false }, e(Text, { style: { fontSize: 9, fontWeight: 700, color: c.amber } }, "Screening, not an appraisal"), e(Text, { style: s.p }, "Economic screening tests whether a development case could be worth further work under the stated assumptions. It is not a valuation, a fair-market appraisal or a reserves report; every assumption and its basis is listed.")), ...cards("economics")]
+      : [note("Economic screening", "No economic screening was run in this investigation.")])),
+    sec("interpretation", ...STANDING.map(([st, label, col]) => { const list = claimsBy(st); return list.length ? e(View, { key: st }, e(Text, { style: [s.h3, { color: col }] }, label), ...list.map(x => e(View, { key: x.n, style: { marginBottom: 5 }, wrap: false }, e(Text, { style: s.p }, `${x.n}. ${x.cl.statement}`), x.cl.reasoning ? e(Text, { style: s.small }, `Reasoning: ${x.cl.reasoning}`) : null, e(Text, { style: s.ref }, `${x.cl.basis}, ${x.cl.scope} · evidence ${x.cl.evidence.join(", ")}`)))) : null; }),
+      ...(f?.claims.length ? [] : [e(Text, { style: s.p }, "No claims were accepted.")])),
+    sec("development", m.recommendation ? e(View, {}, e(Text, { style: { fontSize: 11, fontWeight: 700, color: recColor, marginBottom: 4 } }, m.recommendation.label), e(Text, { style: s.p }, m.recommendation.reasoning), m.recommendation.restsOn.length ? e(Text, { style: s.small }, `Rests on claims ${m.recommendation.restsOn.join(", ")}.`) : null) : e(Text, { style: s.p }, "No recommendation was accepted."),
+      h3("Next steps"), ...(m.recommendation?.nextSteps.length ? bullets(m.recommendation.nextSteps, "n") : [e(Text, { style: s.p }, "None stated.")]),
+      ...(m.development.furtherResearch.length ? [h3("Further research"), ...bullets(m.development.furtherResearch, "r")] : []),
+      e(Text, { style: s.small }, `Candidate intervals are in section ${N("formations")}; data that would change this recommendation are in section ${N("requests")}.`)),
+    sec("requests", ...(m.dataRequests.length ? [table([{ label: "Item", w: "24%" }, { label: "From", w: "18%" }, { label: "Why", w: "27%" }, { label: "Would change", w: "31%" }], m.dataRequests.map(r => [r.item, r.from, r.why, r.wouldChange]))] : [e(Text, { style: s.p }, "The investigation recorded no targeted data request.")]),
+      ...(m.stoppedCalculations.length ? [h3("Calculations stopped for missing inputs"), table([{ label: "Calculation", w: "35%" }, { label: "Missing or invalid", w: "55%" }, { label: "Source", w: "10%" }], m.stoppedCalculations.map(x => [x.title, x.missing, x.ref]))] : [])),
+    sec("uncertainty", e(Text, { style: s.p }, m.risks.uncertainty || "No statement of uncertainty was accepted."), h3("Limitations"), ...bullets(m.risks.limitations, "l"),
+      ...(m.risks.gaps.length ? [h3("Evidence that could not be obtained"), ...bullets(m.risks.gaps, "g")] : []),
+      ...(m.risks.contradictions.length ? [h3("Contradictions"), ...bullets(m.risks.contradictions, "c")] : []),
+      ...(m.risks.openHypotheses.length ? [h3("Unresolved hypotheses"), ...bullets(m.risks.openHypotheses, "h")] : [])),
+    sec("sources", e(Text, { style: s.small }, "Every evidence item the investigation retrieved or calculated. Filings link to the Railroad Commission of Texas record; SHA-256 identifies the exact document retained."),
       ...m.sources.map(x => e(View, { key: x.id, style: { flexDirection: "row", borderBottomWidth: 0.4, borderColor: c.line, paddingVertical: 2.5 }, wrap: false }, e(Text, { style: { width: "7%", fontSize: 7 } }, x.id), e(Text, { style: { width: "10%", fontSize: 7, color: c.muted } }, x.kind),
         e(View, { style: { width: "83%" } }, x.url ? e(Link, { src: x.url, style: { fontSize: 7, color: c.teal } }, x.label) : e(Text, { style: { fontSize: 7 } }, x.label), x.locator || x.sha256 ? e(Text, { style: { fontSize: 6.3, color: c.muted } }, [x.locator, x.sha256 ? `SHA-256 ${x.sha256}` : null].filter(Boolean).join(" · ")) : null)))),
   ] as React.ReactNode[][]).flat());

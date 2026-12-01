@@ -53,6 +53,14 @@
 .calc { background: var(--wash); padding: 0.7rem 0.9rem; }
 .calc p { margin: 0.25rem 0; }
 .target { margin-bottom: 0.6rem; }
+.calcStopped { border-left: 3px solid var(--amber); }
+.calc .result { font-weight: 600; }
+.calc .table { background: #fff; }
+.assessment { border-left: 4px solid var(--ink); padding: 0.7rem 0.95rem; margin: 0.8rem 0; }
+.assessment p { margin: 0.25rem 0 0; }
+.partial { border-color: var(--amber); background: #FBF2E1; } .partial strong { color: var(--amber); }
+.complete { border-color: var(--green); background: #E9F2EA; } .complete strong { color: var(--green); }
+.petro { border-top: 1px solid var(--line); padding: 0.4rem 0 0.8rem; }
 .hyp { color: var(--amber); }
 .claim { border-top: 1px solid var(--line); padding: 0.55rem 0; }
 .claim p { margin: 0 0 0.2rem; }

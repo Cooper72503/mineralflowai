@@ -5,8 +5,12 @@
  * gate-checked claims; every figure is built from evidence (see figures.ts);
  * anything the evidence lacks is stated as unavailable with the reason.
  */
-import { completionDiagram, crossSection, formationColors, formationKey, locationMap, logPanel, offsetTestsChart, productionChart, regionalMap, stratColumn, structureMap, type LogEvalInput, type Panel, type RegionalMapInput, type StructureInput, type WellColumn, type WellPoint } from "./figures";
+import { completionDiagram, crossSection, digitizedPanel, formationColors, formationKey, locationMap, logPanel, offsetTestsChart, productionChart, regionalMap, regionalProfile, seriesChart, stratColumn, structureMap, type LogEvalInput, type Panel, type RegionalMapInput, type RegionalProfileInput, type StructureInput, type WellColumn, type WellPoint } from "./figures";
 import { matchFiledName } from "../../geology/regional/sources";
+import { parseLas } from "../../geology/ingest/las";
+import type { DigitizedCurveEvidence, FieldProductionSummary } from "../contracts";
+import { dataRequests, digitizedRows, engineeringItems, fmtNum, hydrocarbonRows, isDigitized, isFieldProduction, petroIntervals, summarizeAssessment, type Assessment, type AssessmentComponent, type DigitizedRow, type EngineeringItem, type HcRow, type PetroInterval, type RequestRow } from "./science";
+export type { Assessment, AssessmentComponent, DigitizedRow, EngineeringItem, HcRow, PetroInterval, RequestRow } from "./science";
 
 export interface Ev { id: string; tool: string; kind: string; summary: string; source: { label: string; url?: string; sha256?: string; locator?: string }; scope: { level: string; subject: string }; data: unknown; derivedFrom?: string[]; comparisonOnly?: boolean; assessment?: { relevance: string; reliability: string; reason: string } }
 export interface Claim { statement: string; basis: string; scope: string; standing?: "established" | "interpretation" | "hypothesis"; hypothesis?: string; quantities: { value: number; unit: string; evidence: string; path: string }[]; evidence: string[]; reasoning: string }
@@ -24,12 +28,53 @@ export interface ReportModel {
   calculations: { title: string; lines: string[]; ref: string }[];
   logs: { lines: string[]; refs: string[] };
   risks: { uncertainty: string; limitations: string[]; gaps: string[]; contradictions: string[]; openHypotheses: string[] };
-  panels: Record<"location" | "strat" | "xsec" | "completions" | "tests" | "production" | "logs", Panel> & { structures: Panel[]; regional: Panel[] };
+  panels: Record<"location" | "strat" | "xsec" | "completions" | "tests" | "production", Panel> & {
+    structures: Panel[]; regional: Panel[];
+    /** One panel per evaluated log interval. */
+    logs: Panel[];
+    /** One panel per digitized scan: drawn only when the scan's curves passed QC. */
+    digitized: Panel[];
+    /** Regional profiles from regional_cross_section evidence. */
+    regionalProfiles: Panel[];
+    fieldProduction: Panel[];
+    /** Charts of each engineering result's own series (forecasts, cash flows), keyed by its evidence id. */
+    series: Record<string, Panel[]>;
+  };
   /** Published regional surfaces at the subject, beside its filed tops. Regional estimates, never well measurements. */
   regional: { rows: RegionalRow[]; setting: string | null; checks: string[]; refs: string[] } | null;
+  /** Which assessment components the evidence completed; a partial investigation is labelled partial. */
+  assessment: Assessment;
+  /** Petrophysical interpretation, one entry per evaluated interval (evaluate_log_interval). */
+  petro: PetroInterval[];
+  hcIntervals: HcRow[];
+  digitized: DigitizedRow[];
+  /** Every reservoir-engineering result (EngineeringEvidence and the volumetric engine), in engineering order. */
+  engineering: EngineeringItem[];
+  /** Why no volumetric result exists, when none does. */
+  volumesNote: string | null;
+  production: { leases: { lease: string; span: string; months: number; cumulativeOil: string; ref: string }[]; declines: { lease: string; window: string; b: string; currentDecline: string; rSquared: string; remaining: string; ref: string }[]; fields: { name: string; number: string; discovery: string; depth: string; cumulativeOil: string; asOf: string; ref: string }[]; failures: string[] };
+  development: { furtherResearch: string[] };
+  dataRequests: RequestRow[];
+  /** Calculations that stopped, with what they lacked. */
+  stoppedCalculations: { title: string; missing: string; ref: string }[];
+  /** The report's sections, numbered once for both the website and the PDF. */
+  sections: { key: SectionKey; n: string; title: string }[];
   sources: { id: string; kind: string; label: string; url?: string; sha256?: string; locator?: string }[];
   provenance: string;
 }
+
+export type SectionKey = "executive" | "subject" | "setting" | "strat" | "structure" | "xsec" | "completions" | "logs" | "formations" | "petro" | "hc" | "calcs" | "production" | "recovery" | "economics" | "interpretation" | "development" | "requests" | "uncertainty" | "sources";
+const SECTION_TITLES: [SectionKey, string][] = [
+  ["executive", "Executive assessment"], ["subject", "Subject well overview"], ["setting", "Geological setting"], ["strat", "Stratigraphic column"], ["structure", "Structural maps"],
+  ["xsec", "Cross-sections"], ["completions", "Completions and tests"], ["logs", "Well-log panels"], ["formations", "Formation assessments"], ["petro", "Petrophysical interpretation"],
+  ["hc", "Hydrocarbon-bearing intervals"], ["calcs", "Reservoir calculations"], ["production", "Production analysis"], ["recovery", "Recovery scenarios"], ["economics", "Economic screening"],
+  ["interpretation", "Geological interpretation"], ["development", "Development recommendations"], ["requests", "Data requests"], ["uncertainty", "Uncertainty and limitations"], ["sources", "Evidence references"],
+];
+/** Groups shown in each section; every engineering result appears exactly once. */
+export const SECTION_GROUPS: Record<"calcs" | "production" | "recovery" | "economics", EngineeringItem["group"][]> = {
+  calcs: ["acreage", "thickness", "volumetrics", "legacy_oip", "depletion", "material_balance"], production: ["forecast"], recovery: ["recovery", "eor"], economics: ["economics", "sensitivity"],
+};
+export const sectionNumber = (m: Pick<ReportModel, "sections">, key: SectionKey) => m.sections.find(s => s.key === key)?.n ?? "";
 
 export interface RegionalRow { formation: string; basin: string; mappedTopSubseaFt: number | null; status: string; depthBelowGroundFt: number | null; thicknessFt: number | null; dip: string | null; filedTvdFt: number | null; filedSubseaFt: number | null; differenceFt: number | null; match: "exact" | "interpretive" | null; validated: string; published: string; ref: string }
 const fmtApi = (a: string) => a.replace(/^42(\d{3})(\d{5})$/, "42-$1-$2");
@@ -130,14 +175,11 @@ export function buildReport(inv: InvestigationInput): ReportModel {
   const tr = latest("analyze_test_rates"); if (tr) { const d = tr.data as { tests: number; medianWaterCut: number | null; stats: Record<string, { n: number; rho: number | null; significantAt95: boolean | null }> }; calculations.push({ title: "Test rates against structure", ref: tr.id, lines: [`${d.tests} initial-potential tests; median water cut ${d.medianWaterCut !== null ? `${Math.round(d.medianWaterCut * 100)}%` : "n/a"}.`, ...Object.entries(d.stats).map(([k, v]) => `${k.replace(/([A-Z])/g, " $1").toLowerCase()}: rho ${v.rho ?? "n/a"} (n ${v.n})${v.significantAt95 ? ", significant at 95%" : v.rho !== null ? ", not significant" : ""}.`)] }); }
   for (const e of byTool("reconcile_formation_picks")) calculations.push({ title: "Formation pick reconciliation", ref: e.id, lines: [e.summary + "."] });
   for (const e of byTool("classify_edge_wells")) calculations.push({ title: "Field edges on structure", ref: e.id, lines: [e.summary + "."] });
-  for (const e of fits) { const d = e.data as { fit: { b: number; currentAnnualDeclinePct: number; rSquared: number }; forecast: { forecastRemaining: number }; window: { from: string; to: string } }; calculations.push({ title: `Decline · ${e.scope.subject}`, ref: e.id, lines: [`Arps b ${d.fit.b.toFixed(2)}, current decline ${d.fit.currentAnnualDeclinePct.toFixed(1)}%/yr, R² ${d.fit.rSquared.toFixed(2)} (${d.window.from} to ${d.window.to}).`, `Technical remaining volume to 150 bbl/month: ${n0(d.forecast.forecastRemaining)} bbl (lease-level; not reserves).`] }); }
+  // Decline fits, log evaluations and oil in place are reported in their own sections (production, petrophysics, reservoir calculations).
   const logEvals = byTool("evaluate_log_interval");
-  for (const e of logEvals) { const d = e.data as LogEvalInput & { samples: { evaluated: number; badHole: number; withoutDensity: number }; netPay: { netFt?: number; netToGross?: number; netPorosity?: number; netSw?: number | null; stopped?: string } | null };
-    calculations.push({ title: `Log evaluation · ${d.interval.formation} ${n0(d.interval.topFt)}–${n0(d.interval.baseFt)} ft`, ref: e.id, lines: [`${d.samples.evaluated} samples from ${d.log.file}${d.samples.badHole ? `; ${d.samples.badHole} bad-hole samples excluded` : ""}${d.samples.withoutDensity ? `; ${d.samples.withoutDensity} without density` : ""}.`,
-      `Porosity mean ${d.porosity.mean ?? "—"}${d.waterSaturation?.mean != null ? `; water saturation mean ${d.waterSaturation.mean}` : "; saturation not computed"}.`,
-      d.netPay ? (d.netPay.netFt !== undefined ? `Net pay ${d.netPay.netFt} ft (net-to-gross ${d.netPay.netToGross}; net porosity ${d.netPay.netPorosity}${d.netPay.netSw != null ? `; net Sw ${d.netPay.netSw}` : ""}).` : `Net pay not computed: ${d.netPay.stopped}`) : "No pay cutoffs were supplied, so net pay was not computed.", ...d.flags] }); }
-  const oip = byTool("oil_in_place"); for (const e of oip) calculations.push({ title: "Oil in place", ref: e.id, lines: [e.summary + "."] });
-  if (!oip.length) calculations.push({ title: "Oil in place", ref: "—", lines: [logEvals.length ? "Not calculated: the log evaluation gives porosity, saturation and net pay at one well, but oil in place also needs the reservoir's area and formation volume factor from evidence, and MineralFlow does not assume them." : "Not calculated: no porosity, water saturation or net pay was obtained for these reservoirs, and MineralFlow does not assume them."] });
+  const engineering = engineeringItems(ev);
+  const hasVolumes = engineering.some(x => x.group === "volumetrics" || x.group === "legacy_oip");
+  const volumesNote = hasVolumes ? null : logEvals.length ? "Oil in place was not calculated: the log evaluation gives porosity, saturation and net pay at the evaluated wells, but oil in place also needs the reservoir's area and formation volume factor from evidence, and MineralFlow does not assume them." : "Oil in place was not calculated: no porosity, water saturation or net pay was obtained for these reservoirs, and MineralFlow does not assume them.";
 
   const targets: ReportModel["targets"] = S ? [
     { label: "Behind pipe (penetrated, not perforated)", items: S.behindPipeCandidates.map(c => `${c.formation} at ${n0(c.subjectTopFt)} ft — oil on test in ${c.wellsWithOilOnTest} offsets, ${c.wellsWithIsolatedOilTest ?? 0} isolated`), note: "Candidates, not proven pay; logs must confirm porosity and saturation." },
@@ -207,6 +249,108 @@ export function buildReport(inv: InvestigationInput): ReportModel {
   const mapPick = [...regionalRows.filter(r => r.match && r.status === "interpolated"), ...regionalRows.filter(r => !r.match && r.status === "interpolated")].slice(0, 2);
   const regionalPanels = mapPick.map(r => { const e = regionalLatest.get(`${r.basin}|${r.formation}`)!; return regionalMap(e.data as RegionalData, e.id, [...loc.values()], subjectApi); });
 
+  // ── Petrophysics, digitized scans and log panels ──
+  const evById = new Map(ev.map(e => [e.id, e]));
+  const petro = petroIntervals(ev), hcIntervals = hydrocarbonRows(ev), digRows = digitizedRows(ev);
+  const digEv = ev.filter(e => isDigitized(e.data));
+  const logPanels: Panel[] = logEvals.length ? logEvals.map((e, k) => {
+    const d = e.data as LogEvalInput, id = `logs-${k + 1}`;
+    const scans = (e.derivedFrom ?? []).map(x => evById.get(x)).filter((x): x is Ev => !!x && isDigitized(x.data));
+    const failed = scans.filter(x => !(x.data as DigitizedCurveEvidence).usable);
+    if (d.log.digitized && failed.length) return { kind: "unavailable" as const, id, title: `Log evaluation · ${d.interval.formation} ${n0(d.interval.topFt)}–${n0(d.interval.baseFt)} ft`, reason: `The curves came from a digitized scan (${failed.map(x => x.id).join(", ")}) that did not pass quality control, so they are not drawn. Source ${e.id}.` };
+    return logPanel(d, e.id, id);
+  }) : [{ kind: "unavailable" as const, id: "logs", title: "Petrophysical log panels", reason: `No digital log was attached and evaluated, so no log panel is drawn. ${logLines.join(" ")} Scanned logs are images; curves are drawn from them only when the digitizer's quality checks pass.` }];
+  const digitizedPanels = digEv.map((e, k) => {
+    const d = e.data as DigitizedCurveEvidence;
+    let values: { depthFt: number[]; curves: Record<string, number[]> } | null = null;
+    if (d.usable && d.lasText) {
+      const las = parseLas(d.lasText);
+      if (!las.errors.length && las.rows.length) { const toFt = las.depthUnit === "m" ? 3.28084 : 1; values = { depthFt: las.rows.map(r => r[0] * toFt), curves: Object.fromEntries(las.curves.slice(1).map((c, j) => [c.mnemonic.toUpperCase(), las.rows.map(r => r[j + 1])])) }; }
+    }
+    return digitizedPanel(d, values, e.id, `digitized-${k + 1}`);
+  });
+
+  // ── Regional profiles along published surfaces ──
+  const projectKm = (g: RegionalProfileInput) => {
+    if (!subjectLoc) return null;
+    const kx = 111.32 * Math.cos((g.from.lat * Math.PI) / 180), ky = 110.57, ax = (g.to.lng - g.from.lng) * kx, ay = (g.to.lat - g.from.lat) * ky, px = (subjectLoc.lng - g.from.lng) * kx, py = (subjectLoc.lat - g.from.lat) * ky, L2 = ax * ax + ay * ay;
+    if (!L2) return null; const t = (px * ax + py * ay) / L2, off = Math.abs(px * ay - py * ax) / Math.sqrt(L2);
+    return t >= 0 && t <= 1 && off <= 1.5 ? Math.round(t * Math.sqrt(L2) * 100) / 100 : null;
+  };
+  const regionalProfiles = byTool("regional_cross_section").map((e, k) => regionalProfile(e.data as RegionalProfileInput, e.id, projectKm(e.data as RegionalProfileInput), `regional-profile-${k + 1}`));
+
+  // ── Production analysis ──
+  const leaseRows = byTool("get_lease_production").filter(e => e.kind === "record").map(e => { const d = e.data as { lease: string; firstMonth?: string; lastMonth?: string; reportedMonths?: number; cumulativeOilBbl?: number; monthly: unknown[] }; return { lease: d.lease, span: d.firstMonth && d.lastMonth ? `${d.firstMonth} to ${d.lastMonth}` : "—", months: d.reportedMonths ?? d.monthly.length, cumulativeOil: d.cumulativeOilBbl != null ? `${n0(d.cumulativeOilBbl)} bbl` : "—", ref: e.id }; });
+  const declineRows = fits.map(e => { const d = e.data as { lease?: string; fit: { b: number; currentAnnualDeclinePct: number; rSquared: number }; forecast: { forecastRemaining: number; terminalRateBblPerMonth?: number }; window: { from: string; to: string } };
+    return { lease: d.lease ?? e.scope.subject, window: `${d.window.from} to ${d.window.to}`, b: d.fit.b.toFixed(2), currentDecline: `${d.fit.currentAnnualDeclinePct.toFixed(1)}%/yr`, rSquared: d.fit.rSquared.toFixed(2), remaining: `${n0(d.forecast.forecastRemaining)} bbl to ${d.forecast.terminalRateBblPerMonth ?? 150} bbl/month (forecast, lease-level; not reserves)`, ref: e.id }; });
+  const fieldEv = ev.filter(e => isFieldProduction(e.data));
+  const fieldRows = fieldEv.map(e => { const d = e.data as FieldProductionSummary; return { name: d.fieldName, number: d.fieldNo, discovery: d.discoveryDate ?? "—", depth: d.depthFt != null ? `${n0(d.depthFt)} ft` : "—", cumulativeOil: d.cumulativeOilBbl != null ? `${n0(d.cumulativeOilBbl)} bbl` : "—", asOf: d.asOf ?? "—", ref: e.id }; });
+  const fieldPanels = fieldEv.map((e, k) => { const d = e.data as FieldProductionSummary; return seriesChart(`field-production-${k + 1}`, `Field production · ${d.fieldName}`, [{ name: "Annual oil", unit: "bbl/yr", points: d.annual.filter(a => a.oilBbl !== null).map(a => [String(a.year), a.oilBbl!] as [string, number]) }],
+    `Annual oil of the whole field (TRRC field ${d.fieldNo}) as listed in ${d.source.dataset} (${d.source.file}); field totals, not the subject's lease or well.${d.cumulativeOilBbl != null ? ` Cumulative ${n0(d.cumulativeOilBbl)} bbl${d.asOf ? ` as of ${d.asOf}` : ""}.` : ""} Source ${e.id}.`, true); });
+  const seriesPanels: Record<string, Panel[]> = {};
+  for (const x of engineering.filter(y => y.series.length)) { const units = [...new Set(x.series.map(s => s.unit))]; seriesPanels[x.ref] = units.map((u, k) => seriesChart(`series-${x.ref}-${k + 1}`, `${x.title}${units.length > 1 ? ` (${u})` : ""}`, x.series.filter(s => s.unit === u), `Series as the calculation recorded them (${x.classificationLabel.toLowerCase()}; ${x.subject}). Source ${x.ref}.`)); }
+
+  // ── Stopped calculations and data requests ──
+  const stoppedCalculations = [
+    ...engineering.filter(x => x.stop).map(x => ({ title: x.title, missing: x.stop!.missing.length ? x.stop!.missing.join("; ") : x.stop!.reason, ref: x.ref })),
+    ...petro.filter(p => p.netPay.startsWith("Not computed")).map(p => ({ title: `Net pay · ${p.title}`, missing: p.netPay.replace(/^Not computed:\s*/, ""), ref: p.ref })),
+  ];
+
+  // ── Assessment components: what the evidence completed ──
+  const records = byTool("get_completion_records").filter(e => e.kind === "record");
+  const subjCol = subjectApi ? cols.get(subjectApi) : undefined;
+  const inGroups = (gs: EngineeringItem["group"][]) => engineering.filter(x => gs.includes(x.group));
+  const resolved = hyps.filter(h => { const u = [...entries].reverse().find(x => x.type === "hypothesis_update" && x.id === h.id); return u && u.status !== "unresolved"; });
+  const petroSw = petro.filter(p => p.stats.some(s => s.property.startsWith("Water") && s.mean !== "—"));
+  const hcFluid = hcIntervals.filter(h => !h.fluidEvidence.startsWith("None cited"));
+  const oilTests = testRows.filter(t => (t.oil ?? 0) > 0);
+  const vol = inGroups(["volumetrics", "legacy_oip"]), volCalc = vol.filter(x => x.status === "calculated"), sizing = inGroups(["acreage", "thickness"]).filter(x => x.status === "calculated");
+  const recov = inGroups(["recovery", "eor"]), recovCalc = recov.filter(x => x.status === "calculated"), depl = inGroups(["depletion"]).filter(x => x.status === "calculated");
+  const econ = inGroups(["economics", "sensitivity"]), econCalc = econ.filter(x => x.status === "calculated");
+  const C = (key: string, name: string, status: AssessmentComponent["status"], detail: string, refs: string[]): AssessmentComponent => ({ key, name, status, detail, refs: [...new Set(refs.filter(Boolean))].slice(0, 12) });
+  const components: AssessmentComponent[] = [
+    regionalRows.length && sd ? C("setting", "Geological setting", "completed", `${sd.subBasin ?? "Outside the mapped sub-basins"}; ${regionalRows.length} published surface${regionalRows.length > 1 ? "s" : ""} at the subject.`, [settingEv?.id ?? "", ...regionalRows.map(r => r.ref)])
+      : regionalRows.length || sd ? C("setting", "Geological setting", "partial", regionalRows.length ? "Published surfaces read; no setting record (sub-basin, faults)." : "Setting recorded; no published surface covers the subject.", [settingEv?.id ?? "", ...regionalRows.map(r => r.ref)])
+      : C("setting", "Geological setting", "not_completed", "No published regional surface or setting was retrieved.", []),
+    !subjectApi ? (records.some(e => (e.data as { formationTops?: unknown[] }).formationTops?.length) ? C("formations", "Formations penetrated", "completed", `Filed tops in ${[...cols.values()].filter(c => c.tops.length).length} wells.`, records.map(e => e.id)) : C("formations", "Formations penetrated", "not_completed", "No filed formation tops were retrieved.", []))
+      : ownFiled ? C("formations", "Formations penetrated", "completed", `${ownFiled.tops.length} tops filed on the subject's completion report.`, ownFiled.evidence)
+      : stratCol.length ? C("formations", "Formations penetrated", "partial", `No tops filed for the subject; column composed from ${pool.length} offsets.`, pool.flatMap(c => c.evidence))
+      : C("formations", "Formations penetrated", "not_completed", "No formation tops are identifiable for the subject or its offsets.", []),
+    structures.size ? C("structure", "Structure", "completed", `${structures.size} surface fit${structures.size > 1 ? "s" : ""} to filed tops.`, [...structures.values()].map(e => e.id))
+      : regionalRows.length ? C("structure", "Structure", "partial", "Published regional surfaces only; no surface was fitted to filed tops.", regionalRows.map(r => r.ref))
+      : C("structure", "Structure", "not_completed", "Fewer than three located wells share a filed top, and no published surface covers the subject.", []),
+    !subjectApi ? (records.length ? C("completions", "Completions and tests", "completed", `${records.length} completion filings read.`, records.map(e => e.id)) : C("completions", "Completions and tests", "not_completed", "No completion filing was retrieved.", []))
+      : subjCol && !subjCol.correlatedFrom && subjCol.evidence.length ? C("completions", "Completions and tests", "completed", `${subjCol.evidence.length} subject filing${subjCol.evidence.length > 1 ? "s" : ""}; ${subjCol.perforations.length} perforated interval${subjCol.perforations.length === 1 ? "" : "s"}; ${records.length} filings in all.`, subjCol.evidence)
+      : records.length ? C("completions", "Completions and tests", "partial", `Offset filings only (${records.length}); the subject has no electronic completion record.`, records.map(e => e.id))
+      : C("completions", "Completions and tests", "not_completed", "No completion filing was retrieved.", []),
+    petroSw.length ? C("rock", "Rock quality (petrophysics)", "completed", `${petro.length} interval${petro.length > 1 ? "s" : ""} evaluated; saturation computed in ${petroSw.length}.`, petro.map(p => p.ref))
+      : petro.length || digRows.some(r => r.usable) ? C("rock", "Rock quality (petrophysics)", "partial", petro.length ? "Porosity evaluated; water saturation not computed." : "Digitized curves passed QC but no interval was evaluated.", [...petro.map(p => p.ref), ...digRows.map(r => r.ref)])
+      : C("rock", "Rock quality (petrophysics)", "not_completed", "No digital or usable digitized log was evaluated.", []),
+    hcFluid.length ? C("hydrocarbons", "Hydrocarbon-bearing intervals", "completed", `${hcFluid.length} log interval${hcFluid.length > 1 ? "s" : ""} with fluid evidence.`, hcFluid.map(h => h.ref))
+      : hcIntervals.length || oilTests.length ? C("hydrocarbons", "Hydrocarbon-bearing intervals", "partial", hcIntervals.length ? "Log indications without fluid evidence." : `Oil on ${oilTests.length} offset initial-potential test${oilTests.length > 1 ? "s" : ""}; not tied to evaluated log intervals.`, hcIntervals.map(h => h.ref))
+      : C("hydrocarbons", "Hydrocarbon-bearing intervals", "not_completed", "No log interval or test establishes hydrocarbons.", []),
+    S ? C("overlooked", "Bypassed and undeveloped intervals", "completed", `${S.behindPipeCandidates.length} behind-pipe, ${S.deeperUndevelopedCandidates.length} deeper and ${S.unconfirmedCandidates.length} unconfirmed candidates inventoried.`, [inventory?.id ?? ""])
+      : inventory ? C("overlooked", "Bypassed and undeveloped intervals", "partial", "Field inventory without a subject well.", [inventory.id])
+      : C("overlooked", "Bypassed and undeveloped intervals", "not_completed", "No interval inventory was made.", []),
+    leases.some(l => l.monthly.length) || fieldEv.length ? C("production", "Production history", "completed", [leases.length ? `${leases.length} lease histor${leases.length > 1 ? "ies" : "y"}` : "", fits.length ? `${fits.length} decline fit${fits.length > 1 ? "s" : ""}` : "", fieldEv.length ? `${fieldEv.length} field summar${fieldEv.length > 1 ? "ies" : "y"}` : ""].filter(Boolean).join("; ") + ".", [...leases.map(l => l.evidence), ...fits.map(e => e.id), ...fieldEv.map(e => e.id)])
+      : C("production", "Production history", "not_completed", failed.length ? `TRRC production could not be read for ${[...new Set(failed)].join(", ")}.` : "No lease or field production was retrieved.", []),
+    volCalc.length ? C("volumes", "Volumes in place", "completed", `${volCalc.length} volumetric result${volCalc.length > 1 ? "s" : ""} (in place).`, volCalc.map(x => x.ref))
+      : vol.length || sizing.length ? C("volumes", "Volumes in place", "partial", vol.length ? `Volumetric calculation stopped: ${vol[0].stop?.reason ?? "inputs missing"}` : "Area or net pay calculated; oil in place not calculated.", [...vol, ...sizing].map(x => x.ref))
+      : C("volumes", "Volumes in place", "not_completed", volumesNote ?? "Oil in place was not calculated.", []),
+    recovCalc.length ? C("recovery", "Recovery", "completed", `${recovCalc.length} recovery or EOR result${recovCalc.length > 1 ? "s" : ""}.`, recovCalc.map(x => x.ref))
+      : recov.length || depl.length || fits.length ? C("recovery", "Recovery", "partial", [recov.length ? "recovery calculation stopped" : "", depl.length ? "historical recovery factor only" : "", fits.length ? "lease decline forecast only" : ""].filter(Boolean).join("; ") + ".", [...recov, ...depl].map(x => x.ref).concat(fits.map(e => e.id)))
+      : C("recovery", "Recovery", "not_completed", "No recovery, EOR or decline calculation was made.", []),
+    econCalc.some(x => x.group === "economics") ? C("economics", "Economic screening", "completed", `${econCalc.length} screening result${econCalc.length > 1 ? "s" : ""}.`, econCalc.map(x => x.ref))
+      : econ.length ? C("economics", "Economic screening", "partial", econ.some(x => x.stop) ? "Economic calculation stopped for missing inputs." : "Sensitivity only.", econ.map(x => x.ref))
+      : C("economics", "Economic screening", "not_completed", "No economic screening was run.", []),
+    hyps.length >= 2 && resolved.length >= 2 ? C("interpretations", "Competing interpretations", "completed", `${hyps.length} hypotheses recorded; ${resolved.length} resolved by evidence.`, [])
+      : hyps.length ? C("interpretations", "Competing interpretations", "partial", `${hyps.length} hypothes${hyps.length > 1 ? "es" : "is"} recorded; ${resolved.length} resolved.`, [])
+      : C("interpretations", "Competing interpretations", "not_completed", "No competing hypotheses were recorded.", []),
+    rec ? C("recommendation", "Recommendation", "completed", `${rec.label}${rec.restsOn.length ? `, resting on claims ${rec.restsOn.join(", ")}` : ""}.`, [])
+      : C("recommendation", "Recommendation", "not_completed", "No recommendation was accepted.", []),
+  ];
+  const assessment = summarizeAssessment(components, (f as unknown as { components?: unknown } | null)?.components);
+
   const panels = {
     location: locationMap(subjectLoc, [...loc.values()].filter(w => w.api10 !== subjectApi && (!subjectLoc || miles(w, subjectLoc) <= 2.5)), new Set(cols.keys()), refsOf([look?.id ?? "", ...byTool("find_nearby_wells").map(e => e.id)])),
     strat: stratColumn(stratCol, stratRef, colors, recorded, refsOf([...new Set(pool.flatMap(c => c.evidence)), ownFiled ? ownFiled.evidence.join(", ") : ""])),
@@ -214,10 +358,12 @@ export function buildReport(inv: InvestigationInput): ReportModel {
     completions: completionDiagram([...withDist.filter(c => c.isSubject), ...nearest].slice(0, 9), colors, [...new Set([...withDist.filter(c => c.isSubject), ...nearest].slice(0, 9).flatMap(c => c.evidence))]),
     tests: offsetTestsChart(testRows, [...new Set(nearest.filter(c => c.test).flatMap(c => c.evidence))].slice(0, 20)),
     production: productionChart(leases, [...new Set(failed)]),
-    logs: logEvals.length ? logPanel(logEvals[0].data as LogEvalInput, logEvals[0].id) : { kind: "unavailable" as const, id: "logs", title: "Petrophysical log panels", reason: `No digital log was attached and evaluated, so no log panel is drawn. ${logLines.join(" ")} Scanned logs are images; MineralFlow does not digitize curves from them.` },
+    logs: logPanels, digitized: digitizedPanels, regionalProfiles, fieldProduction: fieldPanels, series: seriesPanels,
     structures: [...structures.values()].map(e => structureMap(e.data as StructureInput, e.id, subjectLoc)),
     regional: regionalPanels,
   };
+  metrics.splice(1, 0, { label: "Assessment", value: assessment.partial ? "Partial" : "All components", note: `${assessment.completed} of ${assessment.total} components completed` });
+  const sections = SECTION_TITLES.map(([key, title], k) => ({ key, n: String(k + 1).padStart(2, "0"), title: key === "subject" && !subjectApi ? "Location" : title }));
 
   const sources = ev.map(e => ({ id: e.id, kind: e.kind, label: e.source.label, url: e.source.url, sha256: e.source.sha256, locator: e.source.locator }));
   return {
@@ -225,7 +371,9 @@ export function buildReport(inv: InvestigationInput): ReportModel {
     subtitle: [inv.request.api10 ? `API ${fmtApi(inv.request.api10)}` : null, L?.associations[0]?.field ?? inv.request.field, L?.associations[0]?.county ? `${L.associations[0].county} County, Texas` : inv.request.county ? `${inv.request.county} County, Texas` : null].filter(Boolean).join(" · "),
     preparedAt: inv.finishedAt ?? new Date().toISOString(), recommendation: rec, finding: f, metrics, subject, formations, targets, calculations, logs: { lines: logLines, refs: [...byTool("find_scanned_logs"), ...byTool("check_trrc_well_logs"), ...headers].map(e => e.id) },
     risks: { uncertainty: f?.uncertainty ?? "", limitations: f?.limitations ?? [], gaps: entries.filter(x => x.type === "gap").map(g => `${g.missing}. ${g.effect}`), contradictions: entries.filter(x => x.type === "contradiction").map(c => `${c.description} Resolution: ${c.resolution}`), openHypotheses },
-    panels, regional, sources,
+    panels, regional, sources, assessment, petro, hcIntervals, digitized: digRows, engineering, volumesNote,
+    production: { leases: leaseRows, declines: declineRows, fields: fieldRows, failures: [...new Set(failed)] },
+    development: { furtherResearch: f?.furtherResearch ?? [] }, dataRequests: dataRequests(entries), stoppedCalculations, sections,
     provenance: `Prepared by the MineralFlow Brain (${inv.model ?? "model not recorded"}) in ${inv.turns} reasoning turns from ${ev.length} evidence items. Every statement is a claim that passed MineralFlow's evidence gates or a direct reading of retrieved evidence; every figure is drawn from that evidence. This is a geological screening report, not a reserves report, an appraisal or a title opinion. Professional review is required before any decision.`,
   };
 }
