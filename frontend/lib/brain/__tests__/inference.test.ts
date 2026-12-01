@@ -157,3 +157,15 @@ describe("choosing the backend by configuration", () => {
     expect(() => reasoningModelFromEnv({})).toThrow(/self-hosted, openai or anthropic/);
   });
 });
+
+describe("strict tool schemas for OpenAI-compatible servers", () => {
+  it("makes optional arguments required-but-nullable, and drops the nulls from replies", async () => {
+    const { strictSchema, dropNulls } = await import("../inference/openai-compatible");
+    const s = strictSchema({ type: "object", properties: { a: { type: "string" }, b: { type: "number" }, c: { type: "object", properties: { d: { type: "string", enum: ["x", "y"] } }, required: [] } }, required: ["a"], additionalProperties: false }) as { required: string[]; properties: Record<string, { type: unknown; properties?: Record<string, { type: unknown; enum?: unknown[] }> }> };
+    expect(s.required).toEqual(["a", "b", "c"]);
+    expect(s.properties.a.type).toBe("string");
+    expect(s.properties.b.type).toEqual(["number", "null"]);
+    expect(s.properties.c.properties!.d).toMatchObject({ type: ["string", "null"], enum: ["x", "y", null] });
+    expect(dropNulls({ a: "x", b: null, c: { d: null, e: [1, null] } })).toEqual({ a: "x", c: { e: [1, null] } });
+  });
+});

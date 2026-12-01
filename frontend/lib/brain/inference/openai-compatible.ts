@@ -13,6 +13,29 @@
  * argument set against the tool schema before running anything.
  */
 import type { ModelReply, ModelRequest, ReasoningModel, ToolCall, Turn } from "./types";
+import type { JsonSchema } from "../schema";
+
+/**
+ * OpenAI strict mode needs every property listed as required and no additional properties. MineralFlow's tool
+ * schemas may leave arguments optional, so for strict servers each optional property becomes required but
+ * nullable; the nulls are dropped again when the reply is read (dropNulls), before MineralFlow validates it.
+ */
+export function strictSchema(s: JsonSchema): Record<string, unknown> {
+  if (s.type === "object" && s.properties) {
+    const req = new Set(s.required ?? []);
+    return { ...s, additionalProperties: false, required: Object.keys(s.properties),
+      properties: Object.fromEntries(Object.entries(s.properties).map(([k, v]) => [k, req.has(k) ? strictSchema(v) : nullable(strictSchema(v))])) };
+  }
+  if (s.type === "array" && s.items) return { ...s, items: strictSchema(s.items) };
+  return { ...s };
+}
+const nullable = (v: Record<string, unknown>) => (typeof v.type === "string" ? { ...v, type: [v.type, "null"], ...(Array.isArray(v.enum) ? { enum: [...v.enum, null] } : {}) } : { anyOf: [v, { type: "null" }] });
+/** Remove null-valued properties (what strict mode sends for an omitted optional argument). */
+export function dropNulls(x: unknown): unknown {
+  if (Array.isArray(x)) return x.map(dropNulls);
+  if (x && typeof x === "object") return Object.fromEntries(Object.entries(x as Record<string, unknown>).filter(([, v]) => v !== null).map(([k, v]) => [k, dropNulls(v)]));
+  return x;
+}
 
 export interface OpenAICompatibleOptions {
   /** Recorded in the audit, e.g. "openai" or "self-hosted". */
@@ -58,8 +81,8 @@ export function fromChatChoice(choice: ChatChoice, usage: { prompt_tokens?: numb
   const m = choice.message ?? {};
   const toolCalls: ToolCall[] = (m.tool_calls ?? []).map((c, i) => {
     const name = c.function?.name ?? "", raw = c.function?.arguments, id = c.id || `call_${i + 1}`;
-    if (raw && typeof raw === "object") return { id, name, input: raw };
-    try { return { id, name, input: JSON.parse(raw || "{}") }; }
+    if (raw && typeof raw === "object") return { id, name, input: dropNulls(raw) };
+    try { return { id, name, input: dropNulls(JSON.parse(raw || "{}")) }; }
     catch { return { id, name, input: null, inputError: `The arguments were not valid JSON: ${String(raw).slice(0, 200)}` }; }
   });
   const reasoning = [m.reasoning_content, m.reasoning].filter((r): r is string => typeof r === "string" && !!r.trim());
@@ -80,7 +103,7 @@ export function openAICompatibleModel(o: OpenAICompatibleOptions): ReasoningMode
       const body = {
         model: o.model,
         messages: toChatMessages(req.system, req.turns),
-        tools: req.tools.map(t => ({ type: "function", function: { name: t.name, description: t.description, parameters: t.parameters, ...(o.strictTools ? { strict: true } : {}) } })),
+        tools: req.tools.map(t => ({ type: "function", function: { name: t.name, description: t.description, parameters: o.strictTools ? strictSchema(t.parameters) : t.parameters, ...(o.strictTools ? { strict: true } : {}) } })),
         tool_choice: "auto",
         [o.maxTokensField ?? "max_completion_tokens"]: req.maxOutputTokens,
         ...o.extraBody,
