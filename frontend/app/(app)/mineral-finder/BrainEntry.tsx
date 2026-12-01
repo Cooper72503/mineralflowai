@@ -2,15 +2,20 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useApiFetch } from "@/lib/trrc/use-api-fetch";
+import { MAX_RADIUS_MILES, OBJECTIVE_MAX, RRC_DISTRICTS, subjectRequest, type SubjectInput } from "@/lib/brain/requests";
 import styles from "./finder.module.css";
 import b from "./brain.module.css";
 
 /**
  * The Mineral Finder's entry points: screen for opportunities (the existing
- * screening engine, unchanged), or start a deep geological investigation of a
- * well, a field, or a field's overlooked opportunities by the MineralFlow Brain.
+ * screening engine, unchanged), or start a deep geological investigation by the
+ * MineralFlow Brain: of a subject named by what the user has (an API number, an
+ * RRC lease or a location) with their objective, of a field, or of a field's
+ * overlooked opportunities.
  */
-type Tab = "discover" | "well" | "field";
+type Tab = "discover" | "subject" | "field";
+type Subject = "api" | "lease" | "location";
+const SUBJECTS: [Subject, string][] = [["api", "API number"], ["lease", "RRC lease"], ["location", "Location"]];
 type Item = { id: string; kind: string; title: string; status: string; stage: string; turns: number; cost_usd: number; outcome: string | null; created_at: string; recommendation: string | null };
 export const RECOMMENDATION: Record<string, [string, string]> = { pursue: ["Pursue", b.green], investigate_further: ["Investigate further", b.yellow], reject: ["Reject", b.red], not_applicable: ["Research finding", b.grey] };
 export const STATUS: Record<string, [string, string]> = { queued: ["Queued", b.blue], running: ["In progress", b.blue], complete: ["Complete", b.green], failed: ["Ended without a finding", b.red] };
@@ -66,19 +71,30 @@ export default function BrainEntry({ screening }: { screening: React.ReactNode }
   const [state, setState] = useState<{ enabled: boolean; operator: boolean; data: Item[] } | null>(null);
   const [api, setApi] = useState(""), [question, setQuestion] = useState("");
   const [field, setField] = useState(""), [county, setCounty] = useState(""), [formation, setFormation] = useState("");
+  const [subject, setSubject] = useState<Subject>("api"), [objective, setObjective] = useState(""), [invalid, setInvalid] = useState<string | null>(null);
+  const [district, setDistrict] = useState("8A"), [lease, setLease] = useState(""), [leaseType, setLeaseType] = useState<"oil" | "gas">("oil");
+  const [lat, setLat] = useState(""), [lng, setLng] = useState(""), [radius, setRadius] = useState("1");
   const [logs, setLogs] = useState<Attached[]>([]);
   const logsBody = logs.length ? { logs: logs.map(l => ({ sha256: l.sha256, name: l.name })) } : {};
   const { start, busy, error } = useStartInvestigation();
   useEffect(() => { let gone = false; apiFetch("/api/brain/investigations").then(r => r.json()).then(j => { if (!gone) setState(j); }).catch(() => { if (!gone) setState({ enabled: false, operator: false, data: [] }); }); return () => { gone = true; }; }, [apiFetch]);
   const available = state?.enabled && state.operator;
   const gate = !state ? null : !state.enabled ? "Deep geological investigation is not enabled on this deployment." : !state.operator ? "Deep geological investigation is not enabled for this account." : null;
-  const tabs: [Tab, string][] = [["discover", "Discover opportunities"], ["well", "Investigate a well"], ["field", "Investigate a field"]];
-  const note = <p className={styles.note}>The investigation runs on MineralFlow&apos;s server and usually takes 5 to 15 minutes, up to $5 of inference. You can close this page; results and the full audit are kept. It establishes what public evidence supports. It does not establish reserves, rights or economics.</p>;
+  const tabs: [Tab, string][] = [["discover", "Discover opportunities"], ["subject", "Investigate a well, lease or location"], ["field", "Investigate a field"]];
+  const decimal = (v: string) => (v.trim() === "" ? NaN : Number(v));
+  function startSubject() {
+    const input: SubjectInput = subject === "api" ? { kind: "api", api, objective } : subject === "lease" ? { kind: "lease", district, lease, leaseType, objective } : { kind: "location", lat: decimal(lat), lng: decimal(lng), radiusMiles: decimal(radius), objective };
+    const v = subjectRequest(input);
+    if (!v.ok) { setInvalid(v.error); return; }
+    setInvalid(null);
+    void start({ ...input, ...logsBody });
+  }
+  const note = <p className={styles.note}>The investigation runs on MineralFlow&apos;s server and usually takes 5 to 15 minutes, up to $5 of inference. You can close this page; results and the full audit are kept. It establishes what public evidence supports and says which parts of the assessment it completed. It never states reserves, and it does not establish rights.</p>;
   return <>
     <div className={b.tabs} role="tablist" aria-label="Mineral Finder">
       {tabs.map(([id, label]) => <button key={id} role="tab" id={`tab-${id}`} aria-selected={tab === id} aria-controls={`panel-${id}`} className={b.tab} onClick={() => setTab(id)}>{label}</button>)}
     </div>
-    {error && <div role="alert" className={styles.error}>{error}</div>}
+    {(invalid ?? error) && <div role="alert" className={styles.error}>{invalid ?? error}</div>}
     <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
       {tab === "discover" && <>
         {screening}
@@ -96,13 +112,26 @@ export default function BrainEntry({ screening }: { screening: React.ReactNode }
           {gate && <p className={styles.note}>{gate}</p>}
         </form>
       </>}
-      {tab === "well" && <form className={styles.card} onSubmit={e => { e.preventDefault(); void start({ kind: "well", api, question: question || undefined, ...logsBody }); }}>
-        <h2>Investigate a well</h2>
-        <p>Any Texas well by API number. The Brain reads its TRRC records, its offsets, dry holes and neighbouring fields, maps structure, inventories completed and uncompleted intervals, tests rates against structure, checks logs and published studies, and recommends whether to pursue it.</p>
-        <div className={b.row}><label className={b.field} htmlFor="w-api">API number<input id="w-api" type="text" className={b.mono} value={api} onChange={e => setApi(e.target.value)} placeholder="42-165-00002" required inputMode="numeric" /></label></div>
-        <label htmlFor="w-question">Your geological question (optional)</label>
-        <textarea id="w-question" value={question} maxLength={1500} onChange={e => setQuestion(e.target.value)} placeholder="For example: is there bypassed pay above the current completion?" />
-        {available && <LogAttach logs={logs} setLogs={setLogs} idPrefix="w" />}
+      {tab === "subject" && <form className={styles.card} noValidate onSubmit={e => { e.preventDefault(); startSubject(); }}>
+        <h2>Investigate a well, lease or location</h2>
+        <p>Start from what you have and say what you want answered. The Brain finds the records, offsets, logs and published studies, decides what to examine, tests competing interpretations, and recommends whether to pursue, with every statement traced to evidence and every missing item named as a data request.</p>
+        <fieldset className={b.choice}><legend>What you have</legend>
+          {SUBJECTS.map(([id, label]) => <label key={id}><input type="radio" name="subject" value={id} checked={subject === id} onChange={() => { setSubject(id); setInvalid(null); }} />{label}</label>)}
+        </fieldset>
+        {subject === "api" && <div className={b.row}><label className={b.field} htmlFor="s-api">API number<input id="s-api" type="text" className={b.mono} value={api} onChange={e => setApi(e.target.value)} placeholder="42-165-00002" inputMode="numeric" autoComplete="off" /></label></div>}
+        {subject === "lease" && <div className={b.row}>
+          <label className={b.field} htmlFor="s-district">RRC district<select id="s-district" value={district} onChange={e => setDistrict(e.target.value)}>{RRC_DISTRICTS.map(d => <option key={d} value={d}>{d}</option>)}</select></label>
+          <label className={b.field} htmlFor="s-lease">{leaseType === "oil" ? "Lease number" : "Gas well ID"}<input id="s-lease" type="text" className={b.mono} value={lease} onChange={e => setLease(e.target.value)} placeholder="60509" inputMode="numeric" autoComplete="off" /></label>
+          <label className={b.field} htmlFor="s-type">Type<select id="s-type" value={leaseType} onChange={e => setLeaseType(e.target.value as "oil" | "gas")}><option value="oil">Oil lease</option><option value="gas">Gas well ID</option></select></label>
+        </div>}
+        {subject === "location" && <div className={b.row}>
+          <label className={b.field} htmlFor="s-lat">Latitude<input id="s-lat" type="text" className={b.mono} value={lat} onChange={e => setLat(e.target.value)} placeholder="32.7123" inputMode="decimal" autoComplete="off" /></label>
+          <label className={b.field} htmlFor="s-lng">Longitude<input id="s-lng" type="text" className={b.mono} value={lng} onChange={e => setLng(e.target.value)} placeholder="-102.6543" inputMode="decimal" autoComplete="off" /></label>
+          <label className={b.field} htmlFor="s-radius">Radius, miles (up to {MAX_RADIUS_MILES})<input id="s-radius" type="text" className={b.mono} value={radius} onChange={e => setRadius(e.target.value)} inputMode="decimal" autoComplete="off" /></label>
+        </div>}
+        <label htmlFor="s-objective">Objective</label>
+        <textarea id="s-objective" value={objective} maxLength={OBJECTIVE_MAX} onChange={e => setObjective(e.target.value)} placeholder="For example: is there pay behind pipe or below the current completion, and what would it take to confirm it?" />
+        {available && <LogAttach logs={logs} setLogs={setLogs} idPrefix="s" />}
         <div className={styles.submitRow}>{note}<button className={styles.primary} disabled={busy || !available}>{busy ? "Starting…" : "Start investigation"}</button></div>
         {gate && <p className={styles.note}>{gate}</p>}
       </form>}

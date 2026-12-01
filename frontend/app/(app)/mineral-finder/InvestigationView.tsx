@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useApiFetch } from "@/lib/trrc/use-api-fetch";
 import StructureMap, { TestRatesChart, type StructureData } from "./StructureMap";
 import { RECOMMENDATION, STATUS } from "./BrainEntry";
+import { COMPONENT_LABEL, type AssessmentComponent } from "@/lib/brain/ledger";
 import styles from "./finder.module.css";
 import b from "./brain.module.css";
 
@@ -16,11 +17,13 @@ import b from "./brain.module.css";
  */
 type Ev = { id: string; tool: string; kind: string; summary: string; source: { label: string; url?: string; sha256?: string; locator?: string }; scope: { level: string; subject: string }; data: unknown; derivedFrom?: string[]; comparisonOnly?: boolean; assessment?: { relevance: string; reliability: string; reason: string } };
 type Claim = { statement: string; basis: string; scope: string; standing?: "established" | "interpretation" | "hypothesis"; hypothesis?: string; quantities: { value: number; unit: string; evidence: string; path: string }[]; evidence: string[]; reasoning: string };
-type Finding = { finding: string; claims: Claim[]; uncertainty: string; limitations: string[]; furtherResearch: string[]; recommendation?: string; recommendationReasoning?: string; recommendationClaims?: number[]; nextSteps?: string[] };
+type DataRequest = { item: string; from: string; why: string; wouldChange: string };
+type Finding = { finding: string; claims: Claim[]; uncertainty: string; limitations: string[]; furtherResearch: string[]; recommendation?: string; recommendationReasoning?: string; recommendationClaims?: number[]; nextSteps?: string[];
+  assessment?: { coverage: "complete" | "partial"; components: { component: AssessmentComponent; status: "completed" | "partial" | "not_assessed"; evidence: string[]; note: string }[] }; dataRequests?: DataRequest[] };
 type Entry = { seq: number; type: string; [k: string]: unknown };
 type ProgressEvent = { seq: number; turn: number; type: string; tool?: string; ok?: boolean; evidence?: string[]; text: string };
 type Doc = { name: string; label: string; contentType: string; bytes: number; evidence: string[]; url: string | null; storagePath: string | null };
-type Row = { id: string; kind: string; title: string; status: string; stage: string; turns: number; cost_usd: number; max_usd: number; model: string | null; outcome: string | null; request_json: { api10?: string }; progress_json: ProgressEvent[]; documents_json: Doc[]; error_summary: string | null; started_at: string | null; finished_at: string | null; created_at: string;
+type Row = { id: string; kind: string; title: string; status: string; stage: string; turns: number; cost_usd: number; max_usd: number; model: string | null; outcome: string | null; request_json: { api10?: string; objective?: string }; progress_json: ProgressEvent[]; documents_json: Doc[]; error_summary: string | null; started_at: string | null; finished_at: string | null; created_at: string;
   result_json?: { finding: Finding | null; maxTurns: number; ledger: { entries: Entry[]; evidence: Ev[] }; calls: { turn: number; seconds: number; outputTokens: number; costUsd: number | null; toolCalls: number }[]; events: ProgressEvent[] } | null; audit_md?: string | null };
 
 const TOOL: Record<string, string> = { lookup_well: "Looked up the well", find_nearby_wells: "Searched offsets, dry holes and nearby fields", find_fields: "Searched TRRC fields", list_field_wells: "Listed the field's wells", find_wells_around_field: "Examined the field's edges", find_candidate_wells: "Screened candidate wells",
@@ -63,7 +66,7 @@ export default function InvestigationView({ id }: { id: string }) {
   const maxTurns = res?.maxTurns ?? 40, mins = minutes(row.started_at, row.finished_at);
   const events = (res?.events ?? row.progress_json ?? []).slice().reverse();
   return <div className={styles.page}><div className={styles.root}>
-    <div className={styles.heading}><div><h1>{row.title}</h1><p>Deep geological investigation by the MineralFlow Brain. Every statement below traces to a retrieved record, a published study or a MineralFlow calculation.</p></div>
+    <div className={styles.heading}><div><h1>{row.title}</h1><p>Deep geological investigation by the MineralFlow Brain. Every statement below traces to a retrieved record, a published study or a MineralFlow calculation.</p>{row.request_json.objective && <p><strong>Objective.</strong> {row.request_json.objective}</p>}</div>
       <div className={styles.actions}><Link href="/mineral-finder" className={styles.button}>Mineral Finder</Link>{f && <Link className={styles.primary} href={`/mineral-finder/investigations/${id}/report`}>Geological report</Link>}{f && <a className={styles.button} href={`/api/brain/investigations/${id}/report`}>Report PDF</a>}{row.audit_md && <a className={styles.button} href={`/api/brain/investigations/${id}/audit`}>Download audit</a>}</div></div>
     {error && <div role="alert" className={styles.error}>{error}</div>}
 
@@ -87,6 +90,11 @@ export default function InvestigationView({ id }: { id: string }) {
         {!!f.recommendationClaims?.length && <small>Rests on claims {f.recommendationClaims.join(", ")}.</small>}
         {!!f.nextSteps?.length && <><h3>Next steps</h3><ul>{f.nextSteps.map((x, i) => <li key={i}><p>{x}</p></li>)}</ul></>}</div>}
       <div className={styles.card}><h2>Finding</h2><p className={b.finding}>{f.finding}</p><p><strong>Uncertainty.</strong> {f.uncertainty}</p></div>
+      {f.assessment && <div className={styles.card}><h2>Assessment coverage <span className={`${b.pill} ${f.assessment.coverage === "complete" ? b.green : b.yellow}`}>{f.assessment.coverage === "complete" ? "Complete reservoir assessment" : "Partial assessment"}</span></h2>
+        <small>{f.assessment.coverage === "complete" ? "Every component was completed on cited evidence." : "Not every component was completed; the finding covers only what is marked completed."}</small>
+        <div className={styles.table}><table><thead><tr><th>Component</th><th>Status</th><th>Evidence</th><th>Note</th></tr></thead><tbody>{f.assessment.components.map(c => <tr key={c.component}><td>{COMPONENT_LABEL[c.component] ?? c.component}</td><td><span className={`${b.pill} ${c.status === "completed" ? b.green : c.status === "partial" ? b.yellow : b.grey}`}>{c.status.replace(/_/g, " ")}</span></td><td>{c.evidence.map(x => <EvRef key={x} id={x} />)}</td><td>{c.note}</td></tr>)}</tbody></table></div></div>}
+      {!!f.dataRequests?.length && <div className={styles.card}><h2>Data requests</h2><small>Evidence the investigation could not obtain after trying, and what it would change.</small>
+        <div className={styles.table}><table><thead><tr><th>Item</th><th>From</th><th>Why</th><th>Would change</th></tr></thead><tbody>{f.dataRequests.map((d, k) => <tr key={k}><td>{d.item}</td><td>{d.from}</td><td>{d.why}</td><td>{d.wouldChange}</td></tr>)}</tbody></table></div></div>}
       {STANDING.map(([st, label, cls, note]) => { const list = f.claims.map((c, i) => ({ c, n: i + 1 })).filter(x => (x.c.standing ?? "established") === st); return list.length ? <div className={styles.card} key={st}>
         <h2><span className={`${b.pill} ${cls}`}>{label}</span></h2><small>{note}</small>
         {list.map(({ c, n }) => <div className={b.claim} key={n}><div className={b.claimHead}><span className={b.mono}>{n}.</span><span className={`${b.pill} ${b.grey}`}>{c.basis}</span><span className={`${b.pill} ${b.grey}`}>{c.scope}</span>{c.hypothesis && <span className={`${b.pill} ${b.yellow}`}>{c.hypothesis}</span>}</div>
