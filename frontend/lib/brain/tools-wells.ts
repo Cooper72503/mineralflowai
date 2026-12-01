@@ -130,11 +130,16 @@ export const lookupWell: ToolDef = {
 };
 
 export const findNearbyWells: ToolDef = {
-  spec: { name: "find_nearby_wells", description: "Every mapped well within a radius of a well (statewide TRRC GIS): API, TRRC map status (oil, gas, dry hole, plugged, injection, permitted location …), distance and bearing. Optionally looks up the field and operator of the nearest drilled wells. Use for offsets, dry holes and neighbouring fields.", parameters: obj({ api10: str("Centre well, 10-digit API"), radius_miles: num("Radius in miles, at most 5"), limit: int("Wells to return, nearest first, at most 200"), with_fields: int("How many of the nearest drilled wells to look up field and operator for, 0 to 30") }) },
-  async run(i: { api10: string; radius_miles: number; limit: number; with_fields: number }, ctx) {
+  spec: { name: "find_nearby_wells", description: "Every mapped well within a radius of a well or of a coordinate (statewide TRRC GIS): API, TRRC map status (oil, gas, dry hole, plugged, injection, permitted location …), distance and bearing. Optionally looks up the field and operator of the nearest drilled wells. Use for offsets, dry holes and neighbouring fields, and to find the wells at a location.", parameters: obj({ api10: str("Centre well, 10-digit API, or empty to use latitude and longitude"), latitude: num("Centre latitude (NAD83) when api10 is empty, else 0"), longitude: num("Centre longitude when api10 is empty, else 0"), radius_miles: num("Radius in miles, at most 5"), limit: int("Wells to return, nearest first, at most 200"), with_fields: int("How many of the nearest drilled wells to look up field and operator for, 0 to 30") }) },
+  async run(i: { api10: string; latitude: number; longitude: number; radius_miles: number; limit: number; with_fields: number }, ctx) {
     const s = sources(ctx);
-    let c = ctx.wells.get(i.api10);
-    if (!c) { const g = (await s.locate([i.api10])).get(i.api10); if (!g) return err(`${fmtApi(i.api10)} has no TRRC map location.`); remember(ctx, { api10: i.api10, lat: g.lat, lng: g.lng, category: g.category }); c = ctx.wells.get(i.api10)!; }
+    let c: { lat: number; lng: number } | undefined;
+    if (i.api10) {
+      c = ctx.wells.get(i.api10);
+      if (!c) { const g = (await s.locate([i.api10])).get(i.api10); if (!g) return err(`${fmtApi(i.api10)} has no TRRC map location.`); remember(ctx, { api10: i.api10, lat: g.lat, lng: g.lng, category: g.category }); c = ctx.wells.get(i.api10)!; }
+    } else if (Math.abs(i.latitude) > 25 && Math.abs(i.latitude) < 37 && i.longitude < -93 && i.longitude > -107) c = { lat: i.latitude, lng: i.longitude };
+    else return err("Give a centre well (api10) or a Texas latitude and longitude.");
+    const centre = i.api10 ? fmtApi(i.api10) : `${c.lat.toFixed(5)}, ${c.lng.toFixed(5)}`;
     const radius = Math.min(5, Math.max(0.1, i.radius_miles));
     const all = (await s.near(c.lat, c.lng, radius)).filter(w => w.api10 !== i.api10);
     for (const w of all) remember(ctx, { api10: w.api10, lat: w.lat, lng: w.lng, category: w.category });
@@ -149,7 +154,7 @@ export const findNearbyWells: ToolDef = {
     });
     const wells = all.slice(0, Math.min(200, Math.max(1, i.limit))).map(w => ({ api10: w.api10, status: w.category, symbol: w.symbol, distanceMiles: w.distanceMiles, bearingDeg: w.bearingDeg, lat: +w.lat.toFixed(5), lng: +w.lng.toFixed(5), ...(fields.get(w.api10) ?? {}) }));
     const counts = countBy(all, w => w.category);
-    const e = ctx.ledger.addEvidence({ tool: "find_nearby_wells", kind: "index", units: { radiusMiles: "mi", total: "count", "wells[].distanceMiles": "mi", "wells[].bearingDeg": "deg", "wells[].lat": "deg", "wells[].lng": "deg", "wells[].apiDepthFt": "ft" }, summary: `${all.length} mapped wells within ${radius} mi of ${fmtApi(i.api10)}: ${Object.entries(counts).map(([k, v]) => `${v} ${k.replace(/_/g, " ")}`).join(", ")}`, source: { label: "TRRC GIS Well Locations (layers 1 and 9)" + (lookups ? " and TRRC Wellbore Query" : "") }, scope: { level: "wells", subject: `wells within ${radius} mi of ${fmtApi(i.api10)}` }, data: { centre: i.api10, radiusMiles: radius, total: all.length, counts, wells } });
+    const e = ctx.ledger.addEvidence({ tool: "find_nearby_wells", kind: "index", units: { radiusMiles: "mi", total: "count", "wells[].distanceMiles": "mi", "wells[].bearingDeg": "deg", "wells[].lat": "deg", "wells[].lng": "deg", "wells[].apiDepthFt": "ft" }, summary: `${all.length} mapped wells within ${radius} mi of ${centre}: ${Object.entries(counts).map(([k, v]) => `${v} ${k.replace(/_/g, " ")}`).join(", ")}`, source: { label: "TRRC GIS Well Locations (layers 1 and 9)" + (lookups ? " and TRRC Wellbore Query" : "") }, scope: { level: "wells", subject: `wells within ${radius} mi of ${centre}` }, data: { centre: i.api10 || null, centreLat: c.lat, centreLng: c.lng, radiusMiles: radius, total: all.length, counts, wells } });
     return { content: json({ evidence: e.id, total: all.length, counts, wells }), evidence: [e.id] };
   },
 };
