@@ -69,7 +69,7 @@ export interface PetroParameter { value: number; unit: string; source: string; e
 export interface PetroIntervalEvidence {
   log: { id: string; file: string; api10: string | null; digitized?: boolean };
   interval: { formation: string; topFt: number; baseFt: number; grossFt: number };
-  models: { porosity: "density" | "neutron-density" | "sonic" | null; shale: string | null; saturation: string | null; lithology: string | null };
+  models: { porosity: "density" | "neutron-density" | "neutron" | "sonic" | null; shale: string | null; saturation: string | null; lithology: string | null };
   parameters: Record<string, PetroParameter>;
   samples: { evaluated: number; stepFt: number; badHole: number; withoutDensity: number; withSaturation: number };
   porosity: Stats; waterSaturation: Stats | null; oilSaturation: Stats | null; shaleVolume: Stats | null;
