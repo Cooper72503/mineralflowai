@@ -157,6 +157,15 @@ const checkTrrcWellLogs: ToolDef = {
   },
 };
 
+/** Units of the DOE/NETL Gaines ROZ context fields (RozPartition definitions in lib/geology/san-andres-roz.ts). */
+const ROZ_CONTEXT_UNITS: Record<string, string> = {
+  "partition.totalAcres": "acres", "partition.excludedAcres": "acres", "partition.assessedAcres": "acres",
+  "partition.oipMMbbl.higher": "MMbbl", "partition.oipMMbbl.lower": "MMbbl", "partition.oipMMbbl.total": "MMbbl",
+  "partition.technicallyRecoverableMMbbl": "MMbbl", "partition.commerciallyViableMMbbl": "MMbbl", "partition.technicallyRecoverablePctOip": "percent",
+  ...Object.fromEntries(["roz1", "roz2"].flatMap(z => ["higher", "lower"].flatMap(h => [["depthFt", "ft"], ["grossFt", "ft"], ["netPayFt", "ft"], ["porosity", "fraction"], ["oilSaturation", "fraction"], ["fvf", "rb/stb"]].map(([k, u]) => [`partition.${z}.${h}.${k}`, u])))),
+  "seminoleField.grossFt": "ft", "seminoleField.netPayFt": "ft", "seminoleField.oilSaturationPct": "percent",
+};
+
 const searchPublishedStudies: ToolDef = {
   spec: { name: "search_published_studies", description: "Search MineralFlow's registry of verified published measurements (government and university reports, each hashed and page-cited) by field, formation, quantity or region. Also returns the DOE San Andres residual-oil-zone context for a field where the DOE appraisal covers its county. A regional or other-field value is an analog, not a measurement of this reservoir.", parameters: obj({ terms: str("Words to match, e.g. 'Wichita Albany porosity' or a field name"), field_name: str("TRRC field name for the residual-oil-zone lookup, or empty"), county: str("County of that field, or empty") }) },
   async run(i: { terms: string; field_name: string; county: string }, ctx) {
@@ -188,7 +197,7 @@ const searchPublishedStudies: ToolDef = {
     let roz: unknown = null;
     if (i.field_name) {
       const ctxRoz = sanAndresRozContext(i.county || "GAINES", i.field_name);
-      if (ctxRoz) { const e = ctx.ledger.addEvidence({ tool: "search_published_studies", kind: "published", units: {}, summary: `DOE ROZ context for ${i.field_name}`, source: { label: rozCitation(ctxRoz) }, scope: { level: "regional", subject: i.field_name }, data: ctxRoz }); ids.push(e.id); roz = { evidence: e.id, ...ctxRoz }; }
+      if (ctxRoz) { const e = ctx.ledger.addEvidence({ tool: "search_published_studies", kind: "published", units: ROZ_CONTEXT_UNITS, summary: `DOE ROZ context for ${i.field_name}`, source: { label: rozCitation(ctxRoz) }, scope: { level: "regional", subject: i.field_name }, data: ctxRoz }); ids.push(e.id); roz = { evidence: e.id, ...ctxRoz }; }
     }
     return { content: json({ measurements: items, calibrations, rozContext: roz, note: items.length ? undefined : "No registered study measures this. Registry coverage is limited to the studies MineralFlow has verified; the residual-oil-zone appraisal covers the San Andres in its four assessed counties." }), evidence: ids };
   },
