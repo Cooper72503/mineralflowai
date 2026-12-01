@@ -89,7 +89,7 @@ const en = (values: string[], description: string): JsonSchema => ({ type: "stri
 const endmember = (what: string) => obj({ density: ref(`${what} bulk density, g/cm3`), neutron: ref(`${what} neutron value on the log's matrix scale (pu or fraction)`), sonic: ref(`${what} transit time, us/ft`), pe: ref(`${what} photoelectric factor, barns/electron`) });
 
 /** Where the method has been checked (see lib/engineering/__tests__/petro-validation.md). */
-export const PETRO_VALIDATION = "Engine equations reproduce published worked values (Lucia, Wang and Kerans 1995 p. 24; model identities) and the mineral solution was scored against independent lithology labels (FORCE 2020, CC BY 4.0); see lib/engineering/__tests__/petro-validation.md. Not validated against core for this field.";
+export const PETRO_VALIDATION = "Equations reproduce published worked values (Lucia, Wang and Kerans 1995 p. 24 Wyllie line; Kerans 1992 Table 9 neutron shift within 0.25–1.1 pu). Mineral solution scored against independent FORCE 2020 lithology labels (CC BY 4.0, North Sea): density–neutron recall dolomite 93.5%, anhydrite 47.5%, limestone 51.8% (shaly limestone reads as dolomite); density–PE unreliable where PEF is contaminated. Porosity and Sw not validated against core or an independent interpretation. The published separate-vug equation as printed gives negligible vugs (see petro-validation.md).";
 
 const LEGACY_REQUIRED = ["log_id", "top_ft", "base_ft", "formation", "matrix_density", "fluid_density", "archie_a", "archie_m", "archie_n", "rw", "gr_clean", "gr_shale", "porosity_cutoff", "sw_cutoff", "vshale_cutoff"];
 const EVAL_PROPS: Record<string, JsonSchema> = {
