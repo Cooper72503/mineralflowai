@@ -18,7 +18,7 @@
  */
 import type { Assumption, EngineeringEvidence, EngineeringGroup, FieldProductionSummary } from "./contracts";
 import { toStb, type Calc, type Input, type SourceKind, type Unit, type UsedInput } from "../engineering/evidence";
-import { historicalRecovery, NOT_RESERVES } from "../engineering/recovery";
+import { futureRecoverable, historicalRecovery, NOT_RESERVES, PROCESS_LABEL, ultimateRecoverable, type RecoveryProcess } from "../engineering/recovery";
 import { remainingOilInPlace, type CumulativeProduction } from "../engineering/depletion";
 import { bufferedArea, convexHull, distinctLocations, FT2_PER_ACRE, median, nearestNeighbourFt, polygonArea, polygonPerimeter, projectToFeet, unprojectFromFeet } from "../engineering/acreage";
 import { hydrocarbonPoreVolume, oilInPlace, oilInPlacePerAcreFoot, type Envelope, type VolumetricInputs } from "../engineering/volumetrics";
@@ -627,4 +627,67 @@ const remainingOilTool: ToolDef = {
   },
 };
 
-export const ENGINEERING_TOOLS: readonly ToolDef[] = [reservoirAcreage, volumetricOilInPlace, historicalRecoveryTool, remainingOilTool];
+// ─── recovery_scenarios ─────────────────────────────────────────────────────
+
+const PROCESSES: RecoveryProcess[] = ["primary", "waterflood", "co2_eor"];
+type ScenarioRow = { process: RecoveryProcess; label: string; status: "calculated" | "stopped"; rf: { low: number | null; central: number; high: number | null } | null; eur: Envelope | null; future: Envelope | null; reason: string | null; rfSource: string | null };
+
+/** Re-run a recovery scenario (shared with sensitivity_analysis): the future volume when production is complete, else the ultimate. */
+function scenarioRun(process: RecoveryProcess, inputs: Record<string, Input>, o: { ooipIsOriginal: boolean; asOf?: string; coverage?: "since_first_production" | "partial"; subject: string }) {
+  const production: CumulativeProduction | undefined = inputs.np && o.asOf && o.coverage ? { oil: inputs.np, asOf: o.asOf, coverage: o.coverage, attribution: { level: "reservoir", name: o.subject } } : undefined;
+  if (production?.coverage === "since_first_production") return { future: futureRecoverable({ ooip: inputs.ooip, ooipIsOriginal: o.ooipIsOriginal, production, ultimateRecoveryFactor: inputs[`rf_${process}`], process, reservoirScope: o.subject }), eur: null };
+  return { future: null, eur: ultimateRecoverable({ ooip: inputs.ooip, ooipIsOriginal: o.ooipIsOriginal, ultimateRecoveryFactor: inputs[`rf_${process}`], process }) };
+}
+
+const RF_SPEC: Spec = Object.fromEntries(PROCESSES.map(p => [`rf_${p}`, { label: `ultimate recovery factor (${PROCESS_LABEL[p]})`, want: ["fraction", "percent"] as Unit[] }]));
+
+const recoveryScenarios: ToolDef = {
+  spec: { name: "recovery_scenarios", description: "Technically recoverable oil by recovery process — primary depletion, waterflood, CO2 EOR — from original oil in place and an ultimate recovery factor for each process taken from evidence (a published study or field performance via search_published_studies, e.g. the DOE ROZ partition's 'partition.technicallyRecoverablePctOip'; or an eor_assessment result), never assumed. With production that runs from first production it states the future recoverable volume (EUR − Np) per process; otherwise only the ultimate volume (N × RF). Each process's factor is the cumulative ultimate recovery under that process, as its source defines it. Technically recoverable resources, not reserves.",
+    parameters: obj({ ...DEPLETION_PARAMS, factors: refList(PROCESSES.map(p => `rf_${p}`), "One ultimate recovery factor per process you have evidence for: rf_primary, rf_waterflood, rf_co2_eor"), requester_assumptions: requesterList(PROCESSES.map(p => `rf_${p}`)) }) },
+  async run(i: DepletionArgs & { factors: NamedRef[]; requester_assumptions: RequesterValue[] }, ctx) {
+    const b = await depletionBase(ctx, i, false);
+    if (typeof b === "string") return depletionRefusal(b);
+    const { got, problems } = collect(ctx, RF_SPEC, i.factors, i.requester_assumptions);
+    if (problems.length) return err(`Inputs refused: ${problems.join("; ")}`);
+    const inputFlags = [...b.flags, ...Object.values(got).map(g => g.analog).filter((x): x is string => !!x)];
+    for (const [k, g] of Object.entries(got)) if (g.evidence?.tool === "search_published_studies" && /technicallyRecoverablePctOip/.test(g.input.basis ?? "")) inputFlags.push(`${RF_SPEC[k].label}: the DOE/NETL ROZ figure is CO2-EOR technically recoverable oil as a share of residual-oil-zone oil in place in the fairway outside existing fields — an analog for any other target.`);
+    const complete = b.production?.coverage === "since_first_production";
+    const inputs: Record<string, Input> = { ...(b.ooip ? { ooip: b.ooip.got.input } : {}), ...(b.production ? { np: b.production.oil } : {}), ...Object.fromEntries(Object.entries(got).map(([k, g]) => [k, g.input])) };
+    const opts = { ooipIsOriginal: b.ooip?.original ?? false, asOf: b.production?.asOf, coverage: b.production?.coverage, subject: b.subject };
+    const rows: ScenarioRow[] = [], usedInputs: UsedInput[] = [];
+    for (const p of PROCESSES) {
+      if (!got[`rf_${p}`]) continue;
+      const r = scenarioRun(p, inputs, opts), c = r.future ?? r.eur!;
+      const rf = got[`rf_${p}`].input, k = rf.unit === "percent" ? 0.01 : 1;
+      const row: ScenarioRow = { process: p, label: PROCESS_LABEL[p], status: c.status, rf: { low: rf.low !== undefined ? rf.low * k : null, central: rf.value * k, high: rf.high !== undefined ? rf.high * k : null }, eur: null, future: null, reason: c.status === "stopped" ? c.reason : null, rfSource: got[`rf_${p}`].assumption.source };
+      if (r.future?.status === "calculated") { row.eur = r.future.value.eur; row.future = r.future.value.future; }
+      else if (r.eur?.status === "calculated") row.eur = r.eur.value;
+      if (c.status === "calculated") for (const x of c.inputs) if (!usedInputs.some(u => u.symbol === x.symbol && u.name === x.name && u.value === x.value)) usedInputs.push(x.symbol === "RF" ? { ...x, name: `ultimate recovery factor (${PROCESS_LABEL[p]})`, symbol: `RF_${p}` } : x);
+      rows.push(row);
+    }
+    const ok = rows.filter(r => r.status === "calculated");
+    const EQ = complete ? "EUR = N × RF_ultimate;  future = EUR − Np" : "EUR = N × RF_ultimate";
+    const missing = [...(!b.ooip ? ["original oil in place for this reservoir"] : []), ...(!rows.length ? ["an ultimate recovery factor for at least one process (primary, waterflood, CO2 EOR) from evidence — a published study, field performance, or an eor_assessment result; it is never assumed"] : [])];
+    const ordered = ok.map(r => r.rf!.central);
+    const flags = [...new Set([...inputFlags,
+      ...(ordered.some((v, k) => k > 0 && v < ordered[k - 1]) ? ["The ultimate recovery factors do not increase from primary to waterflood to CO2 EOR: check whether a source states an incremental rather than a cumulative factor."] : []),
+      ...(!complete ? [b.production ? `Future recoverable oil is not stated: the production record does not run from first production (${b.prod!.coverageNote}).` : "Future recoverable oil is not stated: no production evidence was given."] : []),
+      ...rows.filter(r => r.status === "stopped").map(r => `${r.label}: ${r.reason}`),
+      NOT_RESERVES])];
+    const calc: Calc<{ scenarios: ScenarioRow[]; complete: boolean; asOf: string | null; npBbl: number | null }> = missing.length || !ok.length
+      ? { status: "stopped", quantity: "technically recoverable oil by process", equation: EQ, missing, invalid: rows.filter(r => r.status === "stopped").map(r => `${r.label}: ${r.reason}`), reason: [missing.length ? `missing ${missing.join("; ")}` : "", ...rows.map(r => `${r.label}: ${r.reason}`)].filter(Boolean).join("; ") + ". The calculation was not performed." }
+      : { status: "calculated", quantity: "technically recoverable oil by process", value: { scenarios: rows, complete, asOf: b.production?.asOf ?? null, npBbl: b.prod?.npBbl ?? null }, unit: "stb", equation: EQ, method: `Evidenced ultimate recovery factor per process (${ok.map(r => r.label).join(", ")})`, inputs: usedInputs, flags };
+    const mm = (x: number | null | undefined) => (x === null || x === undefined ? null : x / 1e6);
+    const table = ok.length ? { columns: ["Process", "Ultimate RF low", "Ultimate RF central", "Ultimate RF high", "Ultimate recoverable central (MMstb)", "Ultimate low", "Ultimate high", "Future recoverable central (MMstb)", "Future low", "Future high"],
+      rows: ok.map(r => [r.label, r.rf!.low, r.rf!.central, r.rf!.high, mm(r.eur!.central), mm(r.eur!.low), mm(r.eur!.high), mm(r.future?.central), mm(r.future?.low), mm(r.future?.high)]) } : undefined;
+    const applicability = [...b.applicability, "Technically recoverable for the stated process: no development plan, cost, price or commerciality is applied.", "Each recovery factor comes from its cited source and applies to this reservoir only as far as that source's reservoir, process and pattern resemble it.", NOT_RESERVES];
+    const ev: EngineeringEvidence<unknown> = { group: "recovery", title: `Recovery scenarios — ${b.subject}`, subject: b.subject, calc, assumptions: [...b.assumptions, ...Object.values(got).map(g => g.assumption)], applicability, classification: "technically_recoverable", ...(table ? { table } : {}) };
+    const units: Record<string, string> = { "calc.value.npBbl": "bbl", "calc.value.scenarios[].rf.central": "fraction", "calc.value.scenarios[].rf.low": "fraction", "calc.value.scenarios[].rf.high": "fraction" };
+    for (const q of ["eur", "future"]) for (const f of ["central", "low", "high"]) units[`calc.value.scenarios[].${q}.${f}`] = "stb";
+    const summary = calc.status === "calculated" ? `Technically recoverable oil by process, ${b.subject}: ${ok.map(r => `${r.label} ${fmt(mm(r.future?.central ?? r.eur!.central), 1)} MMstb ${r.future ? "future" : "ultimate"}`).join("; ")}` : `Recovery scenarios for ${b.subject} not calculated: ${calc.reason}`;
+    const e = recordEngineering(ctx, "recovery_scenarios", ev, { derivedFrom: [...b.derived, ...Object.values(got).flatMap(g => (g.evidence ? [g.evidence.id] : []))], units, summary, engine: "recovery", inputFlags, recipe: { engine: "recovery_scenarios", inputs, options: { ...opts, processes: ok.map(r => r.process) } } });
+    return answer(e);
+  },
+};
+
+export const ENGINEERING_TOOLS: readonly ToolDef[] = [reservoirAcreage, volumetricOilInPlace, historicalRecoveryTool, remainingOilTool, recoveryScenarios];

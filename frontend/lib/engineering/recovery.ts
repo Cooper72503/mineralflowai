@@ -80,3 +80,24 @@ export function recoveryFactorOf(i: { recovered?: Input; inPlace?: Input }): Cal
   return { status: "calculated", quantity: "recovery factor", value: r.c / n.c, unit: "fraction", equation: TRF_EQ, method: "Ratio of stated volumes",
     inputs: [used("recovered", "R", i.recovered!, r.c, "stb"), used("in place", "N", i.inPlace!, n.c, "stb")], flags: [] };
 }
+
+const EUR_EQ = "EUR = N × RF_ultimate";
+
+/**
+ * Ultimate technically recoverable oil under a named process, without subtracting
+ * production (additive helper): used when the production record does not run from
+ * first production, so the future volume cannot be stated.
+ */
+export function ultimateRecoverable(i: { ooip?: Input; ooipIsOriginal?: boolean; ultimateRecoveryFactor?: Input; process: RecoveryProcess }): Calc<Envelope> {
+  const quantity = `ultimate technically recoverable oil (${PROCESS_LABEL[i.process]})`;
+  const missing: string[] = [], invalid: string[] = [];
+  if (!i.ooip) missing.push("original oil in place for this reservoir");
+  else if (i.ooipIsOriginal !== true) invalid.push("the oil-in-place figure is not stated as original oil in place");
+  if (!i.ultimateRecoveryFactor) missing.push(`an ultimate recovery factor for ${PROCESS_LABEL[i.process]} supported by evidence (field performance, a documented engineering study, or a displacement calculation) — it is never assumed`);
+  if (missing.length || invalid.length) return stopped(quantity, EUR_EQ, missing, invalid);
+  const n = oil("N", i.ooip!, invalid), rf = frac("RF", i.ultimateRecoveryFactor!, invalid);
+  if (!n || !rf || invalid.length) return stopped(quantity, EUR_EQ, [], invalid);
+  const env = cornerEnvelope([n, rf], v => v.N * v.RF);
+  return { status: "calculated", quantity, value: env, unit: "stb", equation: EUR_EQ, method: `Evidenced ultimate recovery factor for ${PROCESS_LABEL[i.process]}`,
+    inputs: [used("original oil in place", "N", i.ooip!, n.c, "stb"), used("ultimate recovery factor", "RF", i.ultimateRecoveryFactor!, rf.c, "fraction")], flags: [...envelopeFlags(env), NOT_RESERVES] };
+}
