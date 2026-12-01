@@ -22,6 +22,7 @@ import { futureRecoverable, historicalRecovery, NOT_RESERVES, PROCESS_LABEL, ult
 import { materialBalanceOoip, remainingOilInPlace, type Aquifer, type CumulativeProduction, type MbInitial, type MbPoint } from "../engineering/depletion";
 import { co2Miscibility, co2Screening, co2Utilization, displacementEfficiency, incrementalRecovery, mobilityRatio, volumetricSweep } from "../engineering/eor";
 import { cornerEnvelope } from "../engineering/uncertainty";
+import { thicknessStats, type ThicknessStats } from "../engineering/thickness";
 import { bufferedArea, convexHull, distinctLocations, FT2_PER_ACRE, median, nearestNeighbourFt, polygonArea, polygonPerimeter, projectToFeet, unprojectFromFeet } from "../engineering/acreage";
 import { hydrocarbonPoreVolume, oilInPlace, oilInPlacePerAcreFoot, type Envelope, type VolumetricInputs } from "../engineering/volumetrics";
 import { ROZ_DATASET } from "../geology/san-andres-roz";
@@ -1114,4 +1115,62 @@ const materialBalance: ToolDef = {
   },
 };
 
-export const ENGINEERING_TOOLS: readonly ToolDef[] = [reservoirAcreage, volumetricOilInPlace, historicalRecoveryTool, remainingOilTool, recoveryScenarios, productionForecast, eorAssessment, economicScreening, sensitivityAnalysis, materialBalance];
+// ─── reservoir_thickness ────────────────────────────────────────────────────
+
+type WellThickness = { well: string; gross: number | null; net: number | null; evidence: string[]; aggregate: boolean };
+
+const reservoirThickness: ToolDef = {
+  spec: { name: "reservoir_thickness", description: "Gross and net pay of a reservoir interval aggregated across wells: one value per well from log evaluations (evaluate_log_interval 'interval.grossFt', 'netPay.netFt'), filed or published values, or isopachs. Non-overlapping log intervals of one well are summed. Returns the unweighted mean with the 90% confidence interval of that mean (for volumetrics, at 'calc.value.net.central' or 'calc.value.gross.central'), the well-to-well spread and net-to-gross. A regional map reading may give gross thickness (flagged), never net pay.",
+    parameters: obj({ subject: str("The reservoir or unit"), formation: str("The interval, as the evidence names it"),
+      values: { type: "array", description: "One entry per well value", items: obj({ kind: { type: "string", enum: ["gross", "net"] }, evidence: str("Evidence id"), path: str("Field path of the thickness (ft)") }) } }) },
+  async run(i: { subject: string; formation: string; values: { kind: "gross" | "net"; evidence: string; path: string }[] }, ctx) {
+    if (RESERVES_ASK.test(i.subject)) return reservesRefusal("The subject");
+    const subject = i.subject.trim() || "reservoir", problems: string[] = [], flags: string[] = [], assumptions: Assumption[] = [], derived: string[] = [];
+    const wells = new Map<string, WellThickness>(), intervals = new Map<string, [number, number][]>();
+    for (const v of i.values) {
+      const g = fromEvidence(ctx, `${v.kind === "net" ? "net pay" : "gross thickness"}`, v, ["ft"], { maps: v.kind === "gross" ? "allow" : undefined, noRange: true });
+      if (typeof g === "string") { problems.push(g); continue; }
+      const e = g.evidence!, aggregate = e.scope.level !== "well";
+      const key = aggregate ? `${e.scope.subject} [${e.id}]` : e.scope.subject;
+      const w = wells.get(key) ?? { well: key, gross: null, net: null, evidence: [], aggregate };
+      const iv = valueAt(e.data, "interval") as { topFt?: number; baseFt?: number } | undefined;
+      const span: [number, number] | null = typeof iv?.topFt === "number" && typeof iv?.baseFt === "number" ? [iv.topFt, iv.baseFt] : null;
+      if (w[v.kind] !== null) {
+        const prior = intervals.get(`${key}|${v.kind}`) ?? [];
+        if (!span || !prior.length || prior.some(([t, b]) => span[0] < b && span[1] > t)) { problems.push(`${key}: two ${v.kind} values; give one per well, or log intervals that do not overlap (they are summed)`); continue; }
+        w[v.kind]! += g.input.value;
+      } else w[v.kind] = g.input.value;
+      if (span) intervals.set(`${key}|${v.kind}`, [...(intervals.get(`${key}|${v.kind}`) ?? []), span]);
+      w.evidence.push(e.id); wells.set(key, w); derived.push(e.id);
+      assumptions.push({ ...g.assumption, name: `${v.kind} thickness, ${key}` });
+      if (MAP_TOOLS.has(e.tool)) flags.push(`${key}: gross thickness from a regional map reading at one location, not a well measurement.`);
+      else if (g.analog) flags.push(g.analog);
+    }
+    if (problems.length) return err(`Inputs refused: ${problems.join("; ")}`);
+    const all = [...wells.values()];
+    const gross = all.filter(w => w.gross !== null).map(w => w.gross!), net = all.filter(w => w.net !== null).map(w => w.net!);
+    const both = all.filter(w => w.gross !== null && w.net !== null && w.gross > 0);
+    if (all.some(w => w.aggregate) && all.some(w => !w.aggregate)) flags.push("Well values are mixed with field or published averages; each average counts as one observation.");
+    const EQ = "h̄ = Σh_i / n;  90% interval of the mean: h̄ ± t(0.95, n−1)·s/√n";
+    let calc: Calc<unknown>;
+    if (!all.length) calc = stopped(`thickness of ${i.formation || subject}`, EQ, ["at least one gross or net thickness (ft) from a log evaluation, a filing or a published value"], []);
+    else {
+      const value = { formation: i.formation, gross: gross.length ? thicknessStats(gross) : null, net: net.length ? thicknessStats(net) : null, netToGross: both.length ? thicknessStats(both.map(w => w.net! / w.gross!)) : null, wells: all };
+      for (const [k, s] of [["gross", value.gross], ["net", value.net]] as const) if (s && s.n < 3) flags.push(`${s.n} ${k} value${s.n > 1 ? "s" : ""}: the reservoir average is weakly constrained${s.n === 1 ? " and no interval is stated" : ""}.`);
+      flags.push("Unweighted mean of wells: no isopach map; wells clustered in part of the reservoir bias it.");
+      calc = { status: "calculated", quantity: `gross and net thickness of ${i.formation || subject}`, value, unit: "ft", equation: EQ, method: `Aggregation of ${all.length} well or published values`,
+        inputs: all.flatMap(w => (["gross", "net"] as const).filter(k => w[k] !== null).map(k => ({ name: `${k} thickness, ${w.well}`, symbol: k === "net" ? "h_net" : "h_gross", value: w[k]!, unit: "ft" as Unit, source: { kind: "calculated" as SourceKind, citation: w.evidence.map(id => `[${id}]`).join(" "), locator: k } }))), flags: [...new Set(flags)] };
+    }
+    const v = calc.status === "calculated" ? (calc.value as { gross: ThicknessStats | null; net: ThicknessStats | null; netToGross: ThicknessStats | null; wells: WellThickness[] }) : null;
+    const statRow = (label: string, s: ThicknessStats | null, unit: string) => (s ? [label, s.n, s.central, s.low, s.high, s.min, s.max, s.pct10, s.pct90, unit] : null);
+    const table = v ? { columns: ["Quantity", "Values", "Mean", "Mean, 90% low", "Mean, 90% high", "Min", "Max", "10th percentile", "90th percentile", "Unit"], rows: [statRow("Gross thickness", v.gross, "ft"), statRow("Net pay", v.net, "ft"), statRow("Net-to-gross", v.netToGross, "fraction")].filter((x): x is (string | number | null)[] => !!x) } : undefined;
+    const ev: EngineeringEvidence<unknown> = { group: "thickness", title: `Thickness — ${i.formation || subject}`, subject, calc, assumptions, applicability: ["Net pay depends on the cutoffs each evaluation used; values from different cutoffs are not strictly comparable.", "Gross thickness from formation tops depends on consistent picks across wells.", "The interval of the mean is for a reservoir average; individual wells vary across the stated spread."], classification: "in_place", ...(table ? { table } : {}) };
+    const units: Record<string, string> = { "calc.value.wells[].gross": "ft", "calc.value.wells[].net": "ft" };
+    for (const [k, u] of [["gross", "ft"], ["net", "ft"], ["netToGross", "fraction"]]) for (const f of ["central", "low", "high", "sd", "median", "min", "max", "pct10", "pct90"]) units[`calc.value.${k}.${f}`] = u;
+    const summary = v ? `Thickness of ${i.formation || subject}: ${v.gross ? `gross mean ${fmt(v.gross.central, 1)} ft (${v.gross.n})` : "no gross values"}; ${v.net ? `net pay mean ${fmt(v.net.central, 1)} ft (${v.net.n})` : "no net values"}` : `Thickness of ${i.formation || subject} not calculated: ${calc.status === "stopped" ? calc.reason : ""}`;
+    const e = recordEngineering(ctx, "reservoir_thickness", ev, { derivedFrom: derived, units, summary, engine: "thickness", inputFlags: flags });
+    return answer(e);
+  },
+};
+
+export const ENGINEERING_TOOLS: readonly ToolDef[] = [reservoirAcreage, reservoirThickness, volumetricOilInPlace, historicalRecoveryTool, remainingOilTool, materialBalance, recoveryScenarios, eorAssessment, productionForecast, economicScreening, sensitivityAnalysis];
