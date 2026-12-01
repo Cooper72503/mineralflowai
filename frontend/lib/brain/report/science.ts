@@ -177,6 +177,6 @@ export function summarizeAssessment(components: AssessmentComponent[], declaredR
   const missing = components.filter(c => c.status !== "completed").map(c => `${c.name.toLowerCase()} (${STATUS_LABEL[c.status].toLowerCase()})`);
   const declared = Array.isArray(declaredRaw) ? declaredRaw.filter((x): x is Record<string, unknown> => !!x && typeof x === "object").map(x => ({ name: String(x.name ?? x.component ?? ""), status: String(x.status ?? ""), note: String(x.note ?? x.reason ?? "") })).filter(x => x.name && x.status) : [];
   return { components, completed: done, total: components.length, partial, label: partial ? "Partial assessment" : "All components assessed",
-    statement: partial ? `Partial assessment: ${done} of ${components.length} assessment components were completed from evidence. Not completed: ${missing.join("; ")}. This report is not a complete reservoir assessment.`
+    statement: partial ? `Partial assessment: ${done} of ${components.length} assessment components were completed from evidence. Incomplete: ${missing.join("; ")}. This report is not a complete reservoir assessment.`
       : `All ${components.length} assessment components have evidence-based results. Each section states the limits of its evidence; this is a screening assessment, not a reserves report or an appraisal.`, declared };
 }
