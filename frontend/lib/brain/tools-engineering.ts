@@ -968,4 +968,110 @@ const economicScreening: ToolDef = {
   },
 };
 
-export const ENGINEERING_TOOLS: readonly ToolDef[] = [reservoirAcreage, volumetricOilInPlace, historicalRecoveryTool, remainingOilTool, recoveryScenarios, productionForecast, eorAssessment, economicScreening];
+// ─── sensitivity_analysis ───────────────────────────────────────────────────
+
+const OUTPUT_OF: Record<string, { name: string; unit: string }> = {
+  oil_in_place: { name: "oil in place", unit: "stb" }, oil_in_place_per_acre_foot: { name: "oil in place per acre-foot", unit: "stb/acre-ft" }, hydrocarbon_pore_volume: { name: "hydrocarbon pore volume", unit: "rb" },
+  historical_recovery: { name: "historical recovery factor", unit: "fraction" }, remaining_oil_in_place: { name: "remaining oil in place", unit: "stb" }, recovery_scenarios: { name: "technically recoverable oil", unit: "stb" },
+  incremental_recovery: { name: "incremental technically recoverable oil", unit: "stb" }, economics: { name: "base-case present value", unit: "USD" },
+};
+const bare = (x: Input, v: number): Input => ({ ...x, value: v, low: undefined, high: undefined });
+
+/** The central output of a recipe with the given inputs; null when the engine stops. */
+function evaluateRecipe(r: Recipe, inputs: Record<string, Input>, target: string): number | null {
+  const o = (r.options ?? {}) as Record<string, unknown>;
+  const val = (c: Calc<unknown>, pick: (v: never) => number) => (c.status === "calculated" ? pick(c.value as never) : null);
+  switch (r.engine) {
+    case "oil_in_place": case "oil_in_place_per_acre_foot": case "hydrocarbon_pore_volume": return val(volumetricRun(r.engine, inputs, o.saturationBasis as "initial" | "present"), (v: Envelope) => v.central);
+    case "historical_recovery": case "remaining_oil_in_place": {
+      const production: CumulativeProduction = { oil: inputs.np, asOf: o.asOf as string, coverage: o.coverage as "partial", attribution: { level: "reservoir", name: o.subject as string } };
+      const args = { ooip: inputs.ooip, ooipIsOriginal: o.ooipIsOriginal as boolean, production, reservoirScope: o.subject as string };
+      return val(r.engine === "historical_recovery" ? historicalRecovery(args) : remainingOilInPlace(args), (v: Envelope) => v.central);
+    }
+    case "recovery_scenarios": {
+      const s = scenarioRun(target as RecoveryProcess, inputs, o as Parameters<typeof scenarioRun>[2]);
+      return s.future ? val(s.future, (v: { future: Envelope }) => v.future.central) : val(s.eur!, (v: Envelope) => v.central);
+    }
+    case "incremental_recovery": return val(incrementalRun(inputs, o.process as RecoveryProcess, o.targetName as string).incremental, (v: Envelope) => v.central);
+    case "economics": {
+      const e = o as unknown as EconRecipe, a = { ...e.assumptions } as unknown as Record<string, number>;
+      for (const [k, x] of Object.entries(inputs)) a[k] = x.value;
+      const res = economicsRun(e.asset, a as unknown as EconomicsAssumptions);
+      return res.status === "calculated" && res.scenarios ? res.scenarios.base.presentValue : null;
+    }
+  }
+  return null;
+}
+
+const sensitivityAnalysis: ToolDef = {
+  spec: { name: "sensitivity_analysis", description: "One-at-a-time sensitivity (tornado) of a prior engineering result — volumetric_oil_in_place, historical_recovery, remaining_oil_in_place, recovery_scenarios, eor_assessment (incremental recovery) or economic_screening — over each input that carries a documented low/high, holding the others at their central values, plus the corner envelope with every ranged input at its extremes. Inputs without a documented range are not varied unless a range is supplied from evidence (two fields of one evidence item) or stated by the requester. Deterministic sensitivities, not probabilities.",
+    parameters: obj({ calculation: str("Evidence id of the engineering result to analyse"), target: str("For recovery_scenarios: the process (primary, waterflood, co2_eor); otherwise empty"),
+      extra_ranges: { type: "array", description: "Ranges from evidence for inputs that have none; empty when none", items: obj({ input: str("Input name as the result's recipe lists it"), evidence: str("Evidence id"), low_path: str("Field path of the low value"), high_path: str("Field path of the high value") }) },
+      requester_ranges: { type: "array", description: "Ranges the requester stated in the question; empty when none", items: obj({ input: str("Input name"), low: { type: "number" }, high: { type: "number" }, unit: str("Unit as stated"), quote: str("The requester's exact words stating both ends") }) } }) },
+  async run(i: { calculation: string; target: string; extra_ranges: { input: string; evidence: string; low_path: string; high_path: string }[]; requester_ranges: { input: string; low: number; high: number; unit: string; quote: string }[] }, ctx) {
+    const src = ctx.ledger.evidence.get(i.calculation);
+    if (!src) return err(`${i.calculation} is not in the ledger.`);
+    const d = src.data as EngineeringData;
+    if (!d?.group || !d.calc) return err(`${i.calculation} is not an engineering result (it comes from ${src.tool}).`);
+    const recipe = d.recipe;
+    if (!recipe || !OUTPUT_OF[recipe.engine]) return err(`${i.calculation} (${src.tool}) carries no re-runnable calculation${d.calc.status === "stopped" ? ": it stopped" : ""}. Sensitivity applies to volumetric_oil_in_place, historical_recovery, remaining_oil_in_place, recovery_scenarios, eor_assessment with a target's oil in place, and economic_screening.`);
+    const processes = (recipe.options?.processes as RecoveryProcess[] | undefined) ?? [];
+    const target = recipe.engine === "recovery_scenarios" ? (i.target || processes.at(-1) || "") : "";
+    if (recipe.engine === "recovery_scenarios" && !processes.includes(target as RecoveryProcess)) return err(`target must be one of the processes ${i.calculation} calculated: ${processes.join(", ")}.`);
+    const inputs: Record<string, Input> = { ...recipe.inputs }, problems: string[] = [], assumptions: Assumption[] = [], derived = [src.id];
+    for (const x of i.extra_ranges) {
+      const base = inputs[x.input], e = ctx.ledger.evidence.get(x.evidence);
+      if (!base) { problems.push(`${x.input} is not an input of ${i.calculation} (inputs: ${Object.keys(inputs).join(", ")})`); continue; }
+      if (!e) { problems.push(`${x.evidence} is not in the ledger`); continue; }
+      const lo = valueAt(e.data, x.low_path), hi = valueAt(e.data, x.high_path);
+      const units = [declaredUnit(e, x.low_path), declaredUnit(e, x.high_path)];
+      if (typeof lo !== "number" || typeof hi !== "number") { problems.push(`${x.input}: ${x.evidence} has no numbers at "${x.low_path}" and "${x.high_path}"`); continue; }
+      if (units.some(u => !u || normUnit(u) !== normUnit(base.unit))) { problems.push(`${x.input}: the range in ${x.evidence} is in ${units.join("/")}, the input is in ${base.unit}`); continue; }
+      if (e.comparisonOnly) { problems.push(`${x.input}: ${x.evidence} is comparison-only`); continue; }
+      inputs[x.input] = { ...base, low: Math.min(lo, hi), high: Math.max(lo, hi) };
+      assumptions.push({ name: `${x.input} range`, value: `${Math.min(lo, hi)}–${Math.max(lo, hi)}`, unit: base.unit, basis: "evidence", source: `${citation(e)}, ${x.low_path} and ${x.high_path}`, evidence: e.id });
+      derived.push(e.id);
+    }
+    for (const x of i.requester_ranges) {
+      const base = inputs[x.input];
+      if (!base) { problems.push(`${x.input} is not an input of ${i.calculation}`); continue; }
+      if (normUnit(x.unit) !== normUnit(base.unit)) { problems.push(`${x.input}: the requester's range is in ${x.unit}, the input is in ${base.unit}`); continue; }
+      const q = squash(x.quote), nums = statedNumbers(x.quote);
+      if (q.length < 3 || !squash(ctx.question).includes(q)) { problems.push(`${x.input}: "${x.quote}" is not in the requester's question`); continue; }
+      if (![x.low, x.high].every(v => nums.some(n => Math.abs(n.value - v) <= Math.max(n.tolerance, Math.abs(v) * 1e-9)))) { problems.push(`${x.input}: the quoted words do not state both ${x.low} and ${x.high}`); continue; }
+      inputs[x.input] = { ...base, low: Math.min(x.low, x.high), high: Math.max(x.low, x.high) };
+      assumptions.push({ name: `${x.input} range`, value: `${Math.min(x.low, x.high)}–${Math.max(x.low, x.high)}`, unit: base.unit, basis: "requester", source: `Requester's question: "${x.quote}"` });
+    }
+    if (problems.length) return err(`Ranges refused: ${problems.join("; ")}`);
+    for (const [k, x] of Object.entries(inputs)) if (x.low !== undefined && !(x.low <= x.value && x.value <= x.high!)) return err(`${k}: range ${x.low}–${x.high} does not contain the central value ${x.value}.`);
+    const out = OUTPUT_OF[recipe.engine], central = evaluateRecipe(recipe, inputs, target);
+    const ranged = Object.entries(inputs).filter(([, x]) => x.low !== undefined && (x.low !== x.value || x.high !== x.value));
+    const notVaried = Object.keys(inputs).filter(k => !ranged.some(([r]) => r === k));
+    const EQ = "one at a time: y(x_k = low_k or high_k, others central); envelope: every ranged input at its extremes";
+    let calc: Calc<unknown>, table: EngineeringEvidence["table"] | undefined;
+    if (central === null) calc = stopped(`sensitivity of ${out.name}`, EQ, [], [`${i.calculation} does not re-run at its central inputs`]);
+    else if (!ranged.length) calc = stopped(`sensitivity of ${out.name}`, EQ, [`a documented low/high for at least one input of ${i.calculation} (${Object.keys(inputs).join(", ")}): from its evidence, extra_ranges, or the requester`], []);
+    else {
+      const tornado = ranged.map(([k, x]) => {
+        const lo = evaluateRecipe(recipe, { ...inputs, [k]: bare(x, x.low!) }, target), hi = evaluateRecipe(recipe, { ...inputs, [k]: bare(x, x.high!) }, target);
+        return { input: k, unit: x.unit as string, low: x.low!, central: x.value, high: x.high!, outputAtLow: lo, outputAtHigh: hi, swing: lo === null || hi === null ? null : Math.abs(hi - lo) };
+      }).sort((a, b) => (b.swing ?? -1) - (a.swing ?? -1));
+      const vars = Object.entries(inputs).map(([k, x]) => ({ name: k, c: x.value, lo: x.low ?? x.value, hi: x.high ?? x.value }));
+      const env = cornerEnvelope(vars, p => evaluateRecipe(recipe, Object.fromEntries(Object.entries(inputs).map(([k, x]) => [k, bare(x, p[k])])), target) ?? NaN);
+      const value = { output: { name: out.name, unit: out.unit, central }, target: target || null, tornado, envelope: env, notVaried };
+      calc = { status: "calculated", quantity: `sensitivity of ${out.name}${target ? ` (${PROCESS_LABEL[target as RecoveryProcess]})` : ""}`, value, unit: out.unit, equation: EQ, method: `One-at-a-time over ${ranged.length} ranged inputs; corner envelope over ${Math.min(ranged.length, 10)}`,
+        inputs: ranged.map(([k, x]) => ({ name: k, symbol: k, value: x.value, unit: x.unit, source: x.source, basis: `range ${x.low}–${x.high}` })),
+        flags: [...(notVaried.length ? [`Held at central value (no documented range): ${notVaried.join(", ")}.`] : []), ...(tornado.some(t => t.swing === null) ? ["Some input ends stop the calculation (e.g. a recovery factor below recovery to date); their swing is not stated."] : []), ...(ranged.length > 10 ? ["More than ten ranged inputs: the corner envelope is not stated."] : []), "Deterministic sensitivities: they show which inputs matter, not how likely any outcome is."] };
+      table = { columns: ["Input", "Low", "Central", "High", `Output at low (${out.unit})`, `Output at high (${out.unit})`, "Swing"], rows: tornado.map(t => [t.input, t.low, t.central, t.high, t.outputAtLow, t.outputAtHigh, t.swing]) };
+    }
+    const subject = d.subject;
+    const ev: EngineeringEvidence<unknown> = { group: "sensitivity", title: `Sensitivity of ${out.name} — ${subject}`, subject, calc, assumptions, applicability: ["Each input varies across its documented range alone; correlated inputs (e.g. porosity and saturation) move together in reality.", "The corner envelope bounds a calculation that is monotonic in each input; it is not a probabilistic range.", `Applies to the calculation in ${src.id} and its inputs only.`], classification: d.classification, ...(table ? { table } : {}) };
+    const units = { "calc.value.output.central": out.unit, "calc.value.envelope.central": out.unit, "calc.value.envelope.low": out.unit, "calc.value.envelope.high": out.unit, "calc.value.tornado[].outputAtLow": out.unit, "calc.value.tornado[].outputAtHigh": out.unit, "calc.value.tornado[].swing": out.unit };
+    const tv = calc.status === "calculated" ? (calc.value as { tornado: { input: string }[] }).tornado : [];
+    const summary = calc.status === "calculated" ? `Sensitivity of ${out.name} (${src.id}): largest swing from ${tv[0].input}${tv[1] ? `, then ${tv[1].input}` : ""}` : `Sensitivity of ${out.name} (${src.id}) not performed: ${calc.status === "stopped" ? calc.reason : ""}`;
+    const e = recordEngineering(ctx, "sensitivity_analysis", ev, { derivedFrom: derived, units, summary, engine: "uncertainty" });
+    return answer(e);
+  },
+};
+
+export const ENGINEERING_TOOLS: readonly ToolDef[] = [reservoirAcreage, volumetricOilInPlace, historicalRecoveryTool, remainingOilTool, recoveryScenarios, productionForecast, eorAssessment, economicScreening, sensitivityAnalysis];
