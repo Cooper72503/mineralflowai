@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { Ledger, type Claim } from "../ledger";
 import { assessmentProblems, competingInterpretationProblems, componentsOf, feasibleStepsRemaining, recommendationProblems, reservesProblems, type ClaimV2 } from "../gates";
 import { runTool, type BrainAdapters, type ToolContext } from "../tools";
+import { auditMarkdown } from "../audit";
 
 const ctxOf = (over: Partial<ToolContext> = {}): ToolContext => ({
   ledger: new Ledger(() => "2026-11-30T00:00:00Z"),
@@ -161,6 +162,9 @@ describe("conclude applies the new gates and records the assessment and data req
     expect(f.assessment!.coverage).toBe("partial");
     expect(f.assessment!.components.find(x => x.component === "geology")!.status).toBe("completed");
     expect(f.dataRequests).toEqual([{ item: "Digital logs of 42-165-00002 over the San Andres", from: "The operator", why: "Porosity and saturation", wouldChange: "Would establish whether the interval is pay." }]);
+    const md = auditMarkdown({ status: "concluded", ledger: ctx.ledger, model: "scripted/test", turns: 1, conversation: [], usage: { inputTokens: 0, outputTokens: 0, cachedInputTokens: 0 } });
+    expect(md).toMatch(/### Assessment coverage: partial assessment[\s\S]*\| Geology: formations penetrated, tops, structure \| completed \| \[E1\] \| Filed top\. \|[\s\S]*\| Reservoir rock quality: logs, core, published calibrations \| not assessed \| — \|/);
+    expect(md).toMatch(/## Data requests[\s\S]*\| Digital logs of 42-165-00002 over the San Andres \| The operator \| Porosity and saturation \| Would establish whether the interval is pay\. \|/);
   });
 });
 
