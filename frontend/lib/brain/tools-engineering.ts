@@ -16,9 +16,10 @@
  *     "published_default").
  * No estimate is ever classified as reserves (proved, probable or possible).
  */
-import type { Assumption, EngineeringEvidence, EngineeringGroup } from "./contracts";
-import type { Calc, Input, SourceKind, Unit, UsedInput } from "../engineering/evidence";
-import { NOT_RESERVES } from "../engineering/recovery";
+import type { Assumption, EngineeringEvidence, EngineeringGroup, FieldProductionSummary } from "./contracts";
+import { toStb, type Calc, type Input, type SourceKind, type Unit, type UsedInput } from "../engineering/evidence";
+import { historicalRecovery, NOT_RESERVES } from "../engineering/recovery";
+import { remainingOilInPlace, type CumulativeProduction } from "../engineering/depletion";
 import { bufferedArea, convexHull, distinctLocations, FT2_PER_ACRE, median, nearestNeighbourFt, polygonArea, polygonPerimeter, projectToFeet, unprojectFromFeet } from "../engineering/acreage";
 import { hydrocarbonPoreVolume, oilInPlace, oilInPlacePerAcreFoot, type Envelope, type VolumetricInputs } from "../engineering/volumetrics";
 import { ROZ_DATASET } from "../geology/san-andres-roz";
@@ -398,4 +399,232 @@ const volumetricOilInPlace: ToolDef = {
   },
 };
 
-export const ENGINEERING_TOOLS: readonly ToolDef[] = [reservoirAcreage, volumetricOilInPlace];
+// ─── production and oil in place for depletion and recovery ────────────────
+
+const OIL_UNITS: readonly Unit[] = ["stb", "bbl", "Mstb", "MMstb", "MMbbl"];
+/** TRRC's online Production Data Query starts with January 1993 production. */
+export const ONLINE_LEASE_HISTORY_START = "1993-01";
+const nextMonthStart = (ym: string) => { const [y, m] = ym.split("-").map(Number); return m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, "0")}-01`; };
+/** An as-of date from "YYYY" (end of that year), "YYYY-MM" (end of that month) or "YYYY-MM-DD". */
+function asOfDate(s: string | null | undefined): string | null {
+  if (!s) return null;
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+  if (/^\d{4}-\d{2}$/.test(s)) return nextMonthStart(s);
+  if (/^\d{4}$/.test(s)) return `${Number(s) + 1}-01-01`;
+  return null;
+}
+/** A date-like value ("YYYY", "YYYY-MM", "YYYY-MM-DD" or a year number) as YYYY-MM. */
+function monthOf(v: unknown): string | null {
+  if (typeof v === "number" && Number.isInteger(v) && v > 1850 && v < 2100) return `${v}-01`;
+  if (typeof v !== "string") return null;
+  const m = v.match(/^(\d{4})(?:-(\d{2}))?/);
+  return m ? `${m[1]}-${m[2] ?? "01"}` : null;
+}
+
+interface ProductionRead {
+  npBbl: number; asOf: string; coverage: "since_first_production" | "partial"; coverageNote: string;
+  level: "reservoir" | "field" | "unit" | "lease" | "well"; sources: EvidenceItem[]; subjects: string[]; flags: string[];
+  /** Cumulative oil at the end of each year with data (bbl). */
+  cumulativeByYear: [string, number][];
+  firstMonth: string | null;
+}
+
+type Monthly = { month: string; oilBbl: number | null };
+const isFieldSummary = (d: unknown): d is FieldProductionSummary => !!d && typeof d === "object" && "fieldNo" in d && Array.isArray((d as { annual?: unknown }).annual);
+
+/** Cumulative production from production evidence, with how much of the reservoir's history it covers. */
+async function productionFrom(ctx: ToolContext, ids: string[], bulkField: string, firstProduction: Ref): Promise<ProductionRead | string> {
+  const sources: EvidenceItem[] = [], flags: string[] = [];
+  if (bulkField.trim()) {
+    const bulk = ctx.adapters.bulk;
+    if (!bulk) return "The TRRC bulk field tables are not available on this server; use get_lease_production, or a published cumulative from search_published_studies.";
+    const key = bulkField.trim(), s = await bulk.fieldProduction(/^\d{8}$/.test(key) ? { number: key } : { name: key }).catch(e => `failed: ${e instanceof Error ? e.message : String(e)}`);
+    if (typeof s === "string") return `The bulk field tables could not be read (${s}).`;
+    if (!s) return `The bulk TRRC field tables hold no field "${key}".`;
+    sources.push(ctx.ledger.addEvidence({ tool: "bulk_field_production", kind: "record", units: { cumulativeOilBbl: "bbl", cumulativeGasMcf: "mcf", depthFt: "ft", "annual[].oilBbl": "bbl", "annual[].gasMcf": "mcf", "annual[].wells": "count" },
+      summary: `TRRC field ${s.fieldNo} ${s.fieldName}: cumulative oil ${s.cumulativeOilBbl === null ? "not stated" : `${fmt(s.cumulativeOilBbl)} bbl`} as of ${s.asOf ?? "—"}`, source: { label: `${s.source.dataset} (${s.source.file})`, sha256: s.source.sha256 }, scope: { level: "field", subject: s.fieldName }, data: s }));
+  }
+  for (const id of ids) { const e = ctx.ledger.evidence.get(id); if (!e) return `${id} is not in the ledger`; sources.push(e); }
+  if (!sources.length) return "no production evidence was given";
+  const series: { e: EvidenceItem; rows: Monthly[] }[] = [];
+  type Cum = { e: EvidenceItem; bbl: number; asOf: string; coverage: "since_first_production" | "partial"; note: string; annual: [string, number][] };
+  let cum = null as Cum | null;
+  for (const e of sources) {
+    const d = e.data as Record<string, unknown>;
+    if (e.tool === "get_lease_production" && Array.isArray(d.monthly)) { series.push({ e, rows: (d.monthly as Monthly[]).filter(r => typeof r.month === "string") }); continue; }
+    let c: Cum | null = null;
+    if (isFieldSummary(d)) {
+      const annual = d.annual.filter(a => typeof a.oilBbl === "number").sort((a, b) => a.year - b.year);
+      if (d.cumulativeOilBbl !== null && asOfDate(d.asOf)) {
+        let run = d.cumulativeOilBbl - annual.reduce((s, a) => s + (a.oilBbl ?? 0), 0);
+        c = { e, bbl: d.cumulativeOilBbl, asOf: asOfDate(d.asOf)!, coverage: "since_first_production", note: `cumulative from the TRRC field table for field ${d.fieldNo} (since discovery${d.discoveryDate ? `, ${d.discoveryDate}` : ""})`, annual: annual.map(a => [String(a.year), (run += a.oilBbl ?? 0)] as [string, number]) };
+      } else if (annual.length) {
+        const disc = monthOf(d.discoveryDate);
+        const complete = !!disc && Number(disc.slice(0, 4)) >= annual[0].year;
+        let run = 0;
+        c = { e, bbl: annual.reduce((s, a) => s + (a.oilBbl ?? 0), 0), asOf: `${annual.at(-1)!.year + 1}-01-01`, coverage: complete ? "since_first_production" : "partial", note: `sum of the field's annual oil ${annual[0].year}–${annual.at(-1)!.year}${complete ? ", from its discovery year" : disc ? `; discovery ${d.discoveryDate} precedes the first year listed` : "; the discovery date is not stated"}`, annual: annual.map(a => [String(a.year), (run += a.oilBbl ?? 0)] as [string, number]) };
+      } else return `${e.id} states neither a cumulative nor annual oil volumes`;
+    } else if (e.tool === "search_published_studies" && (d as { quantity?: string }).quantity === "cumulative_oil") {
+      const m = registryOf(e), v = fromEvidence(ctx, "cumulative oil", { evidence: e.id, path: "value" }, OIL_UNITS, { noRange: true });
+      if (typeof v === "string") return v;
+      if (!m?.asOf || !m.coverage) return `${e.id} does not state the date and coverage of its cumulative`;
+      const bbl = (v.input.unit === "MMbbl" || v.input.unit === "MMstb" ? 1e6 : v.input.unit === "Mstb" ? 1e3 : 1) * v.input.value;
+      c = { e, bbl, asOf: m.asOf, coverage: m.coverage, note: `published cumulative as of ${m.asOf} (${m.coverage === "since_first_production" ? "since first production" : "a partial window"})`, annual: [[m.asOf.slice(0, 4), bbl]] };
+    } else return `${e.id} (${e.tool}) is not a production record this tool reads: give get_lease_production series, a TRRC field-table summary, or a published cumulative`;
+    if (cum) return `give at most one cumulative figure (${cum.e.id} and ${e.id} are both cumulatives)`;
+    cum = c;
+  }
+  // Monthly series summed by month (several leases of one reservoir).
+  const byMonth = new Map<string, number>();
+  for (const s of series) for (const r of s.rows) if (typeof r.oilBbl === "number") byMonth.set(r.month, (byMonth.get(r.month) ?? 0) + r.oilBbl);
+  const months = [...byMonth.keys()].sort();
+  const firstMonth = series.length ? series.map(s => s.rows[0]?.month).filter(Boolean).sort()[0] ?? null : null;
+  const startMonth = cum ? cum.asOf.slice(0, 7) : null;
+  const added = months.filter(m => !startMonth || m >= startMonth);
+  const np = (cum?.bbl ?? 0) + added.reduce((s, m) => s + byMonth.get(m)!, 0);
+  const lastMonth = months.at(-1) ?? null;
+  const asOf = [cum?.asOf, lastMonth ? nextMonthStart(lastMonth) : null].filter((x): x is string => !!x).sort().at(-1)!;
+  let coverage: ProductionRead["coverage"], coverageNote: string;
+  if (cum) {
+    const gap = !!firstMonth && !!startMonth && firstMonth > startMonth;
+    coverage = cum.coverage === "since_first_production" && !gap ? "since_first_production" : "partial";
+    coverageNote = `${cum.note}${series.length ? `; monthly volumes added from ${startMonth}${gap ? `, but the series starts only in ${firstMonth}, leaving a gap` : ""}` : ""}`;
+    if (series.length && series.some(s => s.e.scope.subject !== cum!.e.scope.subject)) flags.push(`The cumulative (${cum.e.scope.subject}) and the monthly series (${[...new Set(series.map(s => s.e.scope.subject))].join(", ")}) describe different subjects; the splice is valid only if those leases carry all of that production after ${cum.asOf}.`);
+  } else {
+    const fp = firstProduction.evidence ? (() => { const e = ctx.ledger.evidence.get(firstProduction.evidence); return e ? { e, month: monthOf(valueAt(e.data, firstProduction.path)) } : null; })() : null;
+    if (firstProduction.evidence && !fp?.month) return `first_production: ${firstProduction.evidence} has no date at "${firstProduction.path}"`;
+    if (fp) sources.push(fp.e);
+    const fromStart = !!fp?.month && !!firstMonth && fp.month >= firstMonth;
+    coverage = fromStart ? "since_first_production" : "partial";
+    coverageNote = fromStart ? `monthly lease production from ${firstMonth}; first production ${fp!.month} (${fp!.e.id}) falls within the series`
+      : firstMonth && firstMonth <= ONLINE_LEASE_HISTORY_START ? `monthly lease production from ${firstMonth}: TRRC's online lease history begins in January 1993, so production before then is not included`
+      : `monthly lease production from ${firstMonth}; no evidence shows the reservoir first produced then (a unit lease carries its predecessor leases' earlier production under other lease numbers)`;
+  }
+  const yearly = new Map<string, number>();
+  let run = cum?.bbl ?? 0;
+  for (const [y, v] of cum?.annual ?? []) yearly.set(y, v);
+  for (const m of added) { run += byMonth.get(m)!; yearly.set(m.slice(0, 4), run); }
+  const levels = sources.map(e => e.scope.level);
+  const level = levels.includes("lease") && !levels.includes("field") ? "lease" : "field";
+  return { npBbl: np, asOf, coverage, coverageNote, level, sources, subjects: [...new Set(sources.map(e => e.scope.subject))], flags, cumulativeByYear: [...yearly.entries()].sort(), firstMonth: cum ? cum.annual[0]?.[0] ?? null : firstMonth };
+}
+
+const ORIGINAL_QUANTITIES = /^(material-balance )?original oil in place$/;
+/** The oil in place a depletion or recovery calculation divides by, and whether it is the original volume. */
+function ooipFrom(ctx: ToolContext, r: Ref, stated: boolean): { got: Got; original: boolean; flags: string[] } | string {
+  if (!r.evidence) return "original oil in place: no evidence given";
+  const g = fromEvidence(ctx, "original oil in place", r, OIL_UNITS);
+  if (typeof g === "string") return g;
+  const e = g.evidence!, flags: string[] = [];
+  let known: boolean | null = null;
+  const q = (e.data as { calc?: { status?: string; quantity?: string } } | null)?.calc;
+  if (q?.status === "calculated" && q.quantity) known = ORIGINAL_QUANTITIES.test(q.quantity);
+  const m = registryOf(e);
+  if (m) known = m.quantity === "original_oil_in_place" && m.saturationBasis !== "present";
+  if (known === false && stated) return `${e.id} is ${q?.quantity ?? "oil in place at a present-day saturation"}, not original oil in place`;
+  if (known === null) flags.push(`That the oil in place (${e.id}) is the original volume is stated by the investigation, not by its source.`);
+  if (g.analog) flags.push(g.analog);
+  return { got: g, original: known ?? stated, flags };
+}
+
+const norm = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, "");
+/** Subjects of an evidence item and of everything it was derived from. */
+function chainSubjects(ctx: ToolContext, id: string, out = new Set<string>()): Set<string> {
+  const e = ctx.ledger.evidence.get(id);
+  if (!e || out.has(`#${id}`)) return out;
+  out.add(`#${id}`); out.add(norm(e.scope.subject));
+  for (const d of e.derivedFrom ?? []) chainSubjects(ctx, d, out);
+  return out;
+}
+
+const DEPLETION_PARAMS = {
+  subject: str("The reservoir, unit or lease the result describes"),
+  ooip: ref("Original oil in place of this reservoir: a volumetric_oil_in_place or material_balance result at 'calc.value.central' (its low/high are read automatically), or a published value"),
+  ooip_is_original: { type: "boolean", description: "Whether that oil in place is the original (pre-production) volume; checked against the source where it says" } as JsonSchema,
+  production_evidence: strs("Production evidence ids: get_lease_production series (summed by month when several leases make up the reservoir) and at most one cumulative figure (a published cumulative, or a TRRC field-table summary) to which later monthly volumes are added"),
+  bulk_field: str("TRRC field number or exact field name to read the field's production from the bulk TRRC field tables, or empty"),
+  first_production: ref("When the production series may start at first production: the date the reservoir first produced (a discovery or first completion date)"),
+  same_reservoir_basis: str("Why the production and the oil in place describe the same reservoir (the wells, leases and area they share); required when the evidence does not show it"),
+};
+type DepletionArgs = { subject: string; ooip: Ref; ooip_is_original: boolean; production_evidence: string[]; bulk_field: string; first_production: Ref; same_reservoir_basis: string };
+
+interface DepletionBase { subject: string; ooip: { got: Got; original: boolean } | null; prod: ProductionRead | null; production: CumulativeProduction | null; flags: string[]; assumptions: Assumption[]; derived: string[]; applicability: string[] }
+
+/** Shared reading for historical_recovery, remaining_oil_in_place and recovery_scenarios; a string is a refusal. */
+async function depletionBase(ctx: ToolContext, i: DepletionArgs, needProduction = true): Promise<DepletionBase | string> {
+  if (RESERVES_ASK.test(i.subject)) return "reserves";
+  const subject = i.subject.trim() || "reservoir", problems: string[] = [], flags: string[] = [];
+  const o = i.ooip.evidence ? ooipFrom(ctx, i.ooip, i.ooip_is_original) : null;
+  if (typeof o === "string") problems.push(o);
+  const p = i.production_evidence.length || i.bulk_field.trim() ? await productionFrom(ctx, i.production_evidence, i.bulk_field, i.first_production) : null;
+  if (typeof p === "string") problems.push(p);
+  if (problems.length) return `Inputs refused: ${problems.join("; ")}`;
+  const ooip = o && typeof o !== "string" ? o : null, prod = p && typeof p !== "string" ? p : null;
+  if (ooip) flags.push(...ooip.flags);
+  if (prod) flags.push(...prod.flags);
+  // Do the production and the oil in place describe the same reservoir?
+  if (ooip && prod) {
+    const chain = chainSubjects(ctx, ooip.got.evidence!.id);
+    const shared = prod.subjects.some(s => chain.has(norm(s)));
+    if (!shared && !i.same_reservoir_basis.trim()) return `Inputs refused: the production (${prod.subjects.join(", ")}) and the oil in place (derived from ${[...chain].filter(s => !s.startsWith("#")).slice(0, 6).join(", ")}) do not share a subject in the evidence. State in same_reservoir_basis why they describe the same reservoir (the wells, leases and area they share), or use production and oil in place for the same reservoir.`;
+    if (!shared) flags.push(`The production (${prod.subjects.join(", ")}) and the oil in place are tied to the same reservoir by the investigation's statement, not by shared evidence: ${i.same_reservoir_basis.trim()}`);
+  }
+  if (!needProduction && !prod) { /* recovery scenarios may run on oil in place alone */ }
+  const production: CumulativeProduction | null = prod ? { oil: { value: prod.npBbl, unit: "bbl", source: { kind: "production_record", citation: prod.sources.map(e => `${e.source.label} [${e.id}]`).join("; "), locator: prod.coverageNote }, basis: prod.coverageNote }, asOf: prod.asOf, coverage: prod.coverage, attribution: { level: prod.level, name: subject } } : null;
+  const assumptions: Assumption[] = [...(ooip ? [ooip.got.assumption] : []), ...(prod ? [{ name: "cumulative oil production", value: r0(prod.npBbl), unit: "bbl", basis: "evidence" as const, source: `${prod.sources.map(e => `${e.source.label} [${e.id}]`).join("; ")} — ${prod.coverageNote}` }] : [])];
+  const applicability = [
+    ...(prod ? [`Production as of ${prod.asOf}: ${prod.coverageNote}.`, ...(prod.level === "lease" ? ["Lease production is reported by lease, never by well or by reservoir interval; it is the reservoir's only where the lease's wells produce from it alone."] : ["Field production covers every lease and reservoir TRRC assigns to the field."])] : []),
+    ...(ooip ? [`Oil in place from ${ooip.got.evidence!.id}${ooip.got.analog ? " (a regional analog)" : ""}.`] : []),
+  ];
+  return { subject, ooip, prod, production, flags, assumptions, derived: [...(ooip ? [ooip.got.evidence!.id] : []), ...(prod ? prod.sources.map(e => e.id) : [])], applicability };
+}
+
+const depletionRefusal = (s: string) => (s === "reserves" ? reservesRefusal("The subject") : err(s));
+
+// ─── historical_recovery ────────────────────────────────────────────────────
+
+const historicalRecoveryTool: ToolDef = {
+  spec: { name: "historical_recovery", description: "Recovery to date: cumulative oil produced (Np) over original oil in place (N), with the OOIP envelope carried, using MineralFlow's recovery engine. Production comes from get_lease_production series (summed across a unit's leases), a TRRC field-table summary, a published cumulative, or the bulk TRRC field tables; the tool states how much of the history it covers — TRRC's online lease history starts in January 1993, so a lease that produced earlier is understated unless an earlier cumulative is added. Historical, not a forecast.", parameters: obj(DEPLETION_PARAMS) },
+  async run(i: DepletionArgs, ctx) {
+    const b = await depletionBase(ctx, i);
+    if (typeof b === "string") return depletionRefusal(b);
+    const engine = historicalRecovery({ ooip: b.ooip?.got.input, ooipIsOriginal: b.ooip?.original, production: b.production ?? undefined, reservoirScope: b.subject });
+    const calc: Calc<Envelope & { asOf: string; npBbl: number; ooipStb: number; coverage: string; percent: number }> = engine.status === "calculated"
+      ? { ...engine, value: { ...engine.value, npBbl: b.prod!.npBbl, ooipStb: engine.inputs[0].value, coverage: b.prod!.coverage, percent: r1(engine.value.central * 100) }, flags: [...new Set([...b.flags, ...engine.flags, ...(b.prod!.coverage === "partial" ? [`Coverage: ${b.prod!.coverageNote}.`] : [])])] }
+      : engine;
+    const N = engine.status === "calculated" ? engine.inputs[0].value : null;
+    const series = b.prod && b.prod.cumulativeByYear.length ? [{ name: "Cumulative oil", unit: "bbl", points: b.prod.cumulativeByYear }, ...(N ? [{ name: "Recovery factor to date (central oil in place)", unit: "fraction", points: b.prod.cumulativeByYear.map(([y, v]) => [y, v / N] as [string, number]) }] : [])] : undefined;
+    const applicability = [...b.applicability, "Recovery to date only: it says nothing about what remains recoverable.", ...(b.prod?.coverage === "partial" ? ["Production covers only part of the history, so recovery to date is understated."] : [])];
+    const ev: EngineeringEvidence<unknown> = { group: "depletion", title: `Historical recovery — ${b.subject}`, subject: b.subject, calc, assumptions: b.assumptions, applicability, classification: "historical",
+      ...(calc.status === "calculated" ? { table: { columns: ["Quantity", "Low", "Central", "High", "Unit"], rows: [["Original oil in place", ...mmOf(b.ooip!.got.input), "MMstb"], ["Cumulative oil", null, b.prod!.npBbl / 1e6, null, "MMbbl"], ["Recovery factor to date", calc.value.low, calc.value.central, calc.value.high, "fraction"]] } } : {}), ...(series ? { series } : {}) };
+    const units = { "calc.value.central": "fraction", "calc.value.low": "fraction", "calc.value.high": "fraction", "calc.value.percent": "percent", "calc.value.npBbl": "bbl", "calc.value.ooipStb": "stb" };
+    const summary = calc.status === "calculated" ? `Historical recovery of ${b.subject}: ${calc.value.percent}% of original oil in place as of ${calc.value.asOf}${calc.value.coverage === "partial" ? " (production history incomplete; understated)" : ""}` : `Historical recovery of ${b.subject} not calculated: ${calc.reason}`;
+    const e = recordEngineering(ctx, "historical_recovery", ev, { derivedFrom: b.derived, units, summary, engine: "recovery", inputFlags: b.flags, recipe: b.ooip && b.production ? { engine: "historical_recovery", inputs: { ooip: b.ooip.got.input, np: b.production.oil }, options: { ooipIsOriginal: b.ooip.original, asOf: b.production.asOf, coverage: b.production.coverage, subject: b.subject } } : undefined });
+    return answer(e);
+  },
+};
+/** An oil-volume input as [low, central, high] million stock-tank barrels. */
+const mmOf = (x: Input): [number | null, number, number | null] => [x.low !== undefined ? toStb(x.low, x.unit)! / 1e6 : null, toStb(x.value, x.unit)! / 1e6, x.high !== undefined ? toStb(x.high, x.unit)! / 1e6 : null];
+
+// ─── remaining_oil_in_place ─────────────────────────────────────────────────
+
+const remainingOilTool: ToolDef = {
+  spec: { name: "remaining_oil_in_place", description: "Remaining oil in place (N − Np) as of the production's date, using MineralFlow's depletion engine: a reservoir-wide inventory that says nothing about where the oil is or whether it can flow. Same inputs as historical_recovery. It stops when the production record does not run from first production (TRRC online lease history starts in January 1993) and names the earlier production it needs.", parameters: obj(DEPLETION_PARAMS) },
+  async run(i: DepletionArgs, ctx) {
+    const b = await depletionBase(ctx, i);
+    if (typeof b === "string") return depletionRefusal(b);
+    const engine = remainingOilInPlace({ ooip: b.ooip?.got.input, ooipIsOriginal: b.ooip?.original, production: b.production ?? undefined, reservoirScope: b.subject });
+    const calc: Calc<Envelope & { asOf: string; npBbl: number; mmstb: { low: number | null; central: number; high: number | null } }> = engine.status === "calculated"
+      ? { ...engine, value: { ...engine.value, npBbl: b.prod!.npBbl, mmstb: MM(engine.value) }, flags: [...new Set([...b.flags, ...engine.flags])] }
+      : { ...engine, missing: [...engine.missing, ...(b.prod?.coverage === "partial" ? [`cumulative oil produced before ${b.prod.firstMonth ?? "the start of this record"} (a published or TRRC field-table cumulative to that date), or evidence that the reservoir first produced within the record — ${b.prod.coverageNote}`] : [])] };
+    const applicability = [...b.applicability, "Inventory only: not where the remaining oil is, its saturation distribution, or whether it can flow to a well.", "Remaining oil in place is not recoverable oil."];
+    const ev: EngineeringEvidence<unknown> = { group: "depletion", title: `Remaining oil in place — ${b.subject}`, subject: b.subject, calc, assumptions: b.assumptions, applicability, classification: "in_place",
+      ...(calc.status === "calculated" ? { table: { columns: ["Quantity", "Low", "Central", "High", "Unit"], rows: [["Remaining oil in place", calc.value.mmstb.low, calc.value.mmstb.central, calc.value.mmstb.high, "MMstb"], ["Cumulative oil", null, b.prod!.npBbl / 1e6, null, "MMbbl"]] } } : {}) };
+    const units = { "calc.value.central": "stb", "calc.value.low": "stb", "calc.value.high": "stb", "calc.value.mmstb.central": "MMstb", "calc.value.mmstb.low": "MMstb", "calc.value.mmstb.high": "MMstb", "calc.value.npBbl": "bbl" };
+    const summary = calc.status === "calculated" ? `Remaining oil in place, ${b.subject}: ${fmt(calc.value.mmstb.central, 2)} MMstb as of ${calc.value.asOf}` : `Remaining oil in place of ${b.subject} not calculated: ${calc.reason}`;
+    const e = recordEngineering(ctx, "remaining_oil_in_place", ev, { derivedFrom: b.derived, units, summary, engine: "depletion", inputFlags: b.flags, recipe: b.ooip && b.production ? { engine: "remaining_oil_in_place", inputs: { ooip: b.ooip.got.input, np: b.production.oil }, options: { ooipIsOriginal: b.ooip.original, asOf: b.production.asOf, coverage: b.production.coverage, subject: b.subject } } : undefined });
+    return answer(e, calc.status === "stopped" ? { needed: calc.missing } : {});
+  },
+};
+
+export const ENGINEERING_TOOLS: readonly ToolDef[] = [reservoirAcreage, volumetricOilInPlace, historicalRecoveryTool, remainingOilTool];
