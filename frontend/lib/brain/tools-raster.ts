@@ -14,7 +14,7 @@ import type { DigitizedCurveEvidence } from "./contracts";
 import type { UsgsLogRow } from "../geology/discovery/usgs-logs";
 import { USGS_LOG_RELEASE } from "../geology/discovery/usgs-logs";
 import { digitizeScan, digitizeScanBytes, tesseractEngine, RASTER_VALIDATION, type OcrEngine, type ScaleInput } from "../geology/ingest/raster-log";
-import { err, int, json, num, obj, str, type ToolContext, type ToolDef } from "./tool-kit";
+import { err, int, json, num, obj, str, type LibraryLogFile, type ToolContext, type ToolDef } from "./tool-kit";
 
 let ocrFactory: () => Promise<OcrEngine> = tesseractEngine;
 /** Tests replace the OCR engine factory. */
@@ -138,12 +138,17 @@ function reply(id: string, r: Digitized, data: { sections: unknown; tracks: unkn
 }
 
 /** A TIFF or PDF log image from the log library, identified by its SHA-256; its provenance is recorded with the evidence. */
+/** Images already acquired in this investigation (acquire_well_logs keeps them in the context cache by SHA-256). */
+type AcquiredImage = { name: string; format: LibraryLogFile["format"]; bytes: Uint8Array; provenance: string; api10: string | null; catalogId: string | null; sourceKind?: string };
+
 async function runLibrary(i: Input, sha: string, ctx: ToolContext) {
-  const lib = ctx.adapters.logLibrary;
-  if (!lib) return err("The log library is not configured for this investigation.");
   if (!/^[0-9a-f]{64}$/.test(sha)) return err("file_sha256 must be a 64-character hexadecimal SHA-256.");
-  let got: Awaited<ReturnType<typeof lib.read>>;
-  try { got = await lib.read(sha); } catch (e) { return err(`Log-library read failed: ${e instanceof Error ? e.message : String(e)}. This is a source failure, not evidence about the log.`); }
+  const held = (ctx.cache as { acquiredImages?: Map<string, AcquiredImage> }).acquiredImages?.get(sha);
+  const lib = ctx.adapters.logLibrary;
+  if (!held && !lib) return err("The log library is not configured for this investigation, and no image with that SHA-256 was acquired in it.");
+  let got: { file: LibraryLogFile; bytes: Uint8Array };
+  if (held) got = { file: { sha256: sha, name: held.name, format: held.format, bytes: held.bytes.length, api10: held.api10, catalogId: held.catalogId, sourceKind: held.sourceKind ?? "acquired_in_investigation", provenance: held.provenance }, bytes: held.bytes };
+  else try { got = await lib!.read(sha); } catch (e) { return err(`Log-library read failed: ${e instanceof Error ? e.message : String(e)}. This is a source failure, not evidence about the log.`); }
   const { file, bytes } = got;
   if (createHash("sha256").update(bytes).digest("hex") !== sha) return err(`The bytes returned for ${sha} do not match that SHA-256; the file is not used.`);
   if (file.format === "las") return err(`${file.name} is a LAS file (a digital log); it needs no digitizing — read it with the LAS tools.`);

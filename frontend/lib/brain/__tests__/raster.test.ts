@@ -90,6 +90,12 @@ describe("digitize_scanned_log", () => {
     expect(e.scope.subject).toBe("API 4216537711");
     expect(d.curves[0].scale).toEqual({ left: 0, right: 150, log: false });
     expect(d.qc.filter(q => !q.passed).map(q => q.check)).toEqual(d.usable ? [] : ["extractor_validated"]);
+    // An image acquired earlier in the investigation (context cache) is used without the library.
+    const c2 = ctx();
+    (c2.cache as Record<string, unknown>).acquiredImages = new Map([[sha, { name: file.name, format: "tiff", bytes: tif, provenance: "acquired (test)", api10: "4216537711", catalogId: "cat-1" }]]);
+    const out2 = await run({ ...base, scan_id: "", file_sha256: sha }, c2);
+    expect(out2.isError).toBeFalsy();
+    expect((c2.ledger.evidence.get(out2.evidence[0])!.data as DigitizedCurveEvidence).scan).toMatchObject({ sha256: sha, source: "Log library (acquired_in_investigation): acquired (test)" });
   }, 120_000);
 
   it("requires exactly one of scan_id and file_sha256, and checks the library bytes", async () => {
