@@ -2,9 +2,9 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { mkdirSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { curveFamily, digitizeImage, fitDepth, gridKind, lasText, otsu, tesseractEngine, RASTER_VALIDATION, type OcrEngine } from "../raster-log";
+import { curveFamily, digitizeImage, digitizeScanBytes, digitizeTiff, fitDepth, gridKind, lasText, otsu, tesseractEngine, RASTER_VALIDATION, type OcrEngine } from "../raster-log";
 import { parseLas } from "../las";
-import { syntheticLog } from "./raster-log-synthetic";
+import { bilevelTiff, syntheticLog } from "./raster-log-synthetic";
 
 describe("raster-log pure parts", () => {
   it("fits depth robustly and ignores misread labels", () => {
@@ -84,6 +84,24 @@ describe("digitizing a synthetic scanned log (real OCR)", () => {
     expect(r.evidence.qc.find(q => q.check === "single_curve_in_track")?.passed).toBe(false);
     expect(r.evidence.usable).toBe(false);
   }, 120_000);
+
+  it("digitizes a bilevel TIFF scan, re-reading the log section at full resolution when the page is too big", async () => {
+    const hi = syntheticLog({ dpi: 300, top: 4000, base: 4600, noise: 20 });
+    const tif = bilevelTiff(hi.image, 300, { padRows: 20_000 });
+    // Whole page fits: one pass at full resolution.
+    const one = await digitizeScanBytes(tif, { page: 1, track: 1, mnemonic: "GR", unit: "GAPI", ocr });
+    expect(one.image).toMatchObject({ format: "tiff", page: 0, pages: 1, factor: 1, dpi: 300 });
+    const qc1 = Object.fromEntries(one.evidence.qc.map(q => [q.check, q.passed]));
+    expect(qc1).toMatchObject({ depth_labels_read: true, depth_fit_residual: true, scale_read: true, curve_traced: true, single_curve_in_track: true });
+    expect(err(one.curve, hi.gr).mae).toBeLessThan(1.5);
+    // Page over the pixel budget: overview at 1/2, then the section alone at 1/1.
+    const two = await digitizeTiff(tif, { track: 1, mnemonic: "GR", unit: "GAPI", ocr, maxPixels: 30e6 });
+    expect(two.image.factor).toBe(1);
+    expect(two.image.rows![1] - two.image.rows![0]).toBeLessThan(hi.image.height + 100);
+    expect(two.evidence.qc.find(q => q.check === "resolution_windowing")?.detail).toMatch(/overview at 1\/2/);
+    expect(two.evidence.curves[0].scale).toEqual({ left: 0, right: 150, log: false });
+    expect(err(two.curve, hi.gr).mae).toBeLessThan(1.5);
+  }, 300_000);
 
   it("reports the missing track rather than guessing", async () => {
     const r = await digitizeImage(log.image, { track: 5, mnemonic: "GR", unit: "GAPI", dpi: log.dpi, ocr });

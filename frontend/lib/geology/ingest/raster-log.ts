@@ -28,6 +28,7 @@
  */
 import type { DigitizedCurveEvidence } from "../../brain/contracts";
 import { pageGray, pageImage, type GrayImage } from "./raster-log-image";
+import { compressionName, decodeTiffGray, isTiff, tiffInfo } from "./tiff";
 
 // ── public types ──────────────────────────────────────────────────────────
 
@@ -777,7 +778,7 @@ function finish(o: DigitizeOptions, qc: QcCheck[], depth: { method: string; resi
  * Digitize a curve on one page of a scanned-log PDF. The page image is reduced by the smallest integer
  * factor that keeps it under `maxPixels` (worker memory), and digitized at the resulting resolution.
  */
-export async function digitizeScan(pdf: Uint8Array, o: Omit<DigitizeOptions, "dpi"> & { page?: number; maxPixels?: number }): Promise<DigitizeResult & { image: { widthPx: number; heightPx: number; dpi: number; factor: number; encoding: string } }> {
+export async function digitizeScan(pdf: Uint8Array, o: Omit<DigitizeOptions, "dpi"> & { page?: number; maxPixels?: number }): Promise<DigitizeResult & { image: ScanImageInfo }> {
   const page = o.page ?? 1, maxPixels = o.maxPixels ?? 120e6;
   const src = await pageImage(pdf, page);
   const srcDpi = src.dpiX && src.dpiX > 50 ? src.dpiX : 300;
@@ -786,7 +787,64 @@ export async function digitizeScan(pdf: Uint8Array, o: Omit<DigitizeOptions, "dp
   const dpi = srcDpi / factor;
   const r = await digitizeImage(image, { ...o, dpi });
   if (!src.dpiX) r.evidence.qc.push({ check: "image_resolution_known", passed: false, detail: "the PDF page size does not give the scan resolution; 300 dpi was used for the layout search (not blocking — depth and scale are calibrated from the image itself)" });
-  return { ...r, image: { widthPx: image.width, heightPx: image.height, dpi, factor, encoding: src.filter } };
+  return { ...r, image: { format: "pdf", page, pages: null, widthPx: image.width, heightPx: image.height, dpi, factor, encoding: src.filter } };
+}
+
+export interface ScanImageInfo {
+  format: "pdf" | "tiff";
+  /** PDF: 1-based page; TIFF: 0-based IFD index. */
+  page: number;
+  pages: number | null;
+  widthPx: number; heightPx: number; dpi: number; factor: number; encoding: string;
+  /** TIFF: rows [from, to) of the full-resolution page that were digitized (all rows when not windowed). */
+  rows?: [number, number];
+  warnings?: string[];
+}
+
+/**
+ * Digitize a curve on one page (IFD, 0-based) of a scanned-log TIFF. The page is streamed (never held at full
+ * resolution unless it fits `maxPixels`): an overview at the smallest factor that fits finds and calibrates the log
+ * sections; when that overview was reduced, the chosen section (or, if none calibrated, the longest) is decoded again
+ * on its own at the finest factor that fits, with the header area above it, and digitized from that.
+ */
+export async function digitizeTiff(tiff: Uint8Array, o: Omit<DigitizeOptions, "dpi"> & { page?: number; maxPixels?: number }): Promise<DigitizeResult & { image: ScanImageInfo }> {
+  const info = tiffInfo(tiff), page = o.page ?? 0, P = info.pages[page];
+  if (!P) throw Error(`The TIFF has ${info.pages.length} page(s); page index ${page} does not exist.`);
+  const maxPixels = o.maxPixels ?? 120e6, srcDpi = P.dpiX && P.dpiX > 50 ? P.dpiX : 300;
+  const factorFor = (rows: number) => { let f = 1; while ((P.width / f) * (rows / f) > maxPixels) f++; return f; };
+  const encoding = `TIFF ${compressionName(P.compression)}, ${P.bitsPerSample}-bit${P.samplesPerPixel > 1 ? ` × ${P.samplesPerPixel}` : ""}${P.tiled ? ", tiled" : ""}`;
+  const run = async (y0: number, y1: number, f: number, extra: Partial<DigitizeOptions>) => {
+    const g = decodeTiffGray(tiff, { page, factor: f, yFrom: y0, yTo: y1 });
+    const r = await digitizeImage({ width: g.width, height: g.height, data: g.data }, { ...o, ...extra, dpi: srcDpi / f });
+    return { r, image: { format: "tiff" as const, page, pages: info.pages.length, widthPx: g.width, heightPx: g.height, dpi: srcDpi / f, factor: f, encoding, rows: [y0, y1] as [number, number], warnings: g.warnings } };
+  };
+  const f1 = factorFor(P.height);
+  let best = await run(0, P.height, f1, {});
+  const notes: string[] = [];
+  if (f1 > 1 && best.r.sections.length) {
+    const first = best.r;
+    const target = first.section ?? (o.section ? first.sections[o.section - 1] : null) ?? [...first.sections].sort((a, b) => b.y1 - b.y0 - (a.y1 - a.y0))[0];
+    const y0 = Math.max(0, target.y0 * f1 - Math.round(2 * srcDpi)), y1 = Math.min(P.height, (target.y1 + 1) * f1 + Math.round(0.3 * srcDpi));
+    const f2 = factorFor(y1 - y0);
+    if (f2 < f1) {
+      const second = await run(y0, y1, f2, { section: null });
+      if (second.r.section || !first.section) { best = second; notes.push(`overview at 1/${f1} found ${first.sections.length} section(s); section ${target.index} (page rows ${y0}–${y1}) was decoded again at 1/${f2} and digitized from that`); }
+      else notes.push(`section ${target.index} decoded again at 1/${f2} gave no calibrated section; the 1/${f1} overview result is kept`);
+    }
+  }
+  const r = best.r;
+  if (notes.length) r.evidence.qc.push({ check: "resolution_windowing", passed: true, detail: `${notes.join("; ")} (informational)` });
+  if (!P.dpiX) r.evidence.qc.push({ check: "image_resolution_known", passed: false, detail: "the TIFF does not state its resolution; 300 dpi was used for the layout search (not blocking — depth and scale are calibrated from the image itself)" });
+  if (best.image.warnings.length) r.evidence.qc.push({ check: "image_decoded_cleanly", passed: false, detail: `TIFF decoding warnings: ${best.image.warnings.slice(0, 3).join("; ")} (not blocking; blank rows trace as gaps)` });
+  return { ...r, image: best.image };
+}
+
+/** Digitize from scan bytes of either format: PDF (page 1-based) or TIFF (page 1-based here; IFD = page − 1). */
+export async function digitizeScanBytes(bytes: Uint8Array, o: Omit<DigitizeOptions, "dpi"> & { page?: number; maxPixels?: number }): Promise<DigitizeResult & { image: ScanImageInfo }> {
+  const page = o.page ?? 1;
+  if (isTiff(bytes)) return digitizeTiff(bytes, { ...o, page: page - 1 });
+  if (bytes.length > 4 && bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46) return digitizeScan(bytes, { ...o, page });
+  throw Error("The scan is neither a PDF nor a TIFF; only those image formats are supported.");
 }
 
 /** Default OCR engine: tesseract.js, one worker reused for every recognition in a digitization. */

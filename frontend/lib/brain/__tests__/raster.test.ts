@@ -7,8 +7,9 @@ import { PDFDocument } from "pdf-lib";
 import { Ledger } from "../ledger";
 import { RASTER_TOOLS, _setOcrFactory } from "../tools-raster";
 import { tesseractEngine, type OcrEngine } from "../../geology/ingest/raster-log";
-import { syntheticLog } from "../../geology/ingest/__tests__/raster-log-synthetic";
-import type { BrainAdapters, ToolContext } from "../tool-kit";
+import { bilevelTiff, syntheticLog } from "../../geology/ingest/__tests__/raster-log-synthetic";
+import { createHash } from "node:crypto";
+import type { BrainAdapters, LibraryLogFile, ToolContext } from "../tool-kit";
 import type { UsgsLogRow } from "../../geology/discovery/usgs-logs";
 import type { DigitizedCurveEvidence } from "../contracts";
 
@@ -26,7 +27,7 @@ async function scanPdf() {
 const row: UsgsLogRow = { scanId: "0830999", county: "Gaines", wellName: "Test #1", owner: "Test", recorded: "1956", category: "Nuclear", type: "Gamma Ray Neutron", topFt: 4000, bottomFt: 4600, totalDepthFt: 4600, kbFt: null, section: null, block: null, survey: null, location: "", archive: "A", row: 2 };
 const tool = RASTER_TOOLS.find(t => t.spec.name === "digitize_scanned_log")!;
 const run = (input: Record<string, unknown>, ctx: ToolContext) => tool.run(input as never, ctx);
-const base = { scan_id: "0830999", page: 1, track: 1, track_span: 1, curve: "GR", unit: "GAPI", depth_top_ft: 0, depth_base_ft: 0, scale_source: "read_on_log", scale_left: 0, scale_right: 0, scale_type: "linear", scale_evidence: "", scale_quote: "" };
+const base = { scan_id: "0830999", file_sha256: "", page: 1, track: 1, track_span: 1, curve: "GR", unit: "GAPI", depth_top_ft: 0, depth_base_ft: 0, scale_source: "read_on_log", scale_left: 0, scale_right: 0, scale_type: "linear", scale_evidence: "", scale_quote: "" };
 
 describe("digitize_scanned_log", () => {
   let ocr: OcrEngine; let pdf: Uint8Array;
@@ -69,6 +70,39 @@ describe("digitize_scanned_log", () => {
     expect(e.derivedFrom).toEqual([hdr.id]);
     expect((e.data as DigitizedCurveEvidence).qc.find(q => q.check === "scale_read")).toMatchObject({ passed: true });
   }, 120_000);
+
+  it("digitizes a TIFF from the log library and records the file's provenance and SHA-256", async () => {
+    const s = syntheticLog({ dpi: 300, top: 4000, base: 4600, noise: 15 });
+    const tif = bilevelTiff(s.image, 300), sha = createHash("sha256").update(tif).digest("hex");
+    const file: LibraryLogFile = { sha256: sha, name: "4216537711_GR.tif", format: "tiff", bytes: tif.length, api10: "4216537711", catalogId: "cat-1", sourceKind: "trrc_imaged_records_manual", provenance: "Retrieved by hand from TRRC imaged records on 2026-12-02 (test)" };
+    const reads: string[] = [];
+    const c = ctx();
+    c.adapters.logLibrary = { find: async () => [file], read: async h => { reads.push(h); return { file, bytes: tif }; } };
+    const out = await run({ ...base, scan_id: "", file_sha256: sha.toUpperCase() }, c);
+    expect(out.isError).toBeFalsy();
+    expect(reads).toEqual([sha]);
+    const e = c.ledger.evidence.get(out.evidence[0])!;
+    const d = e.data as DigitizedCurveEvidence & { libraryFile: LibraryLogFile; image: { format: string; page: number } };
+    expect(d.scan).toEqual({ id: "cat-1", source: "Log library (trrc_imaged_records_manual): Retrieved by hand from TRRC imaged records on 2026-12-02 (test)", sha256: sha, page: 1 });
+    expect(d.libraryFile).toEqual(file);
+    expect(d.image).toMatchObject({ format: "tiff", page: 0 });
+    expect(e.source.sha256).toBe(sha);
+    expect(e.scope.subject).toBe("API 4216537711");
+    expect(d.curves[0].scale).toEqual({ left: 0, right: 150, log: false });
+    expect(d.qc.filter(q => !q.passed).map(q => q.check)).toEqual(d.usable ? [] : ["extractor_validated"]);
+  }, 120_000);
+
+  it("requires exactly one of scan_id and file_sha256, and checks the library bytes", async () => {
+    expect((await run({ ...base, scan_id: "", file_sha256: "" }, ctx())).content).toMatch(/exactly one/);
+    expect((await run({ ...base, file_sha256: "a".repeat(64) }, ctx())).content).toMatch(/exactly one/);
+    const c = ctx();
+    expect((await run({ ...base, scan_id: "", file_sha256: "a".repeat(64) }, c)).content).toMatch(/log library is not configured/);
+    const las: LibraryLogFile = { sha256: "", name: "x.las", format: "las", bytes: 3, api10: null, catalogId: null, sourceKind: "kgs", provenance: "p" };
+    const bytes = new Uint8Array([1, 2, 3]), sha = createHash("sha256").update(bytes).digest("hex");
+    c.adapters.logLibrary = { find: async () => [], read: async () => ({ file: { ...las, sha256: sha }, bytes }) };
+    expect((await run({ ...base, scan_id: "", file_sha256: sha }, c)).content).toMatch(/LAS file/);
+    expect((await run({ ...base, scan_id: "", file_sha256: "b".repeat(64) }, c)).content).toMatch(/do not match/);
+  });
 
   it("refuses an unknown scan", async () => {
     const out = await run({ ...base, scan_id: "nope" }, ctx());
