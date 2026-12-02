@@ -32,16 +32,20 @@ const SOURCE_KIND: Record<EvidenceItem["kind"], SourceKind> = { published: "publ
 const UNIT_OF: Record<string, Unit> = { "g/cm3": "g/cm3", "g/cc": "g/cm3", "g/c3": "g/cm3", "gm/cc": "g/cm3", "gr/cc": "g/cm3", "ohm-m": "ohm-m", ohmm: "ohm-m", "ohm.m": "ohm-m", ohm: "ohm-m", dimensionless: "dimensionless", fraction: "fraction", "v/v": "fraction", "%": "percent", percent: "percent", pu: "percent", gapi: "dimensionless", api: "dimensionless", "us/ft": "us/ft", "usec/ft": "us/ft", "µs/ft": "us/ft", ft: "ft", "b/e": "dimensionless", "barns/e": "dimensionless" };
 const canon = (u: string | undefined) => (u ? UNIT_OF[normUnit(u)] ?? UNIT_OF[u.trim().toLowerCase()] : undefined);
 
-let cache: { logs: { id: string; up: UploadedLog; las: LasFile; norm: NormalizedLog }[] } | null = null;
-async function logsOf(ctx: ToolContext) {
+type ParsedLog = { id: string; up: UploadedLog; las: LasFile; norm: NormalizedLog };
+/**
+ * The investigation's digital logs, parsed once per investigation. Held on the investigation's own context:
+ * the worker runs several investigations in one process, so a module-level cache would hand one
+ * requester's logs to the next investigation.
+ */
+async function logsOf(ctx: ToolContext): Promise<ParsedLog[]> {
   if (!ctx.adapters.uploadedLogs) return [];
-  if (!cache) {
-    const ups = await ctx.adapters.uploadedLogs();
-    cache = { logs: ups.map(up => { const las = parseLas(up.text); return { id: up.sha256.slice(0, 12), up, las, norm: normalizeLog(las) }; }) };
-  }
-  return cache.logs;
+  const c = ctx.cache as { parsedLogs?: Promise<ParsedLog[]> };
+  c.parsedLogs ??= ctx.adapters.uploadedLogs().then(ups => ups.map(up => { const las = parseLas(up.text); return { id: up.sha256.slice(0, 12), up, las, norm: normalizeLog(las) }; }));
+  try { return await c.parsedLogs; } catch (e) { delete c.parsedLogs; throw e; }
 }
-export const _resetLogCache = () => { cache = null; };
+/** Kept for tests written against the old module cache; the cache now lives on each investigation's context. */
+export const _resetLogCache = () => {};
 
 /** An engine Input from an evidence item's field, or the reason it cannot be one. */
 function inputFrom(ctx: ToolContext, name: string, ref: { evidence: string; path: string }, want: Unit[]): { input: Input; e: EvidenceItem } | string | null {

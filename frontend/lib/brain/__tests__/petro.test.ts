@@ -92,3 +92,16 @@ describe("evaluate_log_interval on an anhydritic dolomite", () => {
     expect(n.content).toMatch(/not usable \(depth calibration\)/);
   });
 });
+
+describe("attached logs belong to their own investigation", () => {
+  it("two investigations in one process each see only their own files", async () => {
+    const mk = (name: string, sha: string, text: string): ToolContext => ({ ledger: new Ledger(() => "2026-12-02T00:00:00Z"), question: "q", wells: new Map(), cache: {},
+      adapters: { uploadedLogs: async () => [{ name, sha256: sha.repeat(64), bytes: text.length, text }] } as unknown as BrainAdapters });
+    const a = mk("first.las", "a", las({ density: true })), b = mk("second.las", "c", las({ density: false }));
+    const ra = await out(a, "list_uploaded_logs", {}), rb = await out(b, "list_uploaded_logs", {});
+    expect(ra.logs.map((l: { file: string }) => l.file)).toEqual(["first.las"]);
+    expect(rb.logs.map((l: { file: string }) => l.file)).toEqual(["second.las"]);
+    const none: ToolContext = { ...mk("x", "d", ""), adapters: { uploadedLogs: async () => [] } as unknown as BrainAdapters, cache: {} };
+    expect((await out(none, "list_uploaded_logs", {})).logs).toEqual([]);
+  });
+});
