@@ -32,7 +32,7 @@ import { getPriceDeck } from "../trrc/eia-pricing";
 import { classifyBasin } from "../trrc/basin-benchmarks";
 import { MEASUREMENTS } from "../geology/evidence/registry";
 import { normUnit, statedNumbers, unitOf, valueAt, type EvidenceItem, type Level } from "./ledger";
-import { err, json, obj, str, strs, type ToolContext, type ToolDef } from "./tool-kit";
+import { err, json, notAnInput, obj, str, strs, type ToolContext, type ToolDef } from "./tool-kit";
 import type { JsonSchema } from "./schema";
 
 // ─── shared input handling ──────────────────────────────────────────────────
@@ -90,6 +90,7 @@ export function fromEvidence(ctx: ToolContext, label: string, r: Ref, want: read
   const declared = declaredUnit(e, r.path), unit = canonUnit(declared, want);
   if (!unit) return `${label}: ${r.evidence} "${r.path}" is in ${declared ?? "an undeclared unit"}; ${label} needs ${want.join(" or ")}`;
   if (e.comparisonOnly) return `${label}: ${r.evidence} is a comparison-only published value and cannot be a calculation input`;
+  { const no = notAnInput(e, label); if (no) return no; }
   if (MAP_TOOLS.has(e.tool) && opts.maps !== "allow") return `${label}: ${r.evidence} is a regional map reading (a formation's gross thickness or depth at one location), not ${label} of this reservoir`;
   const range = opts.noRange ? {} : siblingRange(e, r.path, declared!);
   const source = { kind: SOURCE_KIND[e.kind], citation: citation(e), locator: `${e.source.locator ? `${e.source.locator}; ` : ""}${r.path}` };
@@ -1029,6 +1030,7 @@ const sensitivityAnalysis: ToolDef = {
       if (typeof lo !== "number" || typeof hi !== "number") { problems.push(`${x.input}: ${x.evidence} has no numbers at "${x.low_path}" and "${x.high_path}"`); continue; }
       if (units.some(u => !u || normUnit(u) !== normUnit(base.unit))) { problems.push(`${x.input}: the range in ${x.evidence} is in ${units.join("/")}, the input is in ${base.unit}`); continue; }
       if (e.comparisonOnly) { problems.push(`${x.input}: ${x.evidence} is comparison-only`); continue; }
+      { const no = notAnInput(e, x.input); if (no) { problems.push(no); continue; } }
       inputs[x.input] = { ...base, low: Math.min(lo, hi), high: Math.max(lo, hi) };
       assumptions.push({ name: `${x.input} range`, value: `${Math.min(lo, hi)}–${Math.max(lo, hi)}`, unit: base.unit, basis: "evidence", source: `${citation(e)}, ${x.low_path} and ${x.high_path}`, evidence: e.id });
       derived.push(e.id);

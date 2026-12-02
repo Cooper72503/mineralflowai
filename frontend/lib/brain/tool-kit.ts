@@ -107,6 +107,14 @@ export const json = (v: unknown) => JSON.stringify(v);
 export const err = (content: string): ToolOutcome => ({ content, evidence: [], isError: true });
 export const round = (v: number, d = 1) => Math.round(v * 10 ** d) / 10 ** d;
 
+/**
+ * Evidence that may never be a direct calculation input. A scanned-log digitization is a picture of a curve:
+ * its numbers (confidence, scale ends, traced values) reach a calculation only through evaluate_log_interval,
+ * which admits digitized curves of validated kinds alone.
+ */
+export const notAnInput = (e: EvidenceItem, label: string): string | null =>
+  e.tool === "digitize_scanned_log" ? `${label}: ${e.id} is a scanned-log digitization; its values are not rock or fluid properties and enter calculations only through evaluate_log_interval, for curve kinds validated against original digital logs` : null;
+
 export function evidenceOf(ctx: ToolContext, id: string): EvidenceItem {
   const e = ctx.ledger.evidence.get(id);
   if (!e) throw Error(`${id} is not in the ledger.`);

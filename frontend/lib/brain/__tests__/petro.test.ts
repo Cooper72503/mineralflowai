@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { Ledger } from "../ledger";
 import { runTool, type BrainAdapters, type ToolContext } from "../tools";
 import { _resetLogCache } from "../tools-petro";
+import { RASTER_VALIDATION } from "../../geology/ingest/raster-log";
 import { W2_UNITS } from "../tool-kit";
 
 // Synthetic anhydritic dolomite, built forward from Kerans-style end members (dolomite 2.87 g/cm3, 4 pu, 43.5 us/ft;
@@ -84,7 +85,16 @@ describe("evaluate_log_interval on an anhydritic dolomite", () => {
   it("accepts a usable digitized scan and refuses an unusable one", async () => {
     const ctx = ctxWith(las({ density: false }));
     const ok = ctx.ledger.addEvidence({ tool: "digitize_scanned_log", kind: "measurement", summary: "digitized", source: { label: "scan" }, scope: { level: "well", subject: "x" }, units: {}, data: { scan: { id: "s", source: "USGS scan", sha256: "c", page: 1 }, usable: true, confidence: 0.8, qc: [], validation: "test", lasText: las({ density: false }) } });
-    const r = await out(ctx, "evaluate_log_interval", { log_id: ok.id, ...legacy, porosity_model: "sonic", sonic_model: "raymer_hunt_gardner", dt_matrix: K("acoustic, dolomite"), dt_fluid: K("acoustic, pore fluid") });
+    const sonicArgs = { log_id: ok.id, ...legacy, porosity_model: "sonic", sonic_model: "raymer_hunt_gardner", dt_matrix: K("acoustic, dolomite"), dt_fluid: K("acoustic, pore fluid") };
+    // Marked usable, but its curve families have not passed validation against original digital logs: refused.
+    const refused = await runTool("evaluate_log_interval", sonicArgs, ctx);
+    expect(refused.isError).toBe(true);
+    expect(refused.content).toMatch(/not passed validation against original digital logs; digitized curves of that kind cannot enter reservoir calculations/);
+    const saved = { ...RASTER_VALIDATION.passed };
+    Object.assign(RASTER_VALIDATION.passed, { gamma_ray: true, neutron: true, sonic: true, resistivity: true });
+    let r;
+    try { r = await out(ctx, "evaluate_log_interval", sonicArgs); }
+    finally { for (const k of Object.keys(RASTER_VALIDATION.passed)) delete RASTER_VALIDATION.passed[k]; Object.assign(RASTER_VALIDATION.passed, saved); }
     expect(r.log.digitized).toBe(true);
     expect(r.flags[0]).toMatch(/digitized from a raster scan/);
     const no = ctx.ledger.addEvidence({ tool: "digitize_scanned_log", kind: "measurement", summary: "digitized", source: { label: "scan" }, scope: { level: "well", subject: "x" }, units: {}, data: { usable: false, qc: [{ check: "depth calibration", passed: false, detail: "" }] } });
@@ -103,5 +113,16 @@ describe("attached logs belong to their own investigation", () => {
     expect(rb.logs.map((l: { file: string }) => l.file)).toEqual(["second.las"]);
     const none: ToolContext = { ...mk("x", "d", ""), adapters: { uploadedLogs: async () => [] } as unknown as BrainAdapters, cache: {} };
     expect((await out(none, "list_uploaded_logs", {})).logs).toEqual([]);
+  });
+});
+
+describe("digitized-scan evidence is never a direct calculation input", () => {
+  it("refuses a digitization's numbers (confidence, scale, values) as porosity, saturation or any input", async () => {
+    const ctx: ToolContext = { ledger: new Ledger(() => "2026-12-02T00:00:00Z"), adapters: {} as BrainAdapters, question: "q", wells: new Map(), cache: {} };
+    const d = ctx.ledger.addEvidence({ tool: "digitize_scanned_log", kind: "calculated", summary: "digitized NPHI", source: { label: "scan" }, scope: { level: "well", subject: "x" },
+      units: { confidence: "fraction", "curves[].scale.left": "v/v" }, data: { usable: true, confidence: 0.2, curves: [{ mnemonic: "NPHI", unit: "v/v", track: 2, scale: { left: 0.45, right: -0.15, log: false } }] } });
+    const r = await runTool("oil_in_place", { saturation_basis: "initial", inputs: [{ name: "porosity", evidence: d.id, path: "confidence" }] }, ctx);
+    expect(r.isError).toBe(true);
+    expect(r.content).toMatch(/scanned-log digitization; its values are not rock or fluid properties/);
   });
 });

@@ -19,11 +19,12 @@ import { apparentDensityPorosity, archieVariableM, assignFormations, completionS
 import { co2Screening } from "../engineering/eor";
 import { stopped, type Calc, type Input, type SourceKind, type SourceRef, type Unit } from "../engineering/evidence";
 import { parseLas, type LasFile } from "../geology/ingest/las";
+import { curveFamily, RASTER_VALIDATION } from "../geology/ingest/raster-log";
 import { normalizeLog, ROLE_LABEL, type CurveRole, type NormalizedLog } from "../geology/ingest/curves";
 import type { DigitizedCurveEvidence, PetroIntervalEvidence, PetroParameter, Stats } from "./contracts";
 import type { JsonSchema } from "./schema";
 import { normUnit, unitOf, valueAt, type EvidenceItem } from "./ledger";
-import { err, json, num, obj, str, type ToolContext, type ToolDef } from "./tool-kit";
+import { err, json, notAnInput, num, obj, str, type ToolContext, type ToolDef } from "./tool-kit";
 
 /** A digital log the user attached to the investigation. */
 export interface UploadedLog {
@@ -63,6 +64,7 @@ function inputFrom(ctx: ToolContext, name: string, ref: { evidence: string; path
   if (!u || !want.includes(u)) return `${name}: ${ref.evidence} "${ref.path}" is in ${unitOf(e, ref.path) ?? "an undeclared unit"}; ${name} needs ${want.join(" or ")}`;
   if (e.comparisonOnly) return `${name}: ${ref.evidence} is comparison-only and cannot be an input`;
   if (e.tool === "regional_geology" || e.tool === "regional_cross_section") return `${name}: ${ref.evidence} is a regional map reading, not a rock or fluid property`;
+  { const no = notAnInput(e, name); if (no) return no; }
   const source: SourceRef = { kind: SOURCE_KIND[e.kind], citation: `${e.source.label} [${e.id}]`, locator: `${e.source.locator ? `${e.source.locator}; ` : ""}${ref.path}` };
   return { input: { value: v, unit: u, source }, e };
 }
@@ -149,6 +151,11 @@ async function resolveLog(ctx: ToolContext, logId: string): Promise<LogSource | 
     if (!d.usable || !d.lasText) return `${logId} is a digitized scan that is not usable (${(d.qc ?? []).filter(c => !c.passed).map(c => c.check).join(", ") || "no LAS text"}); its curves cannot be evaluated.`;
     const las = parseLas(d.lasText);
     if (las.errors.length) return `The digitized LAS in ${logId} cannot be read: ${las.errors.slice(0, 2).join("; ")}`;
+    // Second gate, at the point of calculation: every digitized curve's family must have passed validation against
+    // original digital logs now, whatever the evidence item says (it may predate a revocation).
+    const families = [...(d.curves ?? []).map(c => curveFamily(c.mnemonic, c.unit)), ...las.curves.slice(1).map(c => curveFamily(c.mnemonic, c.unit))];
+    const unvalidated = [...new Set(families.filter(f => RASTER_VALIDATION.passed[f] !== true))];
+    if (!families.length || unvalidated.length) return `${logId} holds digitized ${unvalidated.join(", ") || "unidentified"} curves, which have not passed validation against original digital logs; digitized curves of that kind cannot enter reservoir calculations. ${RASTER_VALIDATION.summary}`;
     return { id: logId, name: `digitized scan ${d.scan?.source ?? logId}`, sha256: d.scan?.sha256 ?? "", las, norm: normalizeLog(las), evidenceId: ev.id, digitized: true, api10: las.api10, note: `Curves digitized from a raster scan (confidence ${d.confidence ?? "not stated"}); not an original digital recording. ${d.validation ?? ""}`.trim() };
   }
   const logs = await logsOf(ctx);
@@ -164,6 +171,7 @@ function arrayAt(ctx: ToolContext, name: string, r: Ref): { items: Record<string
   if (!r?.evidence) return null;
   const e = ctx.ledger.evidence.get(r.evidence);
   if (!e) return `${name}: ${r.evidence} is not in the ledger`;
+  { const no = notAnInput(e, name); if (no) return no; }
   const v = valueAt(e.data, r.path);
   if (!Array.isArray(v)) return `${name}: ${r.evidence} has no list at "${r.path}"`;
   return { items: v.filter(x => x && typeof x === "object") as Record<string, unknown>[], e };
@@ -195,6 +203,7 @@ async function evaluate(i: EvalArgs, ctx: ToolContext, tool: string) {
   for (const f of i.fluid_evidence ?? []) {
     const e = ctx.ledger.evidence.get(f.evidence);
     if (!e) { problems.push(`fluid evidence ${f.evidence} is not in the ledger`); continue; }
+    { const no = notAnInput(e, "fluid evidence"); if (no) { problems.push(no); continue; } }
     const v = valueAt(e.data, f.path);
     if (!((typeof v === "number" && v > 0) || (typeof v === "string" && v.trim()))) { problems.push(`fluid evidence ${f.evidence} "${f.path}" holds no oil rate or description`); continue; }
     const t = get("fluid evidence top", f.top, ["ft"]), b = get("fluid evidence base", f.base, ["ft"]);
@@ -415,6 +424,7 @@ const co2ScreeningTool: ToolDef = {
     for (const k of Object.keys(want) as (keyof typeof want)[]) {
       const r = (i as Record<string, Ref>)[k]; if (!r.evidence) continue;
       const e = ctx.ledger.evidence.get(r.evidence); if (!e) { problems.push(`${k}: ${r.evidence} is not in the ledger`); continue; }
+      { const no = notAnInput(e, k); if (no) { problems.push(no); continue; } }
       const v = valueAt(e.data, r.path), u = unitOf(e, r.path);
       if (typeof v !== "number") { problems.push(`${k}: no number at "${r.path}"`); continue; }
       const unit = want[k].find(w => normUnit(w) === normUnit(u ?? "")) ?? (k === "api_gravity" && /api/i.test(u ?? "") ? "degAPI" : undefined);

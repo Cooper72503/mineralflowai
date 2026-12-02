@@ -21,7 +21,7 @@ import { milesBetween } from "../geology/discovery/trrc-wells";
 import { ASSESSMENT_COMPONENTS, normUnit, statedNumbers, traceClaims, unitOf, valueAt, type EvidenceItem, type Finding, type Grade } from "./ledger";
 import { assessmentProblems, feasibleStepsRemaining, qualitativeProblems, recommendationProblems, reservesProblems, type ClaimV2, type Recommendation } from "./gates";
 import type { DataRequest } from "./contracts";
-import { err, evidenceOf, fmtApi, grade, int, json, num, obj, str, strs, W2_UNITS, type ToolContext, type ToolDef, type ToolOutcome } from "./tool-kit";
+import { err, evidenceOf, fmtApi, grade, int, json, notAnInput, num, obj, str, strs, W2_UNITS, type ToolContext, type ToolDef, type ToolOutcome } from "./tool-kit";
 import { WELL_TOOLS } from "./tools-wells";
 import { ANALYSIS_TOOLS } from "./tools-analysis";
 import { REGIONAL_TOOLS } from "./tools-regional";
@@ -264,6 +264,7 @@ const oilInPlaceTool: ToolDef = {
       if (typeof value !== "number") { problems.push(`${x.name}: ${x.evidence} has no numeric field at "${x.path}"`); continue; }
       if (!unit || !UNITS[x.name].some(u => normUnit(u) === normUnit(unit))) { problems.push(`${x.name}: ${x.evidence} "${x.path}" is in ${unit ?? "an undeclared unit"}; ${x.name} needs ${UNITS[x.name].join(" or ")}`); continue; }
       if (e.comparisonOnly) { problems.push(`${x.name}: ${x.evidence} is a comparison-only published value and cannot be a calculation input`); continue; }
+      { const no = notAnInput(e, x.name); if (no) { problems.push(no); continue; } }
       // A regional map gives a formation's gross thickness and a depth for a location; neither is net pay nor a reservoir area.
       if (e.tool === "regional_geology" || e.tool === "regional_cross_section") { problems.push(`${x.name}: ${x.evidence} is a regional map reading (gross thickness or depth at a location), not ${x.name === "net_pay" ? "net pay, which needs log or core evidence of the pay intervals" : `a ${x.name.replace("_", " ")} of this reservoir`}`); continue; }
       if (e.scope.level === "regional") flags.push(`${x.name} is a regional analog (${x.evidence}), not a measurement of this reservoir`);
