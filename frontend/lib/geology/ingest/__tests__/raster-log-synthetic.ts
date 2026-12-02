@@ -66,3 +66,22 @@ export function syntheticLog(o: { dpi?: number; top?: number; base?: number; inP
   for (let i = 0; i < data.length; i++) { let v = rgba[i * 4]; if (o.noise) v = Math.max(0, Math.min(255, v + (rnd() - 0.5) * 2 * o.noise)); data[i] = v; }
   return { image: { width: W, height: H, data }, dpi, pxPerFt, top, base, bodyTop, gr, dt };
 }
+
+/**
+ * Encode a gray image as a bilevel, uncompressed, min-is-white TIFF (the layout of a fax-style log scan), optionally
+ * with blank rows added below (a long page around a short log). Strips of `rowsPerStrip` rows.
+ */
+export function bilevelTiff(img: GrayImage, dpi: number, o: { padRows?: number; rowsPerStrip?: number } = {}): Uint8Array {
+  const W = img.width, H = img.height + (o.padRows ?? 0), rb = Math.ceil(W / 8), rps = o.rowsPerStrip ?? 64;
+  const strips = Math.ceil(H / rps), tags = 12, ifd = 8, dataAt = ifd + 2 + tags * 12 + 4;
+  const offsAt = dataAt, cntsAt = offsAt + 4 * strips, resAt = cntsAt + 4 * strips, pix = resAt + 16;
+  const out = new Uint8Array(pix + rb * H), dv = new DataView(out.buffer);
+  out.set([0x49, 0x49, 42, 0]); dv.setUint32(4, ifd, true); dv.setUint16(ifd, tags, true);
+  const ent = (i: number, tag: number, type: number, count: number, val: number) => { const e = ifd + 2 + i * 12; dv.setUint16(e, tag, true); dv.setUint16(e + 2, type, true); dv.setUint32(e + 4, count, true); if (type === 3 && count === 1) dv.setUint16(e + 8, val, true); else dv.setUint32(e + 8, val, true); };
+  [[256, 4, 1, W], [257, 4, 1, H], [258, 3, 1, 1], [259, 3, 1, 1], [262, 3, 1, 0], [273, 4, strips, strips === 1 ? pix : offsAt], [277, 3, 1, 1], [278, 4, 1, rps], [279, 4, strips, strips === 1 ? rb * Math.min(rps, H) : cntsAt], [282, 5, 1, resAt], [283, 5, 1, resAt + 8], [296, 3, 1, 2]]
+    .forEach(([t, ty, c, v], i) => ent(i, t, ty, c, v));
+  for (let s = 0; s < strips; s++) { dv.setUint32(offsAt + 4 * s, pix + s * rps * rb, true); dv.setUint32(cntsAt + 4 * s, rb * Math.min(rps, H - s * rps), true); }
+  dv.setUint32(resAt, dpi, true); dv.setUint32(resAt + 4, 1, true); dv.setUint32(resAt + 8, dpi, true); dv.setUint32(resAt + 12, 1, true);
+  for (let y = 0; y < img.height; y++) for (let x = 0; x < W; x++) if (img.data[y * W + x] < 128) out[pix + y * rb + (x >> 3)] |= 0x80 >> (x & 7);
+  return out;
+}
