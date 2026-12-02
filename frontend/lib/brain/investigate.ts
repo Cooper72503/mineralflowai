@@ -19,6 +19,7 @@ import { REGIONAL_TOOLS } from "./tools-regional";
 import { PETRO_TOOLS } from "./tools-petro";
 import { BULK_TOOLS } from "./tools-bulk";
 import { RASTER_TOOLS } from "./tools-raster";
+import { WELLLOG_TOOLS } from "./tools-welllogs";
 import { ENGINEERING_TOOLS } from "./tools-engineering";
 
 const named = (ts: readonly ToolDef[]) => ts.map(t => t.spec.name);
@@ -34,7 +35,7 @@ export function toolCategories(): { title: string; use: string; tools: string[] 
     { title: "Structure, correlation and interval analysis", use: "calculations on filed tops and tests: structure with its uncertainty and closure test, pick reconciliation, test rates against structural position, completed and uncompleted intervals, edge wells", tools: named(ANALYSIS_TOOLS) },
     { title: "Regional geology and published studies", use: "published formation surfaces read at a location (estimates for the location, never a pick at a well) and verified published measurements and calibrations (analogs unless they measure this reservoir)", tools: [...named(REGIONAL_TOOLS), "search_published_studies"] },
     { title: "Digital logs and petrophysics", use: "rock properties evaluated from attached digital logs — porosity, shale, water saturation, net pay and whatever else each tool's description says it supports — with every parameter from evidence", tools: named(PETRO_TOOLS).filter(n => n !== "co2_eor_screening") },
-    { title: "Scanned and indexed logs", use: `which logs exist for which wells and their headers (identity, elevations, depth reference — a header is never a curve reading)${RASTER_TOOLS.length ? "; curves digitized from a scan, usable only when its quality checks pass" : ""}`, tools: ["find_scanned_logs", "retrieve_log_header", "check_trrc_well_logs", ...named(RASTER_TOOLS)] },
+    { title: "Scanned and indexed logs", use: `which logs exist for which wells (TRRC's statewide well-log catalog since 2006, including original LAS files; historical USGS scans) and their headers (identity, elevations, depth reference — a header is never a curve reading); loading the files MineralFlow holds and the exact route to obtain the rest${RASTER_TOOLS.length ? "; curves digitized from a scan, usable only when its quality checks pass" : ""}`, tools: [...named(WELLLOG_TOOLS), "find_scanned_logs", "retrieve_log_header", "check_trrc_well_logs", ...named(RASTER_TOOLS)] },
     { title: "Reservoir engineering and economics", use: `in-place volume, production decline and EOR screening${ENGINEERING_TOOLS.length ? ", and the reservoir-engineering tools' acreage, thickness, volumetrics, recovery, material balance, forecast, economics and sensitivity as each describes" : ""} — each runs only on inputs in the evidence and otherwise stops and names what is missing`, tools: ["oil_in_place", "fit_production_decline", "co2_eor_screening", ...named(ENGINEERING_TOOLS)] },
     { title: "Reasoning record", use: "hypotheses and their tests, evidence assessments, contradictions, data requests for missing evidence, declined steps, and the conclusion", tools: REASONING_TOOLS },
   ].map(c => ({ ...c, tools: [...new Set(c.tools)].filter(n => registered.has(n) && !seen.has(n) && (seen.add(n), true)) }));

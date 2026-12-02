@@ -276,7 +276,8 @@ export function feasibleStepsRemaining(ctx: ToolContext): FeasibleStep[] {
   const steps: FeasibleStep[] = [];
   const add = (id: string, cond: boolean, text: string) => { if (cond) steps.push({ id, text }); };
   add("published_studies", !called(L, "search_published_studies"), "Search the published-study registry (search_published_studies) for the field, formation and region.");
-  add("well_logs", !called(L, "find_scanned_logs") && !called(L, "check_trrc_well_logs") && L.evidence.size > 0, "Search for well logs (find_scanned_logs, check_trrc_well_logs) for the wells you rely on.");
+  if (ctx.adapters.wellLogCatalog) add("well_logs", !called(L, "find_well_logs") && L.evidence.size > 0, "Search TRRC's well-log catalog for the wells you rely on (find_well_logs), and the historical scans (find_scanned_logs).");
+  else add("well_logs", !called(L, "find_scanned_logs") && !called(L, "check_trrc_well_logs") && L.evidence.size > 0, "Search for well logs (find_scanned_logs, check_trrc_well_logs) for the wells you rely on.");
   add("structure", asksStructure && withTops.length >= 3 && !structure.length, `Map structure from the formation tops in ${withTops.length} filings (structure_from_tops).`);
   add("pick_reconciliation", pickTrouble && !called(L, "reconcile_formation_picks"), "Formation picks look inconsistent (high structure misfit or a recorded contradiction): test the pick conventions (reconcile_formation_picks).");
   add("test_rates", withTests.length >= 3 && !called(L, "analyze_test_rates"), `${withTests.length} filings carry initial-potential test rates: analyze them against structural position (analyze_test_rates).`);
@@ -310,9 +311,15 @@ const engGroup = (e: EvidenceItem) => { const d = e.data as { group?: unknown; c
 function capabilitySteps(ctx: ToolContext, ev: EvidenceItem[]): FeasibleStep[] {
   const L = ctx.ledger, steps: FeasibleStep[] = [], kind = ctx.request?.kind, subject = subjectApi(ctx.request);
   const add = (id: string, cond: boolean, text: string) => { if (cond) steps.push({ id, text }); };
-  const attached = ctx.request?.logs?.length ?? 0;
+  const attachedByRequester = ctx.request?.logs?.length ?? 0, acquired = ctx.cache.acquiredLogs?.length ?? 0, attached = attachedByRequester + acquired;
   const petroNames = PETRO_TOOLS.map(t => t.spec.name);
-  add("evaluate_logs", attached > 0 && petroNames.includes("evaluate_log_interval") && !called(L, "evaluate_log_interval"), `The requester attached ${attached} digital log${attached > 1 ? "s" : ""}: read ${attached > 1 ? "them" : "it"} (list_uploaded_logs) and evaluate the intervals of interest (evaluate_log_interval), with every parameter from evidence.`);
+  add("evaluate_logs", attached > 0 && petroNames.includes("evaluate_log_interval") && !called(L, "evaluate_log_interval"), `${attachedByRequester ? `The requester attached ${attachedByRequester}` : ""}${attachedByRequester && acquired ? " and " : ""}${acquired ? `${attachedByRequester ? "" : "You loaded "}${acquired} from MineralFlow's log library` : ""} digital log${attached > 1 ? "s" : ""}: read ${attached > 1 ? "them" : "it"} (list_uploaded_logs) and evaluate the intervals of interest (evaluate_log_interval), with every parameter from evidence.`);
+  // TRRC's catalog lists logs for the wells: load what MineralFlow holds and obtain the route for the rest.
+  const listed = ev.filter(e => e.tool === "find_well_logs").reduce((n, e) => n + ((e.data as { summary?: { logs?: number } }).summary?.logs ?? 0), 0);
+  add("acquire_logs", listed > 0 && !called(L, "acquire_well_logs"), `TRRC's catalog lists ${listed} log${listed > 1 ? "s" : ""} for the wells searched: load the ones MineralFlow holds and get the route for the rest (acquire_well_logs), and record each file that is not held as a data request (record_gap).`);
+  const images = ctx.cache.acquiredImages?.size ?? 0;
+  const bySha = RASTER_TOOLS.filter(t => JSON.stringify(t.spec.parameters).includes("file_sha256"));
+  add("digitize_acquired_log", images > 0 && bySha.length > 0 && !anyCalled(L, bySha), `You loaded ${images} log image${images > 1 ? "s" : ""} from MineralFlow's log library: digitize ${images > 1 ? "them" : "it"} (${names(bySha).join(", ")} with file_sha256) and, only if the result is usable, evaluate it.`);
   const scanned = ev.some(e => e.tool === "find_scanned_logs" && ((e.data as { logs?: { nearestMiles?: number | null; coversInterval?: boolean | null }[] }).logs ?? []).some(l => l.coversInterval === true || (l.nearestMiles !== null && l.nearestMiles !== undefined)));
   add("digitize_scanned_log", RASTER_TOOLS.length > 0 && !!ctx.adapters.scannedLog && !attached && scanned && !anyCalled(L, RASTER_TOOLS), `No digital log is attached, but a scanned log was matched to a well you rely on: digitize it (${names(RASTER_TOOLS).join(", ")}) and, only if the result is usable, evaluate it.`);
   const bulkHistory = names(BULK_TOOLS, /wellbore|histor/);

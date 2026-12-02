@@ -50,8 +50,8 @@ export interface CatalogLog { id: string; api10: string | null; county: string |
   topFt: number | null; bottomFt: number | null; logDate: string | null; scanDate: string | null; imageMb: number | null; description: string | null; typeLabel: string | null; families: string[]; format: string;
   listing: { month: string; sourceUrl: string; sourceSha256: string | null; sheet: string; row: number } }
 export interface WellLogCatalogSource {
-  /** Logs by well, field (name contains), county name or county code, and measurement family. At most `limit` rows. */
-  search(q: { api10s?: string[]; field?: string; county?: string; families?: string[]; formats?: string[]; limit?: number }): Promise<{ logs: CatalogLog[]; truncated: boolean; source: string }>;
+  /** Logs by catalog id, well, field (name contains), county name or county code, and measurement family. At most `limit` rows. */
+  search(q: { ids?: string[]; api10s?: string[]; field?: string; county?: string; families?: string[]; formats?: string[]; limit?: number }): Promise<{ logs: CatalogLog[]; truncated: boolean; source: string }>;
 }
 
 /** A log file in MineralFlow's library: the bytes and where they came from. */
@@ -79,7 +79,13 @@ export interface ToolContext {
   request?: InvestigationRequest;
   /** Wells seen in well results, by API — the only source of coordinates. */
   wells: Map<string, KnownWell>;
-  cache: { index?: Map<string, FieldWell[]>; usgs?: UsgsLogRow[] | null; usgsSource?: string; fieldWells?: Map<string, FieldWellSet> };
+  cache: { index?: Map<string, FieldWell[]>; usgs?: UsgsLogRow[] | null; usgsSource?: string; fieldWells?: Map<string, FieldWellSet>;
+    /** Log files acquire_well_logs loaded from MineralFlow's library into this investigation. */
+    acquiredLogs?: UploadedLog[];
+    /** The investigation's parsed digital logs (tools-petro). */
+    parsedLogs?: Promise<unknown>;
+    /** Image log files acquire_well_logs loaded for digitizing, by SHA-256. */
+    acquiredImages?: Map<string, { name: string; format: string; bytes: Uint8Array; provenance: string; api10: string | null; catalogId: string | null }> };
   /** The current model turn and the turn budget, maintained by the reasoning loop. */
   turn?: number;
   maxTurns?: number;

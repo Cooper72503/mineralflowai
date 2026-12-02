@@ -26,7 +26,11 @@ import { normUnit, unitOf, valueAt, type EvidenceItem } from "./ledger";
 import { err, json, num, obj, str, type ToolContext, type ToolDef } from "./tool-kit";
 
 /** A digital log the user attached to the investigation. */
-export interface UploadedLog { name: string; sha256: string; bytes: number; text: string }
+export interface UploadedLog {
+  name: string; sha256: string; bytes: number; text: string;
+  /** Where the file came from when it was not attached by the requester (e.g. acquired from TRRC through MineralFlow's log library). */
+  provenance?: string;
+}
 
 const SOURCE_KIND: Record<EvidenceItem["kind"], SourceKind> = { published: "published_study", record: "production_record", measurement: "well_log", calculated: "calculated", index: "user_entry" };
 const UNIT_OF: Record<string, Unit> = { "g/cm3": "g/cm3", "g/cc": "g/cm3", "g/c3": "g/cm3", "gm/cc": "g/cm3", "gr/cc": "g/cm3", "ohm-m": "ohm-m", ohmm: "ohm-m", "ohm.m": "ohm-m", ohm: "ohm-m", dimensionless: "dimensionless", fraction: "fraction", "v/v": "fraction", "%": "percent", percent: "percent", pu: "percent", gapi: "dimensionless", api: "dimensionless", "us/ft": "us/ft", "usec/ft": "us/ft", "µs/ft": "us/ft", ft: "ft", "b/e": "dimensionless", "barns/e": "dimensionless" };
@@ -39,10 +43,12 @@ type ParsedLog = { id: string; up: UploadedLog; las: LasFile; norm: NormalizedLo
  * requester's logs to the next investigation.
  */
 async function logsOf(ctx: ToolContext): Promise<ParsedLog[]> {
-  if (!ctx.adapters.uploadedLogs) return [];
-  const c = ctx.cache as { parsedLogs?: Promise<ParsedLog[]> };
-  c.parsedLogs ??= ctx.adapters.uploadedLogs().then(ups => ups.map(up => { const las = parseLas(up.text); return { id: up.sha256.slice(0, 12), up, las, norm: normalizeLog(las) }; }));
-  try { return await c.parsedLogs; } catch (e) { delete c.parsedLogs; throw e; }
+  const c = ctx.cache;
+  // Files the requester attached, then files acquire_well_logs loaded from MineralFlow's log library (same file → one log).
+  c.parsedLogs ??= (ctx.adapters.uploadedLogs ? ctx.adapters.uploadedLogs() : Promise.resolve([] as UploadedLog[]))
+    .then(ups => [...new Map([...ups, ...(c.acquiredLogs ?? [])].map(up => [up.sha256, up])).values()])
+    .then(ups => ups.map(up => { const las = parseLas(up.text); return { id: up.sha256.slice(0, 12), up, las, norm: normalizeLog(las) }; }));
+  try { return await (c.parsedLogs as Promise<ParsedLog[]>); } catch (e) { delete c.parsedLogs; throw e; }
 }
 /** Kept for tests written against the old module cache; the cache now lives on each investigation's context. */
 export const _resetLogCache = () => {};
@@ -65,11 +71,14 @@ const pct = (xs: number[], p: number) => { const s = [...xs].sort((a, b) => a - 
 const r3 = (v: number | null) => (v === null ? null : Math.round(v * 1000) / 1000);
 
 const listUploadedLogs: ToolDef = {
-  spec: { name: "list_uploaded_logs", description: "List the digital well logs (LAS files) the requester attached to this investigation: well identity from the header, depth range and step, the curves recognised by role (bulk density, neutron, sonic, deep resistivity, gamma ray, caliper) with their units, the logging company's parameter section (e.g. mud and formation-water resistivity, bottom-hole temperature, matrix density), and any reading problems. Returns nothing when no logs were attached.", parameters: obj({}) },
+  spec: { name: "list_uploaded_logs", description: "List the digital well logs (LAS files) in this investigation — those the requester attached and those acquire_well_logs loaded from MineralFlow's log library (with their provenance): well identity from the header, depth range and step, the curves recognised by role (bulk density, neutron, sonic, deep resistivity, gamma ray, caliper) with their units, the logging company's parameter section (e.g. mud and formation-water resistivity, bottom-hole temperature, matrix density), and any reading problems. Returns nothing when no digital logs are loaded.", parameters: obj({}) },
   async run(_i: Record<string, never>, ctx) {
     const logs = await logsOf(ctx);
-    if (!logs.length) return { content: json({ logs: [], note: "No digital logs were attached to this investigation. Log-based porosity, saturation and net pay need one; the scanned USGS logs are images and are not read as curves." }), evidence: [] };
+    if (!logs.length) return { content: json({ logs: [], note: "No digital logs are loaded in this investigation. Log-based porosity, saturation and net pay need one: use find_well_logs to see which logs TRRC holds for the wells, and acquire_well_logs to load any MineralFlow holds. Scanned images are not curves until digitized and validated." }), evidence: [] };
     const out = logs.map(({ id, up, las, norm }) => {
+      // Listing again after acquire_well_logs loads more files must not duplicate the evidence of logs already listed.
+      const prior = [...ctx.ledger.evidence.values()].find(e => e.tool === "list_uploaded_logs" && (e.data as { id?: string }).id === id);
+      if (prior) return { evidence: prior.id, ...(prior.data as Record<string, unknown>) };
       const params: Record<string, { value: number; unit: string; description: string }> = {}, units: Record<string, string> = { "depth.startFt": "ft", "depth.stopFt": "ft", "depth.stepFt": "ft", samples: "count" };
       for (const [k, p] of Object.entries(las.parameters)) { const v = Number(p.value); if (Number.isFinite(v)) { params[k] = { value: v, unit: p.unit, description: p.description }; units[`parameters.${k}.value`] = p.unit || "dimensionless"; } }
       const d = norm.depthFt, step = d.length > 1 ? Math.abs(d[1] - d[0]) : null;
@@ -78,7 +87,7 @@ const listUploadedLogs: ToolDef = {
         samples: d.length, curves: norm.mapping.map(m => ({ role: m.role, label: ROLE_LABEL[m.role], mnemonic: m.mnemonic, unit: m.unit })), unavailable: norm.unavailable, neutronMatrix: norm.neutronMatrix,
         parameters: params, errors: las.errors, warnings: las.warnings };
       const e = ctx.ledger.addEvidence({ tool: "list_uploaded_logs", kind: "measurement", units, summary: `Digital log ${up.name}${las.api10 ? ` (API ${las.api10})` : ""}: ${norm.mapping.map(m => m.mnemonic).join(", ") || "no recognised curves"}`,
-        source: { label: `Digital log file ${up.name} attached by the requester${data.well.serviceCompany ? `, run by ${data.well.serviceCompany}` : ""}${las.date ? `, ${las.date}` : ""}`, sha256: up.sha256 }, scope: { level: "well", subject: las.api10 ?? up.name }, data });
+        source: { label: `Digital log file ${up.name} ${up.provenance ? `(${up.provenance})` : "attached by the requester"}${data.well.serviceCompany ? `, run by ${data.well.serviceCompany}` : ""}${las.date ? `, ${las.date}` : ""}`, sha256: up.sha256 }, scope: { level: "well", subject: las.api10 ?? up.name }, data });
       return { evidence: e.id, ...data };
     });
     return { content: json({ logs: out, note: "Parameters from a log's own header are the logging company's values; say so when you use them. Use evaluate_log_interval for porosity, saturation and net pay." }), evidence: out.map(o => o.evidence) };

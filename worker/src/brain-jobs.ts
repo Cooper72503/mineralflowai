@@ -36,7 +36,7 @@ export async function processBrainInvestigation(db: SupabaseClient, engine: Engi
   let lastWrite = 0, latestCost = priorCost;
   try {
     const out = await engine({
-      request: job.request_json, db, outDir, maxUsd: cap - priorCost, priorCostUsd: priorCost, signal: controller.signal,
+      request: job.request_json, db, outDir, ownerId: job.user_id ?? null, maxUsd: cap - priorCost, priorCostUsd: priorCost, signal: controller.signal,
       log: (line: string) => console.log(`[brain ${job.id.slice(0, 8)}] ${line}`),
       onProgress: async (p: { stage: string; turn: number; costUsd: number; events: unknown[] }) => {
         latestCost = p.costUsd;

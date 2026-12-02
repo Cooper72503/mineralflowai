@@ -19,6 +19,7 @@ import { investigate } from "./investigate";
 import type { Entry } from "./ledger";
 import type { InvestigationRequest } from "./requests";
 import { countyWellAssociations, liveAdapters } from "../geology/discovery/live-adapters";
+import { catalogSource, logLibrary } from "../geology/welllogs/sources";
 
 export interface ProgressEvent { seq: number; at: string; turn: number; type: "reasoning" | "stated" | "call" | "result" | "gate" | "stopped"; tool?: string; ok?: boolean; evidence?: string[]; text: string }
 export interface Progress { stage: string; turn: number; maxTurns: number; costUsd: number; evidenceItems: number; events: ProgressEvent[] }
@@ -56,6 +57,8 @@ export interface BrainJobOptions {
   onProgress?: (p: Progress) => Promise<void> | void;
   signal?: AbortSignal;
   log?: (line: string) => void;
+  /** The requesting user: the log library shows public files and this user's own private files. */
+  ownerId?: string | null;
   /** Override for tests. */
   model?: ReasoningModel;
 }
@@ -86,7 +89,9 @@ export async function runBrainJob(o: BrainJobOptions): Promise<BrainJobOutput> {
       const sha256 = createHash("sha256").update(bytes).digest("hex");
       if (sha256 !== l.sha256) throw Error(`Attached log ${l.name} does not match the file uploaded (hash differs).`);
       return { name: l.name, sha256, bytes: bytes.length, text: bytes.toString("latin1") };
-    })) };
+    })),
+    // TRRC's statewide well-log catalog and MineralFlow's library of acquired log files.
+    wellLogCatalog: catalogSource(o.db), logLibrary: logLibrary(o.db, o.ownerId ?? null) };
   const events: ProgressEvent[] = [];
   let lastSeq = 0;
   const started = new Date().toISOString();
