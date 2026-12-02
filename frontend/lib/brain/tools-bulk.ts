@@ -72,7 +72,7 @@ export const getFieldProductionHistory: ToolDef = {
     }
     const x = f as typeof f & { gravityApi?: number | null; totalWells?: number | null; producingWells?: number | null; county?: string | null; remarks?: string[] };
     const data = { fieldNo: f.fieldNo || null, fieldName: f.fieldName, district: f.district, county: x.county ?? null, discoveryDate: f.discoveryDate, depthFt: f.depthFt, gravityApi: x.gravityApi ?? null, totalWells: x.totalWells ?? null, producingWells: x.producingWells ?? null,
-      cumulativeOilBbl: f.cumulativeOilBbl, cumulativeThrough: f.asOf, annual: f.annual, remarks: x.remarks ?? [] };
+      cumulativeOilBbl: f.cumulativeOilBbl, cumulativeGasMcf: f.cumulativeGasMcf, asOf: f.asOf, cumulativeThrough: f.asOf, annual: f.annual, remarks: x.remarks ?? [], source: f.source };
     const e = ctx.ledger.addEvidence({ tool: "get_field_production_history", kind: "record", units: { depthFt: "ft", gravityApi: "degAPI", totalWells: "count", producingWells: "count", cumulativeOilBbl: "bbl", "annual[].oilBbl": "bbl", "annual[].gasMcf": "mcf", "annual[].wells": "count" },
       summary: `${f.fieldName}: cumulative oil ${f.cumulativeOilBbl ?? "n/a"} bbl through ${f.asOf}; ${x.producingWells ?? "?"} producing of ${x.totalWells ?? "?"} wells`, source: { label: `${f.source.dataset}, report year ${f.asOf}`, sha256: f.source.sha256, locator: `${f.source.file}: district ${f.district}, ${f.fieldName}` }, scope: { level: "field", subject: f.fieldName }, data });
     return { content: json({ evidence: e.id, ...data, note: "Annual gas is casinghead gas of the report year. Cumulative oil is TRRC's field total since discovery, not a lease or well figure. Historical production of the whole field, not a reserve." }), evidence: [e.id] };

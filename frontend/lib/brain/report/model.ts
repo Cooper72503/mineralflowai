@@ -146,7 +146,10 @@ export function buildReport(inv: InvestigationInput): ReportModel {
   const fits = byTool("fit_production_decline");
   const leases = byTool("get_lease_production").filter(e => e.kind === "record").map(e => { const d = e.data as { lease: string; monthly: { month: string; oilBbl: number | null }[] }; const fit = fits.find(x => x.derivedFrom?.includes(e.id)); const fd = fit?.data as { fit: { qi: number; di: number; b: number }; window: { from: string; to: string } } | undefined; return { id: d.lease, evidence: e.id, monthly: d.monthly, decline: fd ? { qi: fd.fit.qi, di: fd.fit.di, b: fd.fit.b, from: fd.window.from, to: fd.window.to, evidence: fit!.id } : null }; });
   const calls = entries.filter(x => x.type === "tool_call" && x.tool === "get_lease_production");
-  const failed = entries.filter(x => x.type === "tool_result" && x.tool === "get_lease_production" && x.ok === false).map(x => { const c = [...calls].reverse().find(k => k.seq < x.seq); const i = c?.input as { district?: string; lease?: string } | undefined; return i ? `lease ${i.district}-${i.lease}` : "a lease"; });
+  // A lease whose query failed once but was read on a retry is not a failure.
+  const readLeases = new Set(leases.map(l => l.id));
+  const failed = entries.filter(x => x.type === "tool_result" && x.tool === "get_lease_production" && x.ok === false).map(x => { const c = [...calls].reverse().find(k => k.seq < x.seq); const i = c?.input as { district?: string; lease?: string } | undefined; return i ? `${i.district}-${i.lease}` : null; })
+    .filter(l => l === null || !readLeases.has(l)).map(l => (l ? `lease ${l}` : "a lease"));
 
   // Tests for the offset comparison, nearest first.
   const testRows = nearest.filter(c => c.test).map(c => ({ api10: c.api10, distanceMiles: c.distanceMiles === 99 ? null : c.distanceMiles, oil: c.test!.oil, water: c.test!.water }));
@@ -284,13 +287,21 @@ export function buildReport(inv: InvestigationInput): ReportModel {
   const regionalProfiles = byTool("regional_cross_section").map((e, k) => regionalProfile(e.data as RegionalProfileInput, e.id, projectKm(e.data as RegionalProfileInput), `regional-profile-${k + 1}`));
 
   // ── Production analysis ──
-  const leaseRows = byTool("get_lease_production").filter(e => e.kind === "record").map(e => { const d = e.data as { lease: string; firstMonth?: string; lastMonth?: string; reportedMonths?: number; cumulativeOilBbl?: number; monthly: unknown[] }; return { lease: d.lease, span: d.firstMonth && d.lastMonth ? `${d.firstMonth} to ${d.lastMonth}` : "—", months: d.reportedMonths ?? d.monthly.length, cumulativeOil: d.cumulativeOilBbl != null ? `${n0(d.cumulativeOilBbl)} bbl` : "—", ref: e.id }; });
+  const leaseRows = byTool("get_lease_production").filter(e => e.kind === "record").map(e => {
+    const d = e.data as { lease: string; firstMonth?: string; lastMonth?: string; reportedMonths?: number; cumulativeOilBbl?: number; monthly: { month: string; oilBbl: number | null }[] };
+    // The span is first to last *reported* month (TRRC lists empty months to the end of the current year).
+    const rep = (d.monthly ?? []).filter(m => m && m.oilBbl !== null && m.oilBbl !== undefined);
+    const first = rep[0]?.month ?? d.firstMonth, last = rep.at(-1)?.month ?? d.lastMonth;
+    return { lease: d.lease, span: first && last ? `${first} to ${last}` : "—", months: d.reportedMonths ?? rep.length, cumulativeOil: d.cumulativeOilBbl != null ? `${n0(d.cumulativeOilBbl)} bbl` : "—", ref: e.id };
+  });
   const declineRows = fits.map(e => { const d = e.data as { lease?: string; fit: { b: number; currentAnnualDeclinePct: number; rSquared: number }; forecast: { forecastRemaining: number; terminalRateBblPerMonth?: number }; window: { from: string; to: string } };
     return { lease: d.lease ?? e.scope.subject, window: `${d.window.from} to ${d.window.to}`, b: d.fit.b.toFixed(2), currentDecline: `${d.fit.currentAnnualDeclinePct.toFixed(1)}%/yr`, rSquared: d.fit.rSquared.toFixed(2), remaining: `${n0(d.forecast.forecastRemaining)} bbl to ${d.forecast.terminalRateBblPerMonth ?? 150} bbl/month (forecast, lease-level; not reserves)`, ref: e.id }; });
   const fieldEv = ev.filter(e => isFieldProduction(e.data));
-  const fieldRows = fieldEv.map(e => { const d = e.data as FieldProductionSummary; return { name: d.fieldName, number: d.fieldNo, discovery: d.discoveryDate ?? "—", depth: d.depthFt != null ? `${n0(d.depthFt)} ft` : "—", cumulativeOil: d.cumulativeOilBbl != null ? `${n0(d.cumulativeOilBbl)} bbl` : "—", asOf: d.asOf ?? "—", ref: e.id }; });
-  const fieldPanels = fieldEv.map((e, k) => { const d = e.data as FieldProductionSummary; return seriesChart(`field-production-${k + 1}`, `Field production · ${d.fieldName}`, [{ name: "Annual oil", unit: "bbl/yr", points: d.annual.filter(a => a.oilBbl !== null).map(a => [String(a.year), a.oilBbl!] as [string, number]) }],
-    `Annual oil of the whole field (TRRC field ${d.fieldNo}) as listed in ${d.source.dataset} (${d.source.file}); field totals, not the subject's lease or well.${d.cumulativeOilBbl != null ? ` Cumulative ${n0(d.cumulativeOilBbl)} bbl${d.asOf ? ` as of ${d.asOf}` : ""}.` : ""} Source ${e.id}.`, true); });
+  // Results stored before the tool carried the contract's `asOf`/`source` keep them as `cumulativeThrough` and on the evidence's own source.
+  const fieldOf = (e: (typeof ev)[number]) => { const d = e.data as FieldProductionSummary & { cumulativeThrough?: string | null }; return { ...d, asOf: d.asOf ?? d.cumulativeThrough ?? null, sourceText: d.source?.dataset ? `${d.source.dataset}${d.source.file ? ` (${d.source.file})` : ""}` : e.source.label }; };
+  const fieldRows = fieldEv.map(e => { const d = fieldOf(e); return { name: d.fieldName, number: d.fieldNo, discovery: d.discoveryDate ?? "—", depth: d.depthFt != null ? `${n0(d.depthFt)} ft` : "—", cumulativeOil: d.cumulativeOilBbl != null ? `${n0(d.cumulativeOilBbl)} bbl` : "—", asOf: d.asOf ?? "—", ref: e.id }; });
+  const fieldPanels = fieldEv.map((e, k) => { const d = fieldOf(e); return seriesChart(`field-production-${k + 1}`, `Field production · ${d.fieldName}`, [{ name: "Annual oil", unit: "bbl/yr", points: d.annual.filter(a => a.oilBbl !== null).map(a => [String(a.year), a.oilBbl!] as [string, number]) }],
+    `Annual oil of the whole field (TRRC field ${d.fieldNo}) as listed in ${d.sourceText}; field totals, not the subject's lease or well.${d.cumulativeOilBbl != null ? ` Cumulative ${n0(d.cumulativeOilBbl)} bbl${d.asOf ? ` as of ${d.asOf}` : ""}.` : ""} Source ${e.id}.`, true); });
   const seriesPanels: Record<string, Panel[]> = {};
   for (const x of engineering.filter(y => y.series.length)) { const units = [...new Set(x.series.map(s => s.unit))]; seriesPanels[x.ref] = units.map((u, k) => seriesChart(`series-${x.ref}-${k + 1}`, `${x.title}${units.length > 1 ? ` (${u})` : ""}`, x.series.filter(s => s.unit === u), `Series as the calculation recorded them (${x.classificationLabel.toLowerCase()}; ${x.subject}). Source ${x.ref}.`)); }
 
@@ -360,8 +371,18 @@ export function buildReport(inv: InvestigationInput): ReportModel {
     ? { ...derived, partial: true, label: "Partial assessment", statement: `Partial assessment: the conclusion records incomplete components (${f.assessment.components.filter(c => c.status !== "completed").map(c => COMPONENT_LABEL[c.component] ?? c.component).join("; ")}). This report is not a complete reservoir assessment.` }
     : derived;
 
+  // Without a subject well (field, lease or location request), centre the location map on the requested point, or on the
+  // centroid of the field's located wells, labelled as such.
+  const req = inv.request as { kind?: string; lat?: number; lng?: number; field?: string; district?: string; lease?: string };
+  const fieldWells = [...byTool("list_field_wells"), ...byTool("find_lease_wells")].flatMap(e => ((e.data as { wells?: { api10: string; lat: number | null; lng: number | null }[] }).wells ?? []))
+    .filter((w): w is { api10: string; lat: number; lng: number } => typeof w.lat === "number" && typeof w.lng === "number");
+  const centroidOf = (ws: { lat: number; lng: number }[]) => (ws.length ? { lat: ws.reduce((s, w) => s + w.lat, 0) / ws.length, lng: ws.reduce((s, w) => s + w.lng, 0) / ws.length } : null);
+  const mapCentre = subjectLoc ?? (typeof req.lat === "number" && typeof req.lng === "number"
+    ? { api10: "", lat: req.lat, lng: req.lng, status: "other", label: "Requested point", caption: "Centred on the requested point." }
+    : (() => { const c = centroidOf(fieldWells); return c ? { api10: "", ...c, status: "other", label: req.field ? "Field centre" : "Lease centre", caption: `Centred on the mean location of the ${fieldWells.length} located wells TRRC associates with ${req.field ?? `lease ${req.district}-${req.lease}`} (a computed point, not a well).` } : null; })());
+
   const panels = {
-    location: locationMap(subjectLoc, [...loc.values()].filter(w => w.api10 !== subjectApi && (!subjectLoc || miles(w, subjectLoc) <= 2.5)), new Set(cols.keys()), refsOf([look?.id ?? "", ...byTool("find_nearby_wells").map(e => e.id)])),
+    location: locationMap(mapCentre, [...loc.values()].filter(w => w.api10 !== subjectApi && (!mapCentre || miles(w, mapCentre) <= (subjectLoc ? 2.5 : 5))), new Set(cols.keys()), refsOf([look?.id ?? "", ...byTool("find_nearby_wells").map(e => e.id)])),
     strat: stratColumn(stratCol, stratRef, colors, recorded, refsOf([...new Set(pool.flatMap(c => c.evidence)), ownFiled ? ownFiled.evidence.join(", ") : ""])),
     xsec: crossSection(sectionWells.map(c => ({ ...c, along: along(c.api10) })), colors, sectionIds),
     completions: completionDiagram([...withDist.filter(c => c.isSubject), ...nearest].slice(0, 9), colors, [...new Set([...withDist.filter(c => c.isSubject), ...nearest].slice(0, 9).flatMap(c => c.evidence))]),

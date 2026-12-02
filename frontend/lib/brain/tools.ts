@@ -99,7 +99,8 @@ const getLeaseProduction: ToolDef = {
     const annual = Object.entries(reported.reduce<Record<string, number>>((m, r) => (m[r.month.slice(0, 4)] = (m[r.month.slice(0, 4)] ?? 0) + (r.oilBbl ?? 0), m), {})).map(([year, oilBbl]) => ({ year, oilBbl }));
     const peak = reported.reduce((a, r) => (r.oilBbl ?? 0) > (a?.oilBbl ?? -1) ? r : a, reported[0]);
     const last12 = reported.slice(-12);
-    const summary = { lease: `${i.district}-${i.lease}`, firstMonth: rows[0].month, lastMonth: rows.at(-1)!.month, months: rows.length, reportedMonths: reported.length,
+    // TRRC lists every month to the end of the current year; empty future months are not reports. The span is first to last reported month.
+    const summary = { lease: `${i.district}-${i.lease}`, firstMonth: (reported[0] ?? rows[0]).month, lastMonth: (reported.at(-1) ?? rows.at(-1)!).month, months: rows.length, reportedMonths: reported.length,
       cumulativeOilBbl: reported.reduce((s, r) => s + (r.oilBbl ?? 0), 0), cumulativeCasingheadGasMcf: rows.reduce((s, r) => s + (r.casingheadGasMcf ?? 0), 0),
       peakMonth: peak?.month ?? null, peakOilBbl: peak?.oilBbl ?? null, last12MonthAvgOilBbl: last12.length ? Math.round(last12.reduce((s, r) => s + (r.oilBbl ?? 0), 0) / last12.length) : null, annual };
     const e = ctx.ledger.addEvidence({ tool: "get_lease_production", kind: "record", units: PRODUCTION_UNITS, summary: `Lease ${i.district}-${i.lease}: ${summary.reportedMonths} months reported ${summary.firstMonth} to ${summary.lastMonth}`, source: { label: p.detail, locator: `lease ${i.district}-${i.lease}` }, scope: { level: "lease", subject: `${i.district}-${i.lease}` }, data: { ...summary, monthly: rows } });

@@ -72,6 +72,35 @@ describe("report model from every evidence type", () => {
     expect(m.development.furtherResearch).toEqual(["Core analysis."]);
   });
 
+  it("reads field production stored without the contract's source and asOf (the bulk tool's earlier shape)", () => {
+    const inv = fixtureInvestigation();
+    const E = inv.result.ledger.evidence as { tool: string; data: Record<string, unknown>; source: { label: string } }[];
+    const f = E.find(e => e.tool === "get_field_production")!;
+    const { source: _s, asOf, ...rest } = f.data as Record<string, unknown>;
+    f.data = { ...rest, cumulativeThrough: asOf };
+    f.source = { label: "TRRC Oil Annual Report Field Tables (olf334), report year 2025" };
+    const r = buildReport(inv);
+    expect(r.production.fields[0].asOf).toBe(asOf);
+    expect((r.panels.fieldProduction[0] as { caption: string }).caption).toMatch(/as listed in TRRC Oil Annual Report Field Tables \(olf334\), report year 2025/);
+  });
+
+  it("spans lease production to the last reported month, and lists a lease as unread only when no call for it succeeded", () => {
+    const inv = fixtureInvestigation();
+    const E = inv.result.ledger.evidence as { tool: string; data: { monthly: { month: string; oilBbl: number | null }[]; lastMonth?: string } }[];
+    const l = E.find(e => e.tool === "get_lease_production")!;
+    l.data.monthly = [...l.data.monthly, { month: "2025-01", oilBbl: null }, { month: "2025-02", oilBbl: null }];
+    l.data.lastMonth = "2025-02";
+    const entries = inv.result.ledger.entries as Record<string, unknown>[];
+    const top = Math.max(...entries.map(e => e.seq as number));
+    entries.push({ seq: top + 1, type: "tool_call", tool: "get_lease_production", input: { district: "08", lease: "12345" } }, { seq: top + 2, type: "tool_result", tool: "get_lease_production", ok: false },
+      { seq: top + 3, type: "tool_call", tool: "get_lease_production", input: { district: "08", lease: "77777" } }, { seq: top + 4, type: "tool_result", tool: "get_lease_production", ok: false });
+    const r = buildReport(inv);
+    expect(r.production.leases[0].span).toBe("2017-01 to 2024-12");
+    const cap = (r.panels.production as { caption?: string }).caption ?? "";
+    expect(cap).toMatch(/could not be read: lease 08-77777\./);
+    expect(cap).not.toMatch(/08-12345\./);
+  });
+
   it("never calls an estimate reserves", () => {
     const { provenance: _p, ...rest } = m;
     const text = JSON.stringify(rest);

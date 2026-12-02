@@ -52,7 +52,11 @@ function wellSymbol(x: number, y: number, status: string, r = 4): Shape[] {
   return out;
 }
 
-export function locationMap(subject: { api10: string; lat: number; lng: number; status: string } | null, wells: WellPoint[], labelled: Set<string>, sourceIds: string[]): Panel {
+/**
+ * The subject well and the wells around it. For a field, lease or location request there is no subject well: `subject.label`
+ * names the centre instead (the requested point, or the centroid of the field's located wells), drawn as a point, not a well.
+ */
+export function locationMap(subject: { api10: string; lat: number; lng: number; status: string; label?: string; caption?: string } | null, wells: WellPoint[], labelled: Set<string>, sourceIds: string[]): Panel {
   const title = "Well location and offsets";
   if (!subject) return unavailable("location", title, "The subject well has no TRRC map location in the retrieved evidence.");
   if (!wells.length) return unavailable("location", title, "No offset wells were retrieved around the subject.");
@@ -68,14 +72,14 @@ export function locationMap(subject: { api10: string; lat: number; lng: number; 
     shapes.push(...wellSymbol(sx(p.x), sy(p.y), p.status));
     if (labelled.has(p.api10)) shapes.push({ t: "text", x: sx(p.x) + 7, y: sy(p.y) - 6, s: short(p.api10), size: 8.5, fill: INK });
   }
-  shapes.push({ t: "circle", cx: W / 2, cy: H / 2, r: 9, fill: "none", stroke: TEAL, sw: 2 }, ...wellSymbol(W / 2, H / 2, subject.status, 5), { t: "rect", x: W / 2 + 10, y: H / 2 + 6, w: 128, h: 14, fill: "#FFFFFF", opacity: 0.92 }, { t: "text", x: W / 2 + 12, y: H / 2 + 16, s: `Subject ${subject.api10.replace(/^42(\d{3})(\d{5})$/, "42-$1-$2")}`, size: 10, fill: TEAL, bold: true });
+  shapes.push({ t: "circle", cx: W / 2, cy: H / 2, r: 9, fill: "none", stroke: TEAL, sw: 2 }, ...(subject.label ? [{ t: "circle" as const, cx: W / 2, cy: H / 2, r: 3, fill: TEAL }] : wellSymbol(W / 2, H / 2, subject.status, 5)), { t: "rect", x: W / 2 + 10, y: H / 2 + 6, w: subject.label ? Math.max(128, subject.label.length * 6.2) : 128, h: 14, fill: "#FFFFFF", opacity: 0.92 }, { t: "text", x: W / 2 + 12, y: H / 2 + 16, s: subject.label ?? `Subject ${subject.api10.replace(/^42(\d{3})(\d{5})$/, "42-$1-$2")}`, size: 10, fill: TEAL, bold: true });
   const scale = [0.25, 0.5, 1, 2].find(m => (m / ext) * (W / 2 - M) >= 60) ?? 2, sl = (scale / ext) * (W / 2 - M);
   shapes.push({ t: "line", x1: M, y1: H - M + 4, x2: M + sl, y2: H - M + 4, stroke: INK, sw: 2 }, { t: "text", x: M, y: H - M - 4, s: `${scale} mi`, size: 9, fill: MUTED },
     { t: "poly", pts: [[W - M - 8, M + 22], [W - M, M + 2], [W - M + 8, M + 22]], fill: INK, closed: true }, { t: "text", x: W - M, y: M + 36, s: "N", size: 11, fill: INK, anchor: "middle", bold: true });
   const present = [...new Set(pts.map(p => p.status))];
   const swatch = (st: { fill: string; stroke: string }) => (st.fill === "none" || st.fill === "#FFFFFF" ? st.stroke : st.fill);
   return { kind: "figure", id: "location", title, w: W, h: H, shapes, legend: present.map(s => ({ label: STATUS_STYLE[s]?.label ?? s, color: swatch(STATUS_STYLE[s] ?? STATUS_STYLE.other), shape: "dot" as const })),
-    caption: `${wells.length} mapped wells within ${ext.toFixed(2)} mi of the subject, plotted from TRRC GIS locations with TRRC's map status. Labelled wells are those whose completion filings the investigation read. Range rings in miles. Sources: ${sourceIds.join(", ")}.` };
+    caption: `${subject.caption ? `${subject.caption} ` : ""}${wells.length} mapped wells within ${ext.toFixed(2)} mi of the ${subject.label ? "centre" : "subject"}, plotted from TRRC GIS locations with TRRC's map status. Labelled wells are those whose completion filings the investigation read. Range rings in miles. Sources: ${sourceIds.join(", ")}.` };
 }
 
 // ─── stratigraphic column ─────────────────────────────────────────────────
