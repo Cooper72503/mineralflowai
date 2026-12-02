@@ -8,6 +8,8 @@ import { parseWellbore, zoned, fwDate } from "../full-wellbore";
 import { parseFieldNames, parseOilFieldTable } from "../fields";
 import { bulkSources, leaseKey, type BulkPick, type StoreManifest } from "../store";
 import { fitDatumShift, nad27ToNad83 } from "../../regional/datum-shift";
+import { Ledger } from "../../../brain/ledger";
+import { runTool, type BrainAdapters, type ToolContext } from "../../../brain/tools";
 
 /** A fixed-width line with values placed at 1-based positions. */
 function fixed(id: string, fields: [number, string][]): string {
@@ -111,6 +113,37 @@ describe("bulk store reader", () => {
     const p = (await s.picksNear(32.7, -102.7, 2, "San Andres")) as BulkPick[];
     expect(p.map(x => [x.api10, x.dataset, x.tvdFt, x.subseaFt])).toEqual([["4216500001", "completions", 5400, -2150], ["4216500002", "wellbore", 5380, 3251 - 5380]]);
     expect(await s.location("4216500001")).toMatchObject({ lat: 32.7, lng: -102.7 });
+  });
+
+  describe("Brain tools on the bulk store", () => {
+    const ctx = () => ({ ledger: new Ledger(() => "2026-12-01T00:00:00Z"), adapters: { wellIndex: async () => [], surveyCell: async () => null, leaseProduction: async () => null, usgsIndex: async () => null, trrcLogIndex: async () => new Map(), begAllowed: false, bulk: s,
+      completions: async () => { throw Error("the live completions query must not run when bulk has the well"); } } as unknown as BrainAdapters, question: "q", wells: new Map(), cache: {} }) as ToolContext;
+    const run = async (c: ToolContext, tool: string, input: unknown) => { const r = await runTool(tool, input, c); if (r.isError) throw Error(r.content); return JSON.parse(r.content); };
+
+    it("get_completion_records serves bulk packets in the W-2 evidence shape without querying TRRC", async () => {
+      const c = ctx();
+      const r = await run(c, "get_completion_records", { api10: "4216500001" });
+      expect(r.filings).toHaveLength(1);
+      expect(r.filings[0]).toMatchObject({ packetId: "8001", formType: "W-2", fieldNumber: "66373750", elevation: { ft: 3250, datum: "GL" }, totalDepthTvdFt: 5590, plugBackTvdFt: 5550, potentialTest: { oilBopd: 120, gasMcfd: 60, waterBwpd: 300, gor: 500 } });
+      expect(r.filings[0].formationTops.map((t: { formation: string; tvdFt: number | null; encountered: boolean | null }) => [t.formation, t.tvdFt, t.encountered])).toEqual([["SAN ANDRES - HIGH FLOWS", 5400, true], ["GLORIETA", null, false]]);
+      expect(r.filings[0].perforations.map((p: { fromFt: number; toFt: number }) => [p.fromFt, p.toFt])).toEqual([[5420, 5480], [5500, 5530]]);
+      const e = c.ledger.evidence.get(r.filings[0].evidence)!;
+      expect(e.source.sha256).toBe("abc");
+      expect(e.units["potentialTest.oilBopd"]).toBe("bbl/day");
+    });
+
+    it("falls back to the live query only when bulk has no packet", async () => {
+      const c = ctx();
+      await expect(runTool("get_completion_records", { api10: "4216500002" }, c).then(r => r.content)).resolves.toMatch(/live completions query must not run/);
+    });
+
+    it("find_fields uses the bulk field file and find_lease_wells reports the latest filing by date", async () => {
+      const f = await run(ctx(), "find_fields", { name_contains: "FIELD X", county: "" });
+      expect(f.fields.map((x: { number: string }) => x.number)).toEqual(["12345678"]);
+      const l = await run(ctx(), "find_lease_wells", { district: "8A", lease: "12345" });
+      expect(l.total).toBe(2);
+      expect(l.wells.find((w: { api10: string }) => w.api10 === "4216500002").latestFiling).toEqual({ completedOn: "1958-04-12", filedOn: "1958-06-01" });
+    });
   });
 });
 

@@ -43,6 +43,26 @@ const getCompletionRecords: ToolDef = {
   spec: { name: "get_completion_records", description: "Retrieve and read a well's electronic TRRC completion filings (Form W-2/G-1, 2000s onward): depths, perforated intervals, formation tops, elevation and its datum, logs run, initial potential test (oil, gas, water), packet attachments. Paper-era wells have none on file.", parameters: obj({ api10: str("10-digit API without dashes, e.g. 4216537711") }) },
   async run(i: { api10: string }, ctx) {
     if (!/^42\d{8}$/.test(i.api10)) return err("api10 must be 10 digits starting with 42.");
+    // TRRC's bulk daily completion files first (no query to TRRC's online systems); the live query only when bulk has nothing.
+    const bulk = ctx.adapters.bulk ? await ctx.adapters.bulk.completions(i.api10).catch(() => []) : [];
+    if (bulk.length) {
+      const out = bulk.map(p => {
+        const src = (p as typeof p & { source?: { file: string; sha256: string } }).source;
+        const t = p.potentialTest ?? null;
+        const data = { api10: i.api10, packetId: p.packetId, formType: p.form, error: p.problems.length ? p.problems.join("; ") : null, filingStatus: p.status, filedOn: p.approvedOn ?? p.submittedOn, submittedOn: p.submittedOn, wellType: null, completedOn: p.completedOn, spudOn: p.spudOn,
+          field: p.fieldName || null, fieldNumber: p.fieldNo || null, district: p.district || null, rrcLease: p.leaseNo || null, wellNo: p.wellNo || null, purpose: p.purpose, wellboreProfile: p.wellboreProfile,
+          location: p.lat != null && p.lng != null ? { lat: p.lat, lng: p.lng, datum: p.latLongDatum ?? null } : null,
+          elevation: p.elevationFt !== null ? { ft: p.elevationFt, datum: p.elevationDatum ?? "unknown" } : null, totalDepthTvdFt: p.tvdFt, totalDepthMdFt: p.mdFt, plugBackTvdFt: p.plugBackFt ?? null, topOfPayFt: p.topOfPayFt ?? null,
+          perforations: (p.perforations ?? []).map(x => ({ fromFt: x.fromFt, toFt: x.toFt, openHole: x.openHole ?? false, lateral: x.lateral })),
+          formationTops: p.formations.map(f => ({ formation: f.name, encountered: f.encountered, tvdFt: f.tvdFt, mdFt: f.mdFt, remarks: f.remark, isolated: f.isolated })),
+          logsRun: [], potentialTest: t ? { testedOn: t.testedOn, hours: t.hours, oilBopd: t.oilBopd, gasMcfd: t.gasMcfd, waterBwpd: t.waterBwpd, gravityApi: t.gravityApi, gor: t.oilBopd && t.gasMcfd ? Math.round((t.gasMcfd * 1000) / t.oilBopd) : null, method: t.method, choke: t.choke } : null,
+          leaseAcres: p.leaseAcres ?? null, producingWellsOnLease: p.producingWellsOnLease ?? null, attachments: [], blankFields: [] };
+        const e = ctx.ledger.addEvidence({ tool: "get_completion_records", kind: "record", units: { ...W2_UNITS, totalDepthMdFt: "ft", topOfPayFt: "ft", producingWellsOnLease: "count", "location.lat": "deg", "location.lng": "deg" }, summary: `TRRC ${p.form ?? "completion"} packet ${p.packetId} for ${fmtApi(i.api10)} (${p.status.toLowerCase()} ${data.filedOn ?? "undated"})`,
+          source: { label: `TRRC Completion Information in Data Format, ${p.form ?? "completion"} packet ${p.packetId}${src ? ` (daily file ${src.file})` : ""}`, sha256: src?.sha256 || undefined, locator: `tracking ${p.trackingNo}` }, scope: { level: "well", subject: i.api10 }, data });
+        return { evidence: e.id, ...data };
+      });
+      return { content: json({ filings: out, source: "TRRC bulk daily completion files (approvals and submissions since 2020-08-31)", note: "Depths as filed by the operator; the filing does not state whether depths are measured from KB or ground level. 'encountered: false' means the operator marked the formation not encountered. Gas/oil ratio is computed from the filed 24-hour rates. For a well's earlier history (all eras) call get_historical_wellbore." }), evidence: out.map(o => o.evidence) };
+    }
     const c = await ctx.adapters.completions(i.api10);
     if (c.status === "failed") return err(`TRRC completions query failed: ${c.detail}`);
     if (c.status === "none_on_file") {
