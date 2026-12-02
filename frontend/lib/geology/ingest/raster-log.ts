@@ -88,15 +88,19 @@ export function otsu(img: GrayImage): number {
     const mB = sB / wB, mF = (sum - sB) / wF, v = wB * wF * (mB - mF) ** 2;
     if (v > best) { best = v; t = i; }
   }
-  return Math.max(70, Math.min(200, t));
+  // Thin rulings in a reduced (averaged) or bilevel scan are mid-grey: keep the threshold above 60% of the way from ink to paper.
+  let ink = 0, paper = 255, acc = 0;
+  for (let i = 0; i < 256; i++) { acc += hist[i]; if (acc >= 0.01 * n) { ink = i; break; } }
+  acc = 0; for (let i = 255; i >= 0; i--) { acc += hist[i]; if (acc >= 0.3 * n) { paper = i; break; } }
+  return Math.max(70, Math.min(200, Math.max(t, Math.round(ink + 0.6 * (paper - ink)))));
 }
 
 interface Line { x0: number; x1: number; c: number; w: number; strength: number }
 
 const median = (xs: number[]) => { if (!xs.length) return NaN; const s = [...xs].sort((a, b) => a - b); return s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2; };
 
-/** Row ranges where long vertical rulings persist (log body), with per-block column presence. */
-function findSections(img: GrayImage, T: number, dpi: number) {
+/** Per block of rows (0.25 in), how many rows of each column belong to a vertical dark run of at least 0.2 in. */
+export function verticalPresence(img: GrayImage, T: number, dpi: number) {
   const { width: W, height: H, data } = img;
   const Bh = Math.max(8, Math.round(0.25 * dpi)), L = Math.max(6, Math.round(0.2 * dpi));
   const nb = Math.ceil(H / Bh);
@@ -111,6 +115,67 @@ function findSections(img: GrayImage, T: number, dpi: number) {
     for (let x = 0; x < W; x++) { if (data[o + x] < T) run[x]++; else if (run[x]) { flush(x, y); run[x] = 0; } }
   }
   for (let x = 0; x < W; x++) if (run[x]) flush(x, H);
+  return { cnt, Bh, nb, W, H };
+}
+
+/** Sub-pixel centres of the vertical rulings present in one block. */
+export function blockCentres(P: ReturnType<typeof verticalPresence>, b: number, frac = 0.6): number[] {
+  const { cnt, Bh, W, H } = P, need = frac * Math.min(Bh, H - b * Bh), out: number[] = [];
+  for (let x = 0; x < W;) {
+    if (cnt[b * W + x] < need) { x++; continue; }
+    let e = x, sw = 0, sx = 0; while (e + 1 < W && cnt[b * W + e + 1] >= need) e++;
+    for (let k = x; k <= e; k++) { sw += cnt[b * W + k]; sx += k * cnt[b * W + k]; }
+    if (e - x < 12) out.push(sx / sw);
+    x = e + 1;
+  }
+  return out;
+}
+
+/**
+ * Undo horizontal drift (scan skew, paper wander): follow the rulings block by block, matching each block's
+ * ruling centres to the previous block's, and shift every row so the rulings stand vertical. In place.
+ */
+export function straighten(img: GrayImage, T: number, dpi: number): { maxShiftPx: number; blocks: number } {
+  const P = verticalPresence(img, T, dpi);
+  const shift = new Float64Array(P.nb);
+  // Template of ruling positions in corrected coordinates; each block is aligned to it around the previous block's
+  // shift, so a matching error in one block does not carry into the next.
+  const tpl: { x: number; seen: number }[] = [];
+  let cur = 0, used = 0;
+  for (let b = 0; b < P.nb; b++) {
+    const cs = blockCentres(P, b);
+    if (cs.length >= 3 && tpl.length >= 3) {
+      const d: number[] = [];
+      for (const c of cs) { let best = Infinity; for (const t of tpl) { const e = c - (t.x + cur); if (Math.abs(e) < Math.abs(best)) best = e; } if (Math.abs(best) <= 4) d.push(best); }
+      if (d.length >= Math.max(3, 0.4 * cs.length)) { cur += median(d); used++; }
+    }
+    shift[b] = cur;
+    if (cs.length >= 3) {
+      for (const c of cs) { const x = c - cur, t = tpl.find(t => Math.abs(t.x - x) <= 2); if (t) { t.x = 0.9 * t.x + 0.1 * x; t.seen = b; } else tpl.push({ x, seen: b }); }
+      for (let i = tpl.length - 1; i >= 0; i--) if (b - tpl[i].seen > 40) tpl.splice(i, 1);
+    }
+  }
+  // Reference: the median shift, so the correction is centred; smooth over 3 blocks.
+  const ref = median([...shift]);
+  const sm = new Float64Array(P.nb);
+  for (let b = 0; b < P.nb; b++) { let s = 0, n = 0; for (let k = Math.max(0, b - 1); k <= Math.min(P.nb - 1, b + 1); k++) { s += shift[k]; n++; } sm[b] = s / n - ref; }
+  let maxShift = 0;
+  const row = new Uint8Array(img.width);
+  for (let y = 0; y < img.height; y++) {
+    const fb = (y + 0.5) / P.Bh - 0.5, b0 = Math.max(0, Math.min(P.nb - 1, Math.floor(fb))), b1 = Math.min(P.nb - 1, b0 + 1), t = Math.max(0, Math.min(1, fb - b0));
+    const s = Math.round(sm[b0] * (1 - t) + sm[b1] * t);
+    if (!s) continue;
+    maxShift = Math.max(maxShift, Math.abs(s));
+    const o = y * img.width;
+    row.set(img.data.subarray(o, o + img.width));
+    for (let x = 0; x < img.width; x++) { const sx = x + s; img.data[o + x] = sx >= 0 && sx < img.width ? row[sx] : 255; }
+  }
+  return { maxShiftPx: maxShift, blocks: used };
+}
+
+/** Row ranges where long vertical rulings persist (log body), with per-block column presence. */
+function findSections(img: GrayImage, T: number, dpi: number) {
+  const P = verticalPresence(img, T, dpi), { cnt, Bh, nb, W, H } = P;
   const present = (b: number, x: number) => cnt[b * W + x] >= 0.8 * Math.min(Bh, H - b * Bh);
   const groups = new Int32Array(nb);
   for (let b = 0; b < nb; b++) { let g = 0, prev = false; for (let x = 0; x < W; x++) { const p = present(b, x); if (p && !prev) g++; prev = p; } groups[b] = g; }
@@ -169,6 +234,16 @@ function layoutOf(img: GrayImage, T: number, dpi: number, sec: { y0: number; y1:
     if (bounds.length === 2 && t1w && bounds[1] - bounds[0] > 1.6 * t1w) {
       const mid = (bounds[0] + bounds[1]) / 2, near = right.filter(l => Math.abs(l.c - mid) < 0.03 * (bounds[1] - bounds[0])).sort((a, b) => Math.abs(a.c - mid) - Math.abs(b.c - mid))[0];
       if (near) bounds = [bounds[0], near.c, bounds[1]];
+    }
+    // Prefer API track widths: when track 1 is known, split the right side into tracks of about its width,
+    // at the ruling nearest each expected boundary (heavy rulings may mark half-track divisions).
+    if (t1w) {
+      const total = right[right.length - 1].c - dr.c, k = Math.round(total / t1w);
+      if (k >= 1 && Math.abs(total / k - t1w) < 0.15 * t1w) {
+        const want = Array.from({ length: k - 1 }, (_, i) => dr.c + ((i + 1) * total) / k);
+        const picked = want.map(w => right.slice().sort((a, b) => Math.abs(a.c - w) - Math.abs(b.c - w))[0]).filter(l => l && Math.abs(l.c - (want[0] + 0)) >= 0).map(l => l.c);
+        if (picked.every((c, i) => Math.abs(c - want[i]) < 0.04 * total)) bounds = [dr.c, ...picked, right[right.length - 1].c];
+      }
     }
     bounds = bounds.filter((b, i) => i === 0 || b - bounds[i - 1] > 0.5 * dpi);
     for (let i = 0; i + 1 < bounds.length; i++) tracks.push({ index: i + 2, x0: bounds[i], x1: bounds[i + 1], gridLines: grid(bounds[i], bounds[i + 1]) });
@@ -560,6 +635,8 @@ export async function digitizeImage(img: GrayImage, o: DigitizeOptions): Promise
   const dpi = o.dpi, T = otsu(img), stepFt = o.stepFt ?? 0.5, span = Math.max(1, o.trackSpan ?? 1);
   const qc: QcCheck[] = [];
   const add = (check: string, passed: boolean, detail: string, blocking = true) => qc.push({ check, passed, detail, blocking });
+  const st = straighten(img, T, dpi);
+  add("scan_straightened", true, st.maxShiftPx ? `rows shifted up to ${st.maxShiftPx} px to make the rulings vertical (skew or paper drift; informational)` : "rulings already vertical (informational)", false);
   const raw = findSections(img, T, dpi).sort((a, b) => b.y1 - b.y0 - (a.y1 - a.y0)).slice(0, 4).sort((a, b) => a.y0 - b.y0);
   const sections: SectionInfo[] = [];
   const cal: { cal: Calibration; lay: Layout; sec: (typeof raw)[number] }[] = [];
