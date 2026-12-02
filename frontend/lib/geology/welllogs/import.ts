@@ -31,9 +31,10 @@ const TRRC_NAME = /([0-9a-f]{24,40}_\d{9,11}\.(?:tif|tiff|las|pdf))|(\d{3}-\d{3}
 /** Catalog ids a file name could be: the name itself, then a TRRC file name embedded in it. */
 export function catalogIdCandidates(fileName: string): string[] {
   const base = fileName.split(/[\\/]/).pop() ?? fileName;
-  const out = [base];
-  const m = base.match(TRRC_NAME);
-  if (m) out.push(m[0]);
+  // A browser saving the same name twice appends " (1)" before the extension.
+  const undup = base.replace(/\s*\(\d+\)(?=\.[^.]+$)/, "");
+  const out = [base, undup];
+  for (const b of [base, undup]) { const m = b.match(TRRC_NAME); if (m) out.push(m[0]); }
   return [...new Set(out.flatMap(x => [x, x.toLowerCase()]))];
 }
 

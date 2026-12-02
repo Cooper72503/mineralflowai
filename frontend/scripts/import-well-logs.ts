@@ -20,7 +20,8 @@
  */
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
-import { planImport, catalogIdCandidates, SOURCE_KINDS, type CatalogHit, type SourceKind } from "../lib/geology/welllogs/import";
+import { SOURCE_KINDS, type SourceKind } from "../lib/geology/welllogs/import";
+import { importLogFile, type ImportOutcome } from "../lib/geology/welllogs/import-db";
 import { unzipAll } from "../lib/geology/welllogs/sheets";
 
 const args = process.argv.slice(2);
@@ -52,25 +53,8 @@ async function main() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL, key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !key) throw Error("Needs NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY (run with --env-file=.env.local).");
   const db = createClient(url, key, { auth: { persistSession: false } });
-  const report: Record<string, unknown>[] = [];
-  for (const p of paths) for (const f of filesOf(path.resolve(p))) {
-    const ids = catalogIdCandidates(f.name);
-    const { data: hits, error } = await db.from("trrc_well_logs").select("id,api10,format").in("id", ids);
-    if (error) throw Error(`catalog lookup: ${error.message}`);
-    const hit = (hits?.[0] as CatalogHit | undefined) ?? null;
-    const plan = planImport({ name: f.name, bytes: f.bytes, source, detail, ownerId: owner, api10: opt("--api10") ?? null }, hit);
-    if (!plan.ok || !plan.row) { report.push({ file: f.name, status: "refused", reason: plan.reason, warnings: plan.warnings }); continue; }
-    const r = plan.row;
-    const { data: existing } = await db.from("log_library_files").select("sha256,source_kind,acquired_at").eq("sha256", r.sha256).maybeSingle();
-    if (existing) { report.push({ file: f.name, status: "already_held", sha256: r.sha256, heldAs: existing }); continue; }
-    if (dry) { report.push({ file: f.name, status: "would_import", ...r, warnings: plan.warnings }); continue; }
-    const contentType = r.format === "las" ? "text/plain" : r.format === "tiff" ? "image/tiff" : "application/pdf";
-    const up = await db.storage.from("well-logs").upload(r.storage_path, f.bytes, { contentType, upsert: false });
-    if (up.error && !/exists|duplicate/i.test(up.error.message)) { report.push({ file: f.name, status: "failed", reason: `storage: ${up.error.message}` }); continue; }
-    const ins = await db.from("log_library_files").insert(r);
-    if (ins.error) { report.push({ file: f.name, status: "failed", reason: `record: ${ins.error.message}` }); continue; }
-    report.push({ file: f.name, status: "imported", sha256: r.sha256, catalogId: r.catalog_id, api10: r.api10, format: r.format, bytes: r.bytes, warnings: plan.warnings });
-  }
+  const report: ImportOutcome[] = [];
+  for (const p of paths) for (const f of filesOf(path.resolve(p))) report.push(await importLogFile(db, f, { source, detail, ownerId: owner, api10: opt("--api10") ?? null, dryRun: dry }));
   console.log(JSON.stringify(report, null, 2));
   const n = (s: string) => report.filter(x => x.status === s).length;
   console.error(`${n("imported")} imported, ${n("would_import")} would import, ${n("already_held")} already held, ${n("refused")} refused, ${n("failed")} failed`);

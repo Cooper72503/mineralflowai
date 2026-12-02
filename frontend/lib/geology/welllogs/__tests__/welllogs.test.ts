@@ -4,6 +4,7 @@ import { crc32, deflateRawSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { api10Of, dateOf, fileFormat, headerOf, listLinks, logFamilies, monthKey, petrophysicalUse, recordsOfSheet } from "../catalog";
 import { catalogIdCandidates, planImport, sniffFormat } from "../import";
+import { apiFromFolders, downloadsDecision, isPartialOrHidden, rerunKey, shouldRerun } from "../inbox";
 import { readWorkbook, rkValue } from "../sheets";
 
 const fx = (n: string) => readFileSync(path.join(__dirname, "fixtures", n));
@@ -118,5 +119,34 @@ describe("importing a file into the log library", () => {
     expect(planImport({ ...base, name: "a.las", bytes: LAS("42-165-37750") }, { ...hit, format: "las" })).toMatchObject({ ok: false, reason: expect.stringMatching(/disagrees/) });
     expect(planImport({ ...base, ownerId: "11111111-1111-1111-1111-111111111111", name: "a.las", bytes: LAS("42-165-37750") }, null).row?.storage_path).toMatch(/^11111111-1111-1111-1111-111111111111\//);
     expect(planImport({ ...base, name: "notes.txt", bytes: Buffer.from("hello") }, null).reason).toMatch(/not a LAS/);
+  });
+});
+
+describe("the well-log inbox", () => {
+  const ids = new Set(["070a7684f2d17be2d65d98bd9fb263_1539913785.tif"]), apis = ["4216537711"];
+  it("reads a Downloads file only when its name carries an expected TRRC file name", () => {
+    expect(downloadsDecision("070a7684f2d17be2d65d98bd9fb263_1539913785.tif", ids, apis)).toBe("import");
+    expect(downloadsDecision("070a7684f2d17be2d65d98bd9fb263_1539913785 (1).tif", ids, apis)).toBe("import");
+    expect(downloadsDecision("070a7684f2d17be2d65d98bd9fb263_1539913785.tif.crdownload", ids, apis)).toBeNull();
+    expect(downloadsDecision("well 16537711 log.tif", ids, apis)).toBe("hint");
+    expect(downloadsDecision("42-165-37711.tif", ids, apis)).toBe("hint");
+    for (const n of ["ODC 14 chart.pdf", "ODC 35W scan.pdf", "ODC_Combined.pdf", "Decision-Record.pdf", "report-916537711.pdf"]) expect(downloadsDecision(n, ids, apis)).toBeNull();
+  });
+  it("takes a well from the nearest API-named folder", () => {
+    expect(apiFromFolders("4216537711/scan.tif")).toBe("4216537711");
+    expect(apiFromFolders("16537750/sub/scan.tif")).toBe("4216537750");
+    expect(apiFromFolders("42-165-37761/scan.tif")).toBe("4216537761");
+    expect(apiFromFolders("scan.tif")).toBeNull();
+    expect(isPartialOrHidden(".DS_Store")).toBe(true);
+  });
+  it("reruns once per set of held files, when all are in or arrivals have settled", () => {
+    expect(rerunKey("a", ["x", "y"])).toBe(rerunKey("a", ["y", "x"]));
+    expect(rerunKey("a", ["x"])).not.toBe(rerunKey("a", ["x", "y"]));
+    expect(rerunKey("a", ["x"])).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    const base = { expected: 11, held: 3, importedSinceRerun: 3, lastImportAt: 1_000, now: 2_000, settleMs: 900_000 };
+    expect(shouldRerun(base)).toBe(false);
+    expect(shouldRerun({ ...base, held: 11 })).toBe(true);
+    expect(shouldRerun({ ...base, now: 1_000 + 900_000 })).toBe(true);
+    expect(shouldRerun({ ...base, importedSinceRerun: 0, held: 11 })).toBe(false);
   });
 });
