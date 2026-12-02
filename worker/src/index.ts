@@ -330,7 +330,7 @@ async function main() {
   // published since the last refresh. Not awaited; a failure is logged and retried the next day.
   const refreshWellLogs = () => import(new URL("../dist/welllog-engine.mjs", import.meta.url).href)
     .then(m => m.refreshWellLogLists(supabase, { log: (s: string) => console.log(`[worker] ${s}`) }))
-    .then((r: { read: unknown[] }) => { if (r.read.length) console.log(`[worker] well-log catalog: ${r.read.length} new list(s) read`); })
+    .then((r: { linked: number; known: number; read: { error: string | null }[] }) => console.log(`[worker] well-log catalog refreshed: ${r.linked} lists on TRRC's page, ${r.known} already read, ${r.read.filter(x => !x.error).length} new read${r.read.some(x => x.error) ? `, ${r.read.filter(x => x.error).length} unreadable (retried tomorrow)` : ""}`))
     .catch((e: unknown) => console.error("[worker] well-log catalog refresh failed:", e instanceof Error ? e.message : e));
   setTimeout(refreshWellLogs, 5 * 60 * 1000);
   setInterval(refreshWellLogs, 24 * 60 * 60 * 1000);
