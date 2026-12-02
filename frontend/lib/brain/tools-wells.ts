@@ -47,7 +47,8 @@ export async function resolveFieldWells(ctx: ToolContext, county: string, field:
       const s = ctx.adapters.wells;
       let fieldNumber = /^\d{8}$/.test(field.trim()) ? field.trim() : null, name = field;
       if (!fieldNumber) {
-        const hits = await s.searchFields(field, "contains");
+        // TRRC's bulk field-name file when mirrored (no online query); the live field query otherwise.
+        const hits = ctx.adapters.bulk ? await ctx.adapters.bulk.searchFields(field) : await s.searchFields(field, "contains");
         const exact = hits.find(f => norm(f.name) === norm(field)) ?? (hits.length === 1 ? hits[0] : null);
         if (!exact) throw Error(hits.length ? `"${field}" matches ${hits.length} TRRC fields (${hits.slice(0, 8).map(f => f.name).join("; ")}); use the exact name.` : `TRRC has no field named like "${field}".`);
         fieldNumber = exact.number; name = exact.name;
@@ -80,7 +81,7 @@ export async function resolveFieldWells(ctx: ToolContext, county: string, field:
 export const findFields: ToolDef = {
   spec: { name: "find_fields", description: "Search TRRC oil and gas field names statewide (TRRC field query). Returns each matching field's exact name and 8-digit field number. A field's name often carries its producing formation in parentheses.", parameters: obj({ name_contains: str("Text the field name contains, e.g. 'TEX-MEX' or 'SEMINOLE'"), county: str("County to note in the record, or empty") }) },
   async run(i: { name_contains: string; county: string }, ctx) {
-    if (!ctx.adapters.wells) {
+    if (!ctx.adapters.wells && !ctx.adapters.bulk) {
       // Without statewide sources: the county index the Mineral Finder screens.
       const rows = i.county ? await ctx.adapters.wellIndex(i.county.toUpperCase()).catch(() => []) : [];
       if (!rows.length) return err(`No field source is configured for ${i.county || "this request"}.`);
@@ -91,8 +92,11 @@ export const findFields: ToolDef = {
       return { content: json({ evidence: e.id, fields }), evidence: [e.id] };
     }
     if (i.name_contains.trim().length < 2) return err("Give at least two characters of the field name.");
-    const fields = (await sources(ctx).searchFields(i.name_contains, "contains")).slice(0, 60);
-    const e = ctx.ledger.addEvidence({ tool: "find_fields", kind: "index", units: { count: "count" }, summary: `${fields.length} TRRC fields named like "${i.name_contains}"`, source: { label: "TRRC field query (statewide oil and gas field names and numbers)", url: "https://webapps2.rrc.texas.gov/EWA/wellboreQueryAction.do" }, scope: { level: "regional", subject: `TRRC fields matching "${i.name_contains}"${i.county ? ` (requested for ${i.county.toUpperCase()})` : ""}` }, data: { count: fields.length, fields } });
+    const bulk = ctx.adapters.bulk;
+    const fields = (bulk ? await bulk.searchFields(i.name_contains) : await sources(ctx).searchFields(i.name_contains, "contains")).slice(0, 60);
+    const names = bulk?.coverage().datasets.find(d => /Field Names/.test(d.name));
+    const source = bulk ? { label: `TRRC Oil and Gas Field Names and Numbers (fldtpe), as of ${names?.asOf ?? "unknown"}` } : { label: "TRRC field query (statewide oil and gas field names and numbers)", url: "https://webapps2.rrc.texas.gov/EWA/wellboreQueryAction.do" };
+    const e = ctx.ledger.addEvidence({ tool: "find_fields", kind: "index", units: { count: "count" }, summary: `${fields.length} TRRC fields named like "${i.name_contains}"`, source, scope: { level: "regional", subject: `TRRC fields matching "${i.name_contains}"${i.county ? ` (requested for ${i.county.toUpperCase()})` : ""}` }, data: { count: fields.length, fields } });
     return { content: json({ evidence: e.id, fields, note: "Field names are statewide; a field may span several counties. list_field_wells takes the county to restrict to." }), evidence: [e.id] };
   },
 };

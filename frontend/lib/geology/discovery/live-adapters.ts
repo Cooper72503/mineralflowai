@@ -23,6 +23,7 @@ import { ARCHIVED_INDEX, archiveUrl, parseUsgsIndex, USGS_LOG_RELEASE, type Usgs
 import { countyCode, countyName, gisWellsByApi, gisWellsInBox, gisWellsNear, searchFields, wellboreByApi, wellboreByField } from "./trrc-wells";
 import { headerFields, readLogHeader } from "./log-header";
 import type { BrainAdapters } from "../../brain/tool-kit";
+import { bulkSources } from "../bulk/store";
 
 const GIS = "https://gis.rrc.texas.gov/server/rest/services/rrc_public/RRC_Public_Viewer_Srvs/MapServer";
 const PAGE = 1000; // PostgREST returns at most 1,000 rows per request
@@ -58,7 +59,12 @@ function archivedIndex(): { bytes: Buffer; where: string } | null {
   return null;
 }
 
-export function liveAdapters(o: LiveOptions): Adapters & Pick<Required<BrainAdapters>, "wells" | "logHeader" | "surfaceElevation" | "scannedLog"> {
+/** The TRRC bulk store mirrored on this server (MINERALFLOW_BULK_DIR), or undefined when none is installed. */
+export function bulkStore(dir = process.env.MINERALFLOW_BULK_DIR): ReturnType<typeof bulkSources> | undefined {
+  return dir && existsSync(path.join(dir, "manifest.json")) ? bulkSources(dir) : undefined;
+}
+
+export function liveAdapters(o: LiveOptions): Adapters & Pick<Required<BrainAdapters>, "wells" | "logHeader" | "surfaceElevation" | "scannedLog"> & Pick<BrainAdapters, "bulk"> {
   const docsDir = path.join(o.outDir, "documents");
   mkdirSync(docsDir, { recursive: true });
   const log = o.log ?? (() => {});
@@ -153,6 +159,7 @@ export function liveAdapters(o: LiveOptions): Adapters & Pick<Required<BrainAdap
       countyName: c => countyName(c),
     },
     surfaceElevation: (lat, lng) => epqsElevation(lat, lng),
+    bulk: bulkStore(),
     async scannedLog(row: UsgsLogRow) {
       const dir = await archive(row.archive);
       const entry = dir.entries.find(e => e.name.endsWith(`/${row.scanId}.pdf`));
