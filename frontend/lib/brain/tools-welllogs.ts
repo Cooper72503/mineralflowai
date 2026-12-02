@@ -101,7 +101,7 @@ const acquireWellLogs: ToolDef = {
       if (!plan.held) {
         results.push({ id: l.id, api10: l.api10, status: "not_held", format: l.format, description: l.description, interval: [l.topFt, l.bottomFt], logDate: l.logDate, routes: plan.routes, interpretation: plan.interpretation,
           dataRequest: { item: `${l.format === "las" ? "Original LAS file" : "Well-log image"} ${l.id} of API ${l.api10} (${l.description ?? "log"}, ${l.topFt ?? "?"}–${l.bottomFt ?? "?"} ft, run ${l.logDate ?? "date not listed"})`,
-            from: `TRRC imaged records (Oil & Gas Well Logs, a person must pass its CAPTCHA), Energy-Depot volume order, TRRC Central Records, or the operator${l.operator ? ` (${l.operator})` : ""}` } });
+            from: `TRRC imaged records (Oil & Gas Well Logs, a person must pass its CAPTCHA), Energy-Depot volume order, TRRC Central Records, or the well's current operator${l.operator ? ` (filed by ${l.operator})` : ""}` } });
         continue;
       }
       try {

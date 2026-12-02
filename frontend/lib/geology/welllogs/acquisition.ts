@@ -65,6 +65,7 @@ export function acquisitionPlan(log: CatalogLog, held: LibraryLogFile | null, va
     { channel: "energy_depot", automated: false, requires: CHANNELS.energy_depot.requires, how: `Order the Well Logs images for API ${api ? `${api.slice(2, 5)}-${api.slice(5)}` : "(unknown)"} (file ${log.id}) through Energy-Depot; import the delivered files with source energy_depot and the order number.` },
     { channel: "trrc_records_request", automated: false, requires: CHANNELS.trrc_records_request.requires, how: `Request a copy of well log file ${log.id} for API ${api} from TRRC Central Records.` },
   ];
-  if (log.operator) routes.push({ channel: "operator", automated: false, requires: CHANNELS.operator.requires, how: `Ask ${log.operator} for the original digital log (LAS or DLIS) and its header, run ${log.logDate ?? "date not listed"}.` });
+  routes.push({ channel: "operator", automated: false, requires: CHANNELS.operator.requires,
+    how: `Ask the well's current operator of record for the original digital log (LAS or DLIS) and its header, run ${log.logDate ?? "date not listed"}${log.operator ? `; TRRC lists ${log.operator} as the operator that filed it, which may since have changed` : ""}.` });
   return { log, held: null, status: "not_held", routes, interpretation };
 }
