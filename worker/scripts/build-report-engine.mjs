@@ -13,6 +13,9 @@ await build({entryPoints:[fileURLToPath(new URL('../../frontend/lib/trrc/portfol
 await build({entryPoints:[fileURLToPath(new URL('../../frontend/lib/trrc/title/process-job.ts',import.meta.url))],outfile:fileURLToPath(new URL('../dist/title-engine.mjs',import.meta.url)),bundle:true,platform:'node',format:'esm',target:'node22',logLevel:'info',
  external:['tesseract.js','pdfjs-dist','pdfjs-dist/*','pdf-parse','pdf-parse/*','@napi-rs/canvas'],
  banner:{js:"import {createRequire as __cr} from 'node:module'; const require=__cr(import.meta.url);"}});
+// TRRC well-log catalog refresh (new monthly Well Log Lists), run daily by the worker.
+await build({entryPoints:[fileURLToPath(new URL('../../frontend/lib/geology/welllogs/refresh.ts',import.meta.url))],outfile:fileURLToPath(new URL('../dist/welllog-engine.mjs',import.meta.url)),bundle:true,platform:'node',format:'esm',target:'node22',logLevel:'info',
+ banner:{js:"import {createRequire as __cr} from 'node:module'; const require=__cr(import.meta.url);"}});
 // The MineralFlow Brain (deep geological investigations). PDF and OCR readers stay external (worker runtime
 // dependencies); the archived USGS log index ships beside the bundle.
 await build({entryPoints:[fileURLToPath(new URL('../../frontend/lib/brain/job.ts',import.meta.url))],outfile:fileURLToPath(new URL('../dist/brain-engine.mjs',import.meta.url)),bundle:true,platform:'node',format:'esm',target:'node22',logLevel:'info',

@@ -326,6 +326,14 @@ async function main() {
   const snapshotEia = () => recordEiaSnapshot(supabase).then(p => { if (p) console.log(`[worker] recorded EIA price deck for ${p}`); }).catch(console.error);
   await snapshotEia();
   setInterval(snapshotEia, 6 * 60 * 60 * 1000);
+  // Keep the TRRC well-log catalog current: once a day, read any monthly Well Log List TRRC has
+  // published since the last refresh. Not awaited; a failure is logged and retried the next day.
+  const refreshWellLogs = () => import(new URL("../dist/welllog-engine.mjs", import.meta.url).href)
+    .then(m => m.refreshWellLogLists(supabase, { log: (s: string) => console.log(`[worker] ${s}`) }))
+    .then((r: { read: unknown[] }) => { if (r.read.length) console.log(`[worker] well-log catalog: ${r.read.length} new list(s) read`); })
+    .catch((e: unknown) => console.error("[worker] well-log catalog refresh failed:", e instanceof Error ? e.message : e));
+  setTimeout(refreshWellLogs, 5 * 60 * 1000);
+  setInterval(refreshWellLogs, 24 * 60 * 60 * 1000);
 
   // Graceful shutdown
   process.on("SIGTERM", async () => {

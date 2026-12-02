@@ -21,6 +21,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { gzipSync } from "node:zlib";
 import { listLinks, recordsOfSheet, type WellLogRecord } from "../lib/geology/welllogs/catalog";
+import { dbRowOf } from "../lib/geology/welllogs/refresh";
 import { readWorkbook } from "../lib/geology/welllogs/sheets";
 
 const PAGE = "https://www.rrc.texas.gov/oil-and-gas/research-and-statistics/obtaining-commission-records/oil-gas-well-records-gis-well-logs/";
@@ -109,13 +110,7 @@ async function upsert(records: (WellLogRecord & { listedIn: string[] })[], manif
   const { error: le } = await db.from("trrc_well_log_lists").upsert(manifest.lists.map(l => ({ month: l.month, url: l.url, bytes: l.bytes, sha256: l.sha256, records: l.records, skipped: l.skipped, error: l.error, catalog_built: manifest.built })), { onConflict: "url" });
   if (le) throw Error(`trrc_well_log_lists: ${le.message}`);
   for (let i = 0; i < records.length; i += 1000) {
-    const rows = records.slice(i, i + 1000).map(r => ({
-      id: r.id, api10: r.api10, district: r.district, county: r.county, county_code: r.countyCode, field_name: r.fieldName, field_number: r.fieldNumber, lease_number: r.leaseNumber, lease_name: r.leaseName,
-      well_number: r.wellNumber, operator: r.operator, operator_number: r.operatorNumber, permit_number: r.permitNumber, survey: r.survey, section: r.section, abstract: r.abstract, block: r.block,
-      oil_gas_code: r.oilGasCode, top_ft: r.topFt, bottom_ft: r.bottomFt, total_depth_ft: r.totalDepthFt, log_date: r.logDate, scan_date: r.scanDate, image_mb: r.imageMb, description: r.description,
-      type_code: r.typeCode, type_label: r.typeLabel, families: r.families, format: r.format, scales: r.scales, list_month: r.listing.month, listed_in: r.listedIn,
-      source_url: r.listing.sourceUrl, source_sha256: r.listing.sourceSha256, source_file: r.listing.file, source_sheet: r.listing.sheet, source_row: r.listing.row, catalog_built: manifest.built,
-    }));
+    const rows = records.slice(i, i + 1000).map(r => dbRowOf(r, r.listedIn, manifest.built));
     for (let attempt = 1; ; attempt++) {
       const { error } = await db.from("trrc_well_logs").upsert(rows, { onConflict: "id" });
       if (!error) break;
