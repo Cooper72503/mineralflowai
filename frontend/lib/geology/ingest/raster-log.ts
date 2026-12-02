@@ -715,7 +715,7 @@ export function lasText(o: { well: string; source: string; mnemonic: string; uni
  */
 export const RASTER_VALIDATION: { passed: Record<string, boolean>; summary: string } = {
   passed: {},
-  summary: "Not yet validated against scanned logs with matching digital curves; digitized values are not usable for interpretation.",
+  summary: "Validated on 2026-12-02 against 75 public scan/LAS pairs (Kansas Geological Survey, pre-registered criteria in docs/validation/raster-log-acceptance-criteria-2026-12-02.md): no curve family passed, so digitized values are not usable for interpretation.",
 };
 /**
  * The family a scale-box name identifies, from whole words only: a ratio such as "RXO/RT" (or "RxoRt" as OCR may
