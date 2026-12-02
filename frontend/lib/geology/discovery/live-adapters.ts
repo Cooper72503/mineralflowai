@@ -59,9 +59,17 @@ function archivedIndex(): { bytes: Buffer; where: string } | null {
   return null;
 }
 
-/** The TRRC bulk store mirrored on this server (MINERALFLOW_BULK_DIR), or undefined when none is installed. */
+/**
+ * The TRRC bulk store mirrored on this server (MINERALFLOW_BULK_DIR), or undefined when none is installed.
+ * One reader per directory for the whole process, so concurrent investigations share one bounded county cache
+ * instead of each holding its own (the worker has 1.6 GB of memory).
+ */
+const bulkReaders = new Map<string, ReturnType<typeof bulkSources>>();
 export function bulkStore(dir = process.env.MINERALFLOW_BULK_DIR): ReturnType<typeof bulkSources> | undefined {
-  return dir && existsSync(path.join(dir, "manifest.json")) ? bulkSources(dir) : undefined;
+  if (!dir || !existsSync(path.join(dir, "manifest.json"))) return undefined;
+  let r = bulkReaders.get(dir);
+  if (!r) { r = bulkSources(dir); bulkReaders.set(dir, r); }
+  return r;
 }
 
 export function liveAdapters(o: LiveOptions): Adapters & Pick<Required<BrainAdapters>, "wells" | "logHeader" | "surfaceElevation" | "scannedLog"> & Pick<BrainAdapters, "bulk"> {
