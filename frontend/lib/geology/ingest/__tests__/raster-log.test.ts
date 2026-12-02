@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { mkdirSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { clearRulings, curveFamily, depthMap, digitizeImage, digitizeScanBytes, digitizeTiff, fitDepth, gridKind, lasText, otsu, tesseractEngine, RASTER_VALIDATION, type OcrEngine } from "../raster-log";
+import { clearRulings, curveFamily, namedFamily, depthMap, digitizeImage, digitizeScanBytes, digitizeTiff, fitDepth, gridKind, lasText, otsu, tesseractEngine, RASTER_VALIDATION, type OcrEngine } from "../raster-log";
 import { parseLas } from "../las";
 import { bilevelTiff, syntheticLog } from "./raster-log-synthetic";
 
@@ -40,6 +40,16 @@ describe("raster-log pure parts", () => {
     clearRulings(g, 128, 200);
     expect(g.data[5 * W + 100]).toBe(255); expect(g.data[30 * W + 10]).toBe(255);
     expect(g.data[25 * W + 14]).toBe(0); expect(g.data[25 * W + 22]).toBe(0);
+  });
+
+  it("does not take a ratio curve's name for a resistivity curve (validation finding)", () => {
+    expect(namedFamily("RXO/RT")).toBe("other");
+    expect(namedFamily("RxoRt")).toBe("other");
+    expect(namedFamily("DT (usec/ft)")).toBe("sonic");
+    expect(namedFamily("DT us/ft")).toBe("sonic");
+    expect(namedFamily("Sonic Int")).toBe("sonic");
+    expect(namedFamily("ILD")).toBe("resistivity");
+    expect(namedFamily("Gamma Ray (GAPI)")).toBe("gamma_ray");
   });
 
   it("tells a uniform grid from a logarithmic one", () => {
