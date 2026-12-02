@@ -39,6 +39,34 @@ export interface BrainAdapters extends Adapters {
   bulk?: BulkSources;
   /** The full scanned log (PDF) from the USGS release, for curve digitization; null when it exceeds the server's size limit. */
   scannedLog?(row: UsgsLogRow): Promise<{ bytes: Uint8Array; sha256: string; name: string } | null>;
+  /** The statewide TRRC well-log catalog (monthly Well Log Lists). */
+  wellLogCatalog?: WellLogCatalogSource;
+  /** Well-log files MineralFlow holds (acquired from TRRC or another source, or attached by the requester), with provenance. */
+  logLibrary?: LogLibrary;
+}
+
+/** One imaged log in TRRC's catalog (see lib/geology/welllogs/catalog.ts for the full record). */
+export interface CatalogLog { id: string; api10: string | null; county: string | null; countyCode: string | null; district: string | null; fieldName: string | null; leaseNumber: string | null; leaseName: string | null; wellNumber: string | null; operator: string | null;
+  topFt: number | null; bottomFt: number | null; logDate: string | null; scanDate: string | null; imageMb: number | null; description: string | null; typeLabel: string | null; families: string[]; format: string;
+  listing: { month: string; sourceUrl: string; sourceSha256: string | null; sheet: string; row: number } }
+export interface WellLogCatalogSource {
+  /** Logs by well, field (name contains), county name or county code, and measurement family. At most `limit` rows. */
+  search(q: { api10s?: string[]; field?: string; county?: string; families?: string[]; formats?: string[]; limit?: number }): Promise<{ logs: CatalogLog[]; truncated: boolean; source: string }>;
+}
+
+/** A log file in MineralFlow's library: the bytes and where they came from. */
+export interface LibraryLogFile {
+  sha256: string; name: string; format: "las" | "tiff" | "pdf" | "other"; bytes: number; api10: string | null; catalogId: string | null;
+  /** How it was obtained: e.g. "trrc_imaged_records_manual", "energy_depot", "operator", "requester_upload", "kgs". */
+  sourceKind: string;
+  /** Human-readable provenance: who retrieved it, from where, when, and under what terms. */
+  provenance: string;
+}
+export interface LogLibrary {
+  /** Files held for these catalog ids or wells (public records, and the requester's own private files). */
+  find(q: { catalogIds?: string[]; api10s?: string[] }): Promise<LibraryLogFile[]>;
+  /** The file's bytes, checked against its SHA-256. */
+  read(sha256: string): Promise<{ file: LibraryLogFile; bytes: Uint8Array }>;
 }
 
 export interface KnownWell { api10: string; county: string; lat: number; lng: number; status: string; field: string; leases: { lease: string; district: string }[]; category?: string }
