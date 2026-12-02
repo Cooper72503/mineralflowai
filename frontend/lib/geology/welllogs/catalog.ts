@@ -134,15 +134,20 @@ const ALIASES: Record<string, Field> = Object.fromEntries(Object.entries({
 
 const str = (v: Cell): string | null => { if (v === null || v === undefined) return null; const s = (typeof v === "number" ? (Number.isInteger(v) ? String(v) : String(v)) : String(v)).trim(); return s ? s : null; };
 const numOf = (v: Cell): number | null => { if (typeof v === "number") return Number.isFinite(v) ? v : null; const s = str(v); if (!s) return null; const n = Number(s.replace(/,/g, "")); return Number.isFinite(n) ? n : null; };
-/** Excel serial day (1900 system) or a date string → YYYY-MM-DD. */
-function dateOf(v: Cell): string | null {
+/** A real calendar date between 1900 and 2100, else null (TRRC lists hold placeholders such as 0000-00-00). */
+const validDate = (y: string, m: string, d: string): string | null => {
+  const iso = `${y}-${m.padStart(2, "0")}-${d.padStart(2, "0")}`, t = Date.parse(`${iso}T00:00:00Z`);
+  return Number.isFinite(t) && +y >= 1900 && +y <= 2100 && new Date(t).toISOString().slice(0, 10) === iso ? iso : null;
+};
+/** Excel serial day (1900 system) or a date string → YYYY-MM-DD; null when it is not a real date. */
+export function dateOf(v: Cell): string | null {
   if (typeof v === "number" && v > 20000 && v < 80000) return new Date(Date.UTC(1899, 11, 30) + Math.round(v) * 864e5).toISOString().slice(0, 10);
   const s = str(v);
   if (!s) return null;
   let m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
-  if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+  if (m) return validDate(m[1], m[2], m[3]);
   m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);
-  if (m) { const y = m[3].length === 2 ? (Number(m[3]) > 50 ? `19${m[3]}` : `20${m[3]}`) : m[3]; return `${y}-${m[1].padStart(2, "0")}-${m[2].padStart(2, "0")}`; }
+  if (m) return validDate(m[3].length === 2 ? (Number(m[3]) > 50 ? `19${m[3]}` : `20${m[3]}`) : m[3], m[1], m[2]);
   return null;
 }
 /** TRRC lists give the 8-digit API (county + unique number); numeric cells lose the leading zero. */
