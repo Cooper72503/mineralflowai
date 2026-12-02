@@ -124,7 +124,7 @@ describe("bulk store reader", () => {
       const c = ctx();
       const r = await run(c, "get_completion_records", { api10: "4216500001" });
       expect(r.filings).toHaveLength(1);
-      expect(r.filings[0]).toMatchObject({ packetId: "8001", formType: "W-2", fieldNumber: "66373750", elevation: { ft: 3250, datum: "GL" }, totalDepthTvdFt: 5590, plugBackTvdFt: 5550, potentialTest: { oilBopd: 120, gasMcfd: 60, waterBwpd: 300, gor: 500 } });
+      expect(r.filings[0]).toMatchObject({ packetId: "9001", bulkPacketId: "8001", formType: "W-2", fieldNumber: "66373750", elevation: { ft: 3250, datum: "GL" }, totalDepthTvdFt: 5590, plugBackTvdFt: 5550, potentialTest: { oilBopd: 120, gasMcfd: 60, waterBwpd: 300, gor: 500 } });
       expect(r.filings[0].formationTops.map((t: { formation: string; tvdFt: number | null; encountered: boolean | null }) => [t.formation, t.tvdFt, t.encountered])).toEqual([["SAN ANDRES - HIGH FLOWS", 5400, true], ["GLORIETA", null, false]]);
       expect(r.filings[0].perforations.map((p: { fromFt: number; toFt: number }) => [p.fromFt, p.toFt])).toEqual([[5420, 5480], [5500, 5530]]);
       const e = c.ledger.evidence.get(r.filings[0].evidence)!;
