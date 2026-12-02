@@ -61,7 +61,7 @@ const digitizeScannedLog: ToolDef = {
       scan_id: str("USGS county_scan_id from find_scanned_logs, or empty when file_sha256 is given"),
       file_sha256: str("SHA-256 of a TIFF or PDF log image in the log library, or empty when scan_id is given"),
       page: int("Page counted from 1 (PDF page, or TIFF page/IFD), normally 1"),
-      track: int("1 = the track left of the depth column; 2, 3 = tracks right of it, left to right"),
+      track: int("1 = the track left of the depth column; 2, 3 = tracks right of it, left to right; 0 = find the track whose scale box names the curve (then track_span is chosen too)"),
       track_span: int("Number of adjacent tracks the curve's scale spans: 1, or 2 for a scale across tracks 2 and 3"),
       curve: str("Mnemonic of the curve to trace, e.g. GR, NEUT, DT, RES"),
       unit: str("Unit printed for the curve, e.g. GAPI, us/ft, ohm-m, cps"),
@@ -78,7 +78,7 @@ const digitizeScannedLog: ToolDef = {
   async run(i: Input, ctx) {
     const scanId = (i.scan_id ?? "").trim(), fileSha = (i.file_sha256 ?? "").trim().toLowerCase();
     if (!scanId === !fileSha) return err("Give exactly one of scan_id (a USGS scan) or file_sha256 (a log-library file); leave the other empty.");
-    if (i.track < 1 || i.track > 6 || i.track_span < 1 || i.track_span > 3) return err("track must be 1–6 and track_span 1–3.");
+    if (i.track < 0 || i.track > 6 || i.track_span < 1 || i.track_span > 3) return err("track must be 0–6 (0 = find it) and track_span 1–3.");
     if (fileSha) return runLibrary(i, fileSha, ctx);
     if (!ctx.adapters.scannedLog) return err("Scanned-log retrieval is not configured for this investigation.");
     const rows = await usgsRows(ctx);

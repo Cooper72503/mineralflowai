@@ -322,17 +322,24 @@ async function readClusters(img: GrayImage, clusters: Cluster[], rot: number, dp
   const short = (c: Cluster) => (rot ? c.x1 - c.x0 + 1 : c.y1 - c.y0 + 1);
   const up = Math.max(1, Math.min(4, Math.round(36 / Math.max(1, median(clusters.map(short))))));
   const patches = clusters.map(c => patch(img, c, rot, up, pad));
-  const gapY = 24, W = Math.max(...patches.map(p => p.width)) + 40, Hh = patches.reduce((s, p) => s + p.height + gapY, gapY);
-  const sheet = { width: W, height: Hh, data: new Uint8Array(W * Hh).fill(255) };
-  const slots: { y0: number; y1: number }[] = [];
-  let y = gapY;
-  for (const p of patches) { for (let r = 0; r < p.height; r++) sheet.data.set(p.data.subarray(r * p.width, (r + 1) * p.width), (y + r) * W + 20); slots.push({ y0: y, y1: y + p.height }); y += p.height + gapY; }
-  const words = await ocr.recognize(await toPng(sheet), "digits");
-  return slots.map(s => {
-    const ws = words.filter(w => { const cy = (w.y0 + w.y1) / 2; return cy >= s.y0 - gapY / 2 && cy < s.y1 + gapY / 2; }).sort((a, b) => a.x0 - b.x0);
-    const text = ws.map(w => w.text).join("").replace(/\D/g, "");
-    return { text, confidence: ws.length ? Math.min(...ws.map(w => w.confidence)) : 0 };
-  });
+  // Patches are stacked into sheets; a long log has hundreds of depth numbers, and the OCR engine refuses (and its
+  // worker dies on) images taller than 32,767 px, so each sheet stays under 30,000 px.
+  const gapY = 24, W = Math.max(...patches.map(p => p.width)) + 40, out: { text: string; confidence: number }[] = [];
+  for (let i = 0; i < patches.length;) {
+    let j = i, Hh = gapY;
+    while (j < patches.length && (j === i || Hh + patches[j].height + gapY <= 30000)) { Hh += patches[j].height + gapY; j++; }
+    const sheet = { width: W, height: Hh, data: new Uint8Array(W * Hh).fill(255) };
+    const slots: { y0: number; y1: number }[] = [];
+    let y = gapY;
+    for (const p of patches.slice(i, j)) { for (let r = 0; r < p.height; r++) sheet.data.set(p.data.subarray(r * p.width, (r + 1) * p.width), (y + r) * W + 20); slots.push({ y0: y, y1: y + p.height }); y += p.height + gapY; }
+    const words = await ocr.recognize(await toPng(sheet), "digits");
+    for (const s of slots) {
+      const ws = words.filter(w => { const cy = (w.y0 + w.y1) / 2; return cy >= s.y0 - gapY / 2 && cy < s.y1 + gapY / 2; }).sort((a, b) => a.x0 - b.x0);
+      out.push({ text: ws.map(w => w.text).join("").replace(/\D/g, ""), confidence: ws.length ? Math.min(...ws.map(w => w.confidence)) : 0 });
+    }
+    i = j;
+  }
+  return out;
 }
 
 interface Fit { a: number; b: number; inliers: number[]; rmsFt: number; maxFt: number }
@@ -708,7 +715,23 @@ export function lasText(o: { well: string; source: string; mnemonic: string; uni
  */
 export const RASTER_VALIDATION: { passed: Record<string, boolean>; summary: string } = {
   passed: {},
-  summary: "Not yet validated against scanned logs with matching digital curves; digitized values are not usable for interpretation.",
+  summary: "Validated on 2026-12-02 against 75 public scan/LAS pairs (Kansas Geological Survey, pre-registered criteria in docs/validation/raster-log-acceptance-criteria-2026-12-02.md): no curve family passed, so digitized values are not usable for interpretation.",
+};
+/**
+ * The family a scale-box name identifies, from whole words only: a ratio such as "RXO/RT" (or "RxoRt" as OCR may
+ * read it) names no measured curve, and a curve is named only by a word that is one of the family's names.
+ */
+const NAMES: Record<string, string[]> = {
+  gamma_ray: ["GR", "GAMMA", "GAPI", "SGR", "CGR"], sp: ["SP"], neutron: ["NEU", "NEUT", "NEUTRON", "NPHI", "CNL", "NPOR", "CNPOR", "NPHS", "CNLS", "TNPH"],
+  sonic: ["DT", "DTC", "DELT", "SONIC", "AC", "ACOUSTIC"], resistivity: ["ILD", "ILM", "RILD", "RILM", "LLD", "LLS", "RT", "SFL", "RES", "RESISTIVITY", "INDUCTION", "AT90", "AT60", "HDRS", "HMRS", "LL3", "LL8", "RLA5", "M2R9"],
+};
+export const namedFamily = (label: string): string => {
+  // Units are not names: drop parentheses and unit forms with a slash before looking for a ratio.
+  const bare = label.toUpperCase().replace(/\([^)]*\)/g, " ").replace(/\b(U|MICRO)?(SEC|S)\s*\/\s*(FT|F|M)\b|\bG\s*\/\s*(CC|C3|CM3)\b|\b(V|M3)\s*\/\s*(V|M3)\b|\bOHM\s*-?\s*M\d?\s*\/\s*M\b/g, " ");
+  if (/\/|RATIO/.test(bare)) return "other";
+  const words = bare.split(/[^A-Z0-9]+/).filter(Boolean);
+  const fams = Object.entries(NAMES).filter(([, ns]) => words.some(w => ns.includes(w))).map(([f]) => f);
+  return fams.length === 1 ? fams[0] : "other";
 };
 export const curveFamily = (mnemonic: string, unit: string): string => {
   const m = `${mnemonic} ${unit}`.toUpperCase();
@@ -770,7 +793,7 @@ export async function digitizeImage(img: GrayImage, o: DigitizeOptions): Promise
       if (ts.length !== sp || fam === "other") continue;
       const sr = await readScale(img, dpi, ts[0].x0, ts[ts.length - 1].x1, sec.y0, o.ocr);
       tried.push(`track ${t}${sp > 1 ? `–${t + sp - 1}` : ""}: ${sr?.label ? `"${sr.label}"` : "no curve name read"}`);
-      if (sr?.label && curveFamily(sr.label, "") === fam) { o = { ...o, track: t, trackSpan: sp }; span = sp; pre = sr; break; }
+      if (sr?.label && namedFamily(sr.label) === fam) { o = { ...o, track: t, trackSpan: sp }; span = sp; pre = sr; break; }
     }
     if (!o.track) {
       add("track_found", false, `no scale box above a track names a ${fam.replace("_", " ")} curve (${tried.join("; ") || "no tracks"}); give the track`);
@@ -791,7 +814,7 @@ export async function digitizeImage(img: GrayImage, o: DigitizeOptions): Promise
   let scaleRead: DigitizeResult["scaleRead"] = null;
   if (!scale) {
     scaleRead = pre ?? await readScale(img, dpi, x0, x1, sec.y0, o.ocr);
-    const named = scaleRead?.label ? curveFamily(scaleRead.label, "") : "other";
+    const named = scaleRead?.label ? namedFamily(scaleRead.label) : "other";
     if (named !== "other" && fam !== "other") add("scale_box_names_curve", named === fam, `the scale box above the track names "${scaleRead!.label}" (${named.replace("_", " ")})${named === fam ? "" : `, not a ${fam.replace("_", " ")} curve — wrong track?`}`, named !== fam);
     if (scaleRead && scaleRead.left !== null && scaleRead.right !== null && scaleRead.left !== scaleRead.right) {
       const ambiguous = /candidate pairs/.test(scaleRead.detail);
