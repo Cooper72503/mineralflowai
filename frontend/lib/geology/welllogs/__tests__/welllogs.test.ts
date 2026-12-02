@@ -3,6 +3,7 @@ import path from "node:path";
 import { crc32, deflateRawSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { api10Of, dateOf, fileFormat, headerOf, listLinks, logFamilies, monthKey, petrophysicalUse, recordsOfSheet } from "../catalog";
+import { catalogIdCandidates, planImport, sniffFormat } from "../import";
 import { readWorkbook, rkValue } from "../sheets";
 
 const fx = (n: string) => readFileSync(path.join(__dirname, "fixtures", n));
@@ -94,5 +95,28 @@ describe("normalization", () => {
     expect(headerOf([["junk"], ["DOCSCAN_DT", "IMAGE_FILE", "DOC_DATE", "LEASE_NAME", "API_NO", "WLOG_TYPE", "SCALE_25"]])?.row).toBe(1);
     const links = listLinks(`<a href="/media/abc/oct.xlsx">October 2026</a><a href="/media/abc/oct.xlsx">October 2026</a><a href="/other">October 2026</a><a href="/media/q/notice.pdf">Notice</a>`);
     expect(links).toEqual([{ month: "2026-10", label: "October 2026", url: "https://www.rrc.texas.gov/media/abc/oct.xlsx" }]);
+  });
+});
+
+describe("importing a file into the log library", () => {
+  const LAS = (uwi: string) => Buffer.from(`~V\n VERS. 2.0 :\n WRAP. NO :\n~W\n STRT.FT 1 :\n STOP.FT 2 :\n STEP.FT 1 :\n NULL. -999.25 :\n UWI . ${uwi} :\n~C\n DEPT.FT :\n GR .GAPI :\n~A\n1 10\n2 11\n`, "latin1");
+  const tif = Buffer.from([0x49, 0x49, 42, 0, 8, 0, 0, 0]);
+  const base = { source: "trrc_imaged_records_manual" as const, detail: { retrievedOn: "2026-12-02" }, ownerId: null };
+  it("sniffs the format from the bytes and finds TRRC's file name inside a download name", () => {
+    expect(sniffFormat(tif, "x.pdf")).toBe("tiff");
+    expect(sniffFormat(Buffer.from("%PDF-1.4"), "x.tif")).toBe("pdf");
+    expect(sniffFormat(LAS("42-165-37711"), "x.txt")).toBe("las");
+    expect(catalogIdCandidates("dl/API_16537711__070a7684f2d17be2d65d98bd9fb263_1539913785.tif")).toContain("070a7684f2d17be2d65d98bd9fb263_1539913785.tif");
+  });
+  it("attributes a file only through the catalog, its LAS header or an explicit API, and refuses disagreement", () => {
+    const hit = { id: "070a7684f2d17be2d65d98bd9fb263_1539913785.tif", api10: "4216537711", format: "tiff" };
+    const ok = planImport({ ...base, name: "download.tif", bytes: tif }, hit);
+    expect(ok.row).toMatchObject({ api10: "4216537711", catalog_id: hit.id, format: "tiff", storage_path: expect.stringMatching(/^public\/[0-9a-f]{64}\.tif$/), source_kind: "trrc_imaged_records_manual" });
+    expect(planImport({ ...base, name: "unknown.tif", bytes: tif }, null)).toMatchObject({ ok: false, reason: expect.stringMatching(/cannot be established/) });
+    expect(planImport({ ...base, name: "unknown.tif", bytes: tif, api10: "42-165-37711" }, null).row?.api10).toBe("4216537711");
+    expect(planImport({ ...base, name: "a.las", bytes: LAS("42-165-37750") }, null).row).toMatchObject({ api10: "4216537750", catalog_id: null, format: "las" });
+    expect(planImport({ ...base, name: "a.las", bytes: LAS("42-165-37750") }, { ...hit, format: "las" })).toMatchObject({ ok: false, reason: expect.stringMatching(/disagrees/) });
+    expect(planImport({ ...base, ownerId: "11111111-1111-1111-1111-111111111111", name: "a.las", bytes: LAS("42-165-37750") }, null).row?.storage_path).toMatch(/^11111111-1111-1111-1111-111111111111\//);
+    expect(planImport({ ...base, name: "notes.txt", bytes: Buffer.from("hello") }, null).reason).toMatch(/not a LAS/);
   });
 });

@@ -116,7 +116,7 @@ function fakeDb(rows: Record<string, unknown>[], files: Record<string, Uint8Arra
   for (const m of ["select", "order", "limit", "in", "ilike", "eq", "overlaps", "or", "maybeSingle"]) builder[m] = (...a: unknown[]) => { calls.push([m, ...a]); return builder; };
   builder.then = (res: (v: unknown) => unknown) => res({ data: calls.some(c => c[0] === "maybeSingle") ? rows[0] ?? null : rows, error: null });
   const db = { from: (t: string) => { calls.push(["from", t]); return builder; },
-    storage: { from: () => ({ download: async (p: string) => files[p] ? { data: new Blob([files[p]]), error: null } : { data: null, error: { message: "not found" } } }) } };
+    storage: { from: () => ({ download: async (p: string) => files[p] ? { data: new Blob([new Uint8Array(files[p])]), error: null } : { data: null, error: { message: "not found" } } }) } };
   return { db: db as unknown as SupabaseClient, calls };
 }
 
