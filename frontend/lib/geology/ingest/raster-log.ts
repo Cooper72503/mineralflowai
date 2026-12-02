@@ -68,7 +68,7 @@ export interface DigitizeResult {
   section: SectionInfo | null;
   tracks: TrackInfo[];
   labels: DepthLabel[];
-  scaleRead: { left: number | null; right: number | null; log: boolean | null; confidence: number | null; text: string; detail: string } | null;
+  scaleRead: { left: number | null; right: number | null; log: boolean | null; confidence: number | null; text: string; detail: string; label?: string } | null;
   /** Resampled curve (depth ft, value or null). */
   curve: { depthFt: number; value: number | null }[];
   trace: { rows: number; traced: number; offScale: number; wraps: number; restarts: number; competingRows: number };
@@ -223,7 +223,19 @@ function layoutOf(img: GrayImage, T: number, dpi: number, sec: { y0: number; y1:
   }
   if (!best) return { depthCol: null, tracks: [], detail: "no ruling-free depth column between tracks" };
   const dl = lines[best.i], dr = lines[best.i + 1];
-  const left = lines.slice(0, best.i + 1), right = lines.slice(best.i + 1);
+  // An outer ruling that is thinner than the ruling inside it and off the grid spacing is a page margin or frame
+  // line, not the track edge (the track edge is the heavy line); drop it.
+  const trimOuter = (ls: Line[], fromLeft: boolean): Line[] => {
+    let a = ls.slice();
+    for (let k = 0; k < 2 && a.length >= 4; k++) {
+      const o = fromLeft ? a[0] : a[a.length - 1], n = fromLeft ? a[1] : a[a.length - 2], inner = fromLeft ? a.slice(1) : a.slice(0, -1);
+      const sp = median(inner.slice(1).map((l, i) => Math.abs(l.c - inner[i].c))), gap = Math.abs(n.c - o.c);
+      if (n.w >= o.w + 2 && Math.abs(gap - sp) > 0.25 * sp) { trimmed.push(Math.round(o.c)); a = fromLeft ? a.slice(1) : a.slice(0, -1); } else break;
+    }
+    return a;
+  };
+  const trimmed: number[] = [];
+  const left = trimOuter(lines.slice(0, best.i + 1), true), right = trimOuter(lines.slice(best.i + 1), false);
   const tracks: TrackInfo[] = [];
   const grid = (a: number, b: number) => lines.filter(l => l.c > a + 1 && l.c < b - 1).map(l => l.c);
   if (left.length >= 2 && dl.c - left[0].c > 0.8 * dpi) tracks.push({ index: 1, x0: left[0].c, x1: dl.c, gridLines: grid(left[0].c, dl.c) });
@@ -249,7 +261,7 @@ function layoutOf(img: GrayImage, T: number, dpi: number, sec: { y0: number; y1:
     bounds = bounds.filter((b, i) => i === 0 || b - bounds[i - 1] > 0.5 * dpi);
     for (let i = 0; i + 1 < bounds.length; i++) tracks.push({ index: i + 2, x0: bounds[i], x1: bounds[i + 1], gridLines: grid(bounds[i], bounds[i + 1]) });
   }
-  return { depthCol: { x0: dl.x1 + 1, x1: dr.x0 - 1 }, tracks, detail: `depth column ${dl.x1 + 1}–${dr.x0 - 1} px; ${tracks.length} track(s)` };
+  return { depthCol: { x0: dl.x1 + 1, x1: dr.x0 - 1 }, tracks, detail: `depth column ${dl.x1 + 1}–${dr.x0 - 1} px; ${tracks.length} track(s)${trimmed.length ? `; margin line(s) at ${trimmed.join(", ")} px left out` : ""}` };
 }
 
 // ── depth labels ──────────────────────────────────────────────────────────
@@ -357,10 +369,43 @@ function horizontalLines(img: GrayImage, T: number, x0: number, x1: number, y0: 
   return { lines: out, mask: isLine };
 }
 
-interface Calibration { fit: Fit | null; labels: DepthLabel[]; method: string; tiePoints: number; detail: string; step: number | null; monotonic: boolean; agree: number; gridFt: number | null; gridOk: boolean | null }
+/** Depth as a function of image row: the robust line, or (when it predicts tie points better) piecewise-linear through them. */
+export interface DepthMap { at(y: number): number; yAt(d: number): number; piecewise: boolean; residualFt: number; detail: string }
+
+/**
+ * Choose between the straight-line depth fit and piecewise-linear interpolation through the tie points, by
+ * leave-one-out error: each interior tie point is predicted from the line refitted without it, and from its two
+ * neighbours. Piecewise is used only when it predicts clearly better (paper stretch, a drifting recorder), and its
+ * reported residual is that leave-one-out error, not zero.
+ */
+export function depthMap(fit: Fit, ties: { y: number; v: number }[]): DepthMap {
+  const line: DepthMap = { at: y => fit.a + fit.b * y, yAt: d => (d - fit.a) / fit.b, piecewise: false, residualFt: fit.rmsFt, detail: "straight-line fit" };
+  const tp = [...ties].sort((p, q) => p.y - q.y).filter((p, i, a) => i === 0 || (p.y > a[i - 1].y && p.v > a[i - 1].v));
+  if (tp.length < 6) return line;
+  const rms = (xs: number[]) => Math.sqrt(xs.reduce((s, x) => s + x * x, 0) / xs.length);
+  const looLine = tp.slice(1, -1).map(p => { const q = tp.filter(x => x !== p), n = q.length, my = q.reduce((s, x) => s + x.y, 0) / n, mv = q.reduce((s, x) => s + x.v, 0) / n; let sxy = 0, sxx = 0; for (const x of q) { sxy += (x.y - my) * (x.v - mv); sxx += (x.y - my) ** 2; } const b = sxy / sxx; return p.v - (mv + b * (p.y - my)); });
+  const looPiece = tp.slice(1, -1).map((p, k) => { const a = tp[k], b = tp[k + 2]; return p.v - (a.v + ((b.v - a.v) * (p.y - a.y)) / (b.y - a.y)); });
+  const rL = rms(looLine), rP = rms(looPiece);
+  if (!(rP < 0.7 * rL && rL > 0.3)) return { ...line, detail: `straight-line fit (leave-one-out ${rL.toFixed(2)} ft; piecewise ${rP.toFixed(2)} ft is not better)` };
+  const seg = (y: number) => { let k = 0; while (k < tp.length - 2 && y > tp[k + 1].y) k++; return k; };
+  const at = (y: number) => {
+    if (y <= tp[0].y) return tp[0].v + fit.b * (y - tp[0].y);
+    if (y >= tp[tp.length - 1].y) return tp[tp.length - 1].v + fit.b * (y - tp[tp.length - 1].y);
+    const k = seg(y), a = tp[k], b = tp[k + 1]; return a.v + ((b.v - a.v) * (y - a.y)) / (b.y - a.y);
+  };
+  const yAt = (d: number) => {
+    if (d <= tp[0].v) return tp[0].y + (d - tp[0].v) / fit.b;
+    if (d >= tp[tp.length - 1].v) return tp[tp.length - 1].y + (d - tp[tp.length - 1].v) / fit.b;
+    let k = 0; while (k < tp.length - 2 && d > tp[k + 1].v) k++;
+    const a = tp[k], b = tp[k + 1]; return a.y + ((d - a.v) * (b.y - a.y)) / (b.v - a.v);
+  };
+  return { at, yAt, piecewise: true, residualFt: rP, detail: `piecewise-linear through ${tp.length} tie points (leave-one-out ${rP.toFixed(2)} ft vs ${rL.toFixed(2)} ft for a straight line)` };
+}
+
+interface Calibration { map: DepthMap | null; fit: Fit | null; labels: DepthLabel[]; method: string; tiePoints: number; detail: string; step: number | null; monotonic: boolean; agree: number; gridFt: number | null; gridOk: boolean | null }
 
 async function calibrate(img: GrayImage, T: number, dpi: number, sec: { y0: number; y1: number }, lay: Layout, ocr: OcrEngine): Promise<Calibration> {
-  const none = (detail: string): Calibration => ({ fit: null, labels: [], method: "none", tiePoints: 0, detail, step: null, monotonic: false, agree: 0, gridFt: null, gridOk: null });
+  const none = (detail: string): Calibration => ({ map: null, fit: null, labels: [], method: "none", tiePoints: 0, detail, step: null, monotonic: false, agree: 0, gridFt: null, gridOk: null });
   if (!lay.depthCol) return none(lay.detail);
   const ext = Math.round(0.15 * dpi), clusters = labelClusters(img, T, dpi, lay.depthCol, Math.max(0, sec.y0 - ext), Math.min(img.height, sec.y1 + ext));
   if (clusters.length < 3) return none(`${clusters.length} text marks in the depth column`);
@@ -387,6 +432,7 @@ async function calibrate(img: GrayImage, T: number, dpi: number, sec: { y0: numb
   const step = diffs.length ? median(diffs.map(d => d)) : null;
   // Heavy grid line next to each label (adjacent track), at a consistent offset → tie points.
   const tr = lay.tracks.find(t => t.index === 2) ?? lay.tracks[0];
+  let fitPts = pts.map(p => ({ y: p.y, v: p.v }));
   let fit = fit0, method = `depth numbers read by OCR (${rot ? `turned ${rot > 0 ? "clockwise" : "anticlockwise"}` : "upright"}), label centres as tie points`;
   let gridFt: number | null = null, gridOk: boolean | null = null;
   if (tr) {
@@ -400,7 +446,7 @@ async function calibrate(img: GrayImage, T: number, dpi: number, sec: { y0: numb
     const offMed = median(ties.map(t => t.off)), mad = median(ties.map(t => Math.abs(t.off - offMed)));
     if (ties.length >= Math.max(3, 0.7 * inLabels.length) && mad <= 0.015 * dpi) {
       const f2 = fitDepth(ties.map(t => ({ y: t.y, v: t.v })), tolPx);
-      if (f2 && f2.inliers.length >= 0.8 * ties.length) { fit = f2; method = `depth numbers read by OCR, tied to the heavy grid line beside each number (offset ${(offMed / dpi).toFixed(2)} in, consistent within ${(mad / dpi).toFixed(3)} in)`; for (const t of ties) t.l.tieY = t.y; }
+      if (f2 && f2.inliers.length >= 0.8 * ties.length) { fit = f2; fitPts = ties.map(t => ({ y: t.y, v: t.v })); method = `depth numbers read by OCR, tied to the heavy grid line beside each number (offset ${(offMed / dpi).toFixed(2)} in, consistent within ${(mad / dpi).toFixed(3)} in)`; for (const t of ties) t.l.tieY = t.y; }
     }
     // Minor grid spacing vs the fit.
     const ys = lines.map(g => g.y), d = ys.slice(1).map((y, i) => y - ys[i]).filter(x => x > 2);
@@ -410,7 +456,9 @@ async function calibrate(img: GrayImage, T: number, dpi: number, sec: { y0: numb
       gridOk = nice !== undefined;
     }
   }
-  return { fit, labels, method, tiePoints: fit.inliers.length, detail: `${parsed} of ${clusters.length} depth marks read as numbers; ${fit0.inliers.length} agree`, step, monotonic, agree: fit0.inliers.length / Math.max(1, parsed), gridFt, gridOk };
+  const map = depthMap(fit, fit.inliers.map(i => fitPts[i]));
+  if (map.piecewise) method += `; ${map.detail}`;
+  return { map, fit, labels, method, tiePoints: fit.inliers.length, detail: `${parsed} of ${clusters.length} depth marks read as numbers; ${fit0.inliers.length} agree`, step, monotonic, agree: fit0.inliers.length / Math.max(1, parsed), gridFt, gridOk };
 }
 
 // ── scale ─────────────────────────────────────────────────────────────────
@@ -422,6 +470,9 @@ async function readScale(img: GrayImage, dpi: number, x0: number, x1: number, bo
   if (y1 - y0 < 10) return null;
   const crop = { width: xb - xa + 1, height: y1 - y0, data: new Uint8Array((xb - xa + 1) * (y1 - y0)) };
   for (let y = 0; y < crop.height; y++) crop.data.set(img.data.subarray((y0 + y) * img.width + xa, (y0 + y) * img.width + xb + 1), y * crop.width);
+  // Box borders and grid lines next to a number read as "1" or "|" (e.g. "|0" → "10"): whiten long rulings first.
+  clearRulings(crop, otsu(crop), dpi);
+  const at = (x: number, y: number) => (x >= xa && x <= xb && y >= y0 && y < y1 ? crop.data[(y - y0) * crop.width + x - xa] : 255);
   const up = dpi < 250 ? 2 : 1;
   const big = up === 1 ? crop : (() => { const w = crop.width * up, h = crop.height * up, d = new Uint8Array(w * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) d[y * w + x] = crop.data[Math.floor(y / up) * crop.width + Math.floor(x / up)]; return { width: w, height: h, data: d }; })();
   const words = (await ocr.recognize(await toPng(big), "text")).map(w => ({ ...w, x0: w.x0 / up + xa, x1: w.x1 / up + xa, y0: w.y0 / up + y0, y1: w.y1 / up + y0 }));
@@ -433,10 +484,10 @@ async function readScale(img: GrayImage, dpi: number, x0: number, x1: number, bo
   // A lone number at one edge (sparse OCR often drops a single glyph such as "0"): read the other edge of that printed line on its own.
   const probe = async (n: typeof nums[number], atX: number) => {
     const cy = (n.w.y0 + n.w.y1) / 2, hh = Math.max(n.w.y1 - n.w.y0, 0.06 * dpi) * 0.9;
-    const ya = Math.max(0, Math.round(cy - hh)), yb = Math.min(img.height - 1, Math.round(cy + hh));
-    const xa2 = Math.max(0, Math.round(atX - 0.1 * span)), xb2 = Math.min(img.width - 1, Math.round(atX + 0.1 * span));
+    const ya = Math.max(y0, Math.round(cy - hh)), yb = Math.min(y1 - 1, Math.round(cy + hh));
+    const xa2 = Math.max(xa, Math.round(atX - 0.1 * span)), xb2 = Math.min(xb, Math.round(atX + 0.1 * span));
     const w = xb2 - xa2 + 1, h = yb - ya + 1, u = Math.max(1, Math.round(48 / h)), pw = w * u + 40, ph = h * u + 40, d = new Uint8Array(pw * ph).fill(255);
-    for (let y = 0; y < h * u; y++) for (let x = 0; x < w * u; x++) d[(y + 20) * pw + x + 20] = img.data[(ya + Math.floor(y / u)) * img.width + xa2 + Math.floor(x / u)];
+    for (let y = 0; y < h * u; y++) for (let x = 0; x < w * u; x++) d[(y + 20) * pw + x + 20] = at(xa2 + Math.floor(x / u), ya + Math.floor(y / u));
     const ws = await ocr.recognize(await toPng({ width: pw, height: ph, data: d }), "line");
     return ws.filter(q => /\d/.test(q.text)).map(q => ({ w: { ...q, x0: xa2 + (q.x0 - 20) / u, x1: xa2 + (q.x1 - 20) / u, y0: ya + (q.y0 - 20) / u, y1: ya + (q.y1 - 20) / u }, v: Number(q.text.replace(/[^\d.-]/g, "")) })).filter(q => Number.isFinite(q.v));
   };
@@ -457,7 +508,46 @@ async function readScale(img: GrayImage, dpi: number, x0: number, x1: number, bo
     const cv = (xs: number[]) => { const m = xs.reduce((s, x) => s + x, 0) / xs.length; return Math.sqrt(xs.reduce((s, x) => s + (x - m) ** 2, 0) / xs.length) / Math.abs(m || 1); };
     log = cv(r) < 0.05 && Math.abs(r[0] - 1) > 0.5 ? true : cv(d) < 0.05 ? false : null;
   }
-  return { left: pair.l.v, right: pair.r.v, log, confidence: Math.min(pair.l.w.confidence, pair.r.w.confidence), text, detail: `${pair.l.w.text} at the left edge and ${pair.r.w.text} at the right edge of the scale box${pairs > 1 ? `; ${pairs} candidate pairs (more than one scale printed)` : ""}${row.length >= 3 ? `; printed line: ${row.join(" ")}` : ""}` };
+  // Words between the two end numbers on their printed line: the curve's name (identification only, never a value).
+  const pl = pair.l, pr = pair.r, cy = (pl.w.y0 + pl.w.y1 + pr.w.y0 + pr.w.y1) / 4;
+  const label = words.filter(w => !/\d/.test(w.text) && w.x0 >= pl.w.x1 - 2 && w.x1 <= pr.w.x0 + 2 && Math.abs((w.y0 + w.y1) / 2 - cy) <= 0.08 * dpi).map(w => w.text).join(" ");
+  // Confirm each end number on its own: a tight, cleaned, enlarged crop read as one line of digits.
+  const verify = async (n: typeof nums[number]) => {
+    const p = Math.round(0.03 * dpi);
+    let xa2 = Math.max(xa, Math.round(n.w.x0) - p), xb2 = Math.min(xb, Math.round(n.w.x1) + p), ya = Math.max(y0, Math.round(n.w.y0) - p), yb = Math.min(y1 - 1, Math.round(n.w.y1) + p);
+    // Tighten to the glyphs: the longest band of rows holding ink, then the columns holding ink in it (drops specks
+    // left by dotted rulings), so the digits can be enlarged to a size the OCR reads reliably.
+    const T2 = 128, inkRow = (y: number) => { for (let x = xa2; x <= xb2; x++) if (at(x, y) < T2) return true; return false; };
+    let bs = -1, be = -1;
+    for (let y = ya, s0 = -1; y <= yb + 1; y++) { const ink = y <= yb && inkRow(y); if (ink && s0 < 0) s0 = y; else if (!ink && s0 >= 0) { if (y - s0 > be - bs) { bs = s0; be = y; } s0 = -1; } }
+    if (bs >= 0) {
+      let cx0 = xb2, cx1 = xa2; for (let y = bs; y < be; y++) for (let x = xa2; x <= xb2; x++) if (at(x, y) < T2) { cx0 = Math.min(cx0, x); cx1 = Math.max(cx1, x); }
+      const q = Math.max(2, Math.round(0.01 * dpi)); ya = Math.max(y0, bs - q); yb = Math.min(y1 - 1, be - 1 + q); xa2 = Math.max(xa, cx0 - q); xb2 = Math.min(xb, cx1 + q);
+    }
+    const w = xb2 - xa2 + 1, h = yb - ya + 1, u = Math.max(1, Math.min(6, Math.round(40 / Math.max(4, be - bs)))), pw = w * u + 60, ph = h * u + 60, d = new Uint8Array(pw * ph).fill(255);
+    for (let y = 0; y < h * u; y++) for (let x = 0; x < w * u; x++) d[(y + 30) * pw + x + 30] = at(xa2 + Math.floor(x / u), ya + Math.floor(y / u));
+    const png = await toPng({ width: pw, height: ph, data: d });
+    let ws = (await ocr.recognize(png, "line")).filter(q => /\d/.test(q.text));
+    if (!ws.length) ws = (await ocr.recognize(png, "digits")).filter(q => /\d/.test(q.text)); // a lone digit is often dropped in line mode
+    const v = ws.length === 1 ? Number(ws[0].text.replace(/[^\d.-]/g, "")) : NaN;
+    return { same: v === n.v, confidence: ws.length === 1 ? ws[0].confidence : 0, text: ws.map(q => q.text).join(" ") };
+  };
+  const [vl, vr] = [await verify(pl), await verify(pr)];
+  const confidence = vl.same && vr.same ? Math.max(Math.min(pl.w.confidence, pr.w.confidence), Math.min(vl.confidence, vr.confidence)) : 0;
+  const check = vl.same && vr.same ? `each confirmed on its own (confidence ${Math.round(vl.confidence)}, ${Math.round(vr.confidence)})` : `re-reading each number on its own gave "${vl.text}" and "${vr.text}", which does not confirm the pair`;
+  return { left: pl.v, right: pr.v, log, confidence, text, label, detail: `${pl.w.text} at the left edge and ${pr.w.text} at the right edge of the scale box, ${check}${label ? `; named "${label}"` : ""}${pairs > 1 ? `; ${pairs} candidate pairs (more than one scale printed)` : ""}${row.length >= 3 ? `; printed line: ${row.join(" ")}` : ""}` };
+}
+
+/**
+ * Whiten rulings in a header crop so OCR sees only glyphs: horizontal dark runs of at least 0.3 in and vertical dark
+ * runs of at least 0.17 in (taller than printed digits). In place.
+ */
+export function clearRulings(g: GrayImage, T: number, dpi: number) {
+  const { width: W, height: H, data } = g, hMin = Math.round(0.3 * dpi), vMin = Math.round(0.17 * dpi);
+  const kill = new Uint8Array(W * H);
+  for (let y = 0; y < H; y++) { let s = -1; for (let x = 0; x <= W; x++) { const d = x < W && data[y * W + x] < T; if (d && s < 0) s = x; else if (!d && s >= 0) { if (x - s >= hMin) kill.fill(1, y * W + s, y * W + x); s = -1; } } }
+  for (let x = 0; x < W; x++) { let s = -1; for (let y = 0; y <= H; y++) { const d = y < H && data[y * W + x] < T; if (d && s < 0) s = y; else if (!d && s >= 0) { if (y - s >= vMin) for (let k = s; k < y; k++) kill[k * W + x] = 1; s = -1; } } }
+  for (let i = 0; i < data.length; i++) if (kill[i]) data[i] = 255;
 }
 
 /** Is the vertical grid of a span uniform (linear) or logarithmic? */
@@ -633,7 +723,8 @@ export const curveFamily = (mnemonic: string, unit: string): string => {
 // ── main ──────────────────────────────────────────────────────────────────
 
 export async function digitizeImage(img: GrayImage, o: DigitizeOptions): Promise<DigitizeResult> {
-  const dpi = o.dpi, T = otsu(img), stepFt = o.stepFt ?? 0.5, span = Math.max(1, o.trackSpan ?? 1);
+  const dpi = o.dpi, T = otsu(img), stepFt = o.stepFt ?? 0.5;
+  let span = Math.max(1, o.trackSpan ?? 1);
   const qc: QcCheck[] = [];
   const add = (check: string, passed: boolean, detail: string, blocking = true) => qc.push({ check, passed, detail, blocking });
   const st = straighten(img, T, dpi);
@@ -645,7 +736,7 @@ export async function digitizeImage(img: GrayImage, o: DigitizeOptions): Promise
     const lay = layoutOf(img, T, dpi, s);
     const c = await calibrate(img, T, dpi, s, lay, o.ocr);
     const ok = !!c.fit && c.fit.inliers.length >= 4;
-    sections.push({ index: i + 1, y0: s.y0, y1: s.y1, depthTopFt: c.fit ? c.fit.a + c.fit.b * s.y0 : null, depthBaseFt: c.fit ? c.fit.a + c.fit.b * s.y1 : null, pxPerFt: c.fit ? 1 / c.fit.b : null, labels: c.fit?.inliers.length ?? 0, calibrated: ok, detail: `${lay.detail}; ${c.detail}` });
+    sections.push({ index: i + 1, y0: s.y0, y1: s.y1, depthTopFt: c.map ? c.map.at(s.y0) : null, depthBaseFt: c.map ? c.map.at(s.y1) : null, pxPerFt: c.fit ? 1 / c.fit.b : null, labels: c.fit?.inliers.length ?? 0, calibrated: ok, detail: `${lay.detail}; ${c.detail}` });
     cal.push({ cal: c, lay, sec: s });
   }
   const covers = (s: SectionInfo) => !o.depthWindow || (s.depthTopFt !== null && s.depthBaseFt !== null && Math.min(s.depthBaseFt, o.depthWindow.baseFt) - Math.max(s.depthTopFt, o.depthWindow.topFt) > 0);
@@ -659,21 +750,39 @@ export async function digitizeImage(img: GrayImage, o: DigitizeOptions): Promise
   if (pickIdx < 0 || pickIdx >= sections.length) return base(`no calibrated section${o.depthWindow ? ` covering ${o.depthWindow.topFt}–${o.depthWindow.baseFt} ft` : ""}: ${sections.map(s => `#${s.index} ${s.detail}`).join(" | ")}`);
   const { cal: c, lay, sec } = cal[pickIdx];
   const section = sections[pickIdx];
-  const fit = c.fit;
+  const fit = c.fit, dm = c.map;
   add("log_body_found", true, `section ${section.index} of ${sections.length}: rows ${sec.y0}–${sec.y1}; ${lay.detail}`);
   // Depth QC.
   add("depth_labels_read", !!fit && fit.inliers.length >= 4 && c.agree >= 0.6, `${c.detail} (${Math.round(c.agree * 100)}% agreement; need ≥4 labels and ≥60%)`);
   add("depth_labels_monotonic", c.monotonic && !!fit, c.monotonic ? `agreeing labels increase downward${c.step ? `, median step ${c.step} ft` : ""}` : "agreeing labels do not increase steadily with depth");
-  add("depth_fit_residual", !!fit && fit.rmsFt <= 2 && fit.maxFt <= 5, fit ? `rms ${fit.rmsFt.toFixed(2)} ft, max ${fit.maxFt.toFixed(2)} ft over ${fit.inliers.length} tie points (limits 2 ft rms, 5 ft max)` : "no fit");
+  add("depth_fit_residual", !!fit && !!dm && dm.residualFt <= 2 && fit.maxFt <= 5, fit && dm ? `${dm.piecewise ? `piecewise, leave-one-out rms ${dm.residualFt.toFixed(2)} ft (straight line: rms ${fit.rmsFt.toFixed(2)} ft` : `rms ${fit.rmsFt.toFixed(2)} ft`}, max ${fit.maxFt.toFixed(2)} ft${dm.piecewise ? ")" : ""} over ${fit.inliers.length} tie points (limits 2 ft rms, 5 ft max)` : "no fit");
   if (c.gridOk !== null) add("grid_depth_agreement", c.gridOk, `minor grid spacing ${c.gridFt!.toFixed(2)} ft by the depth fit${c.gridOk ? " (a standard interval)" : " — not a standard interval; the depth fit or line detection is suspect"}`);
   else add("grid_depth_agreement", true, "too few horizontal grid lines to compare (not blocking)", false);
   if (fit) { const inPer100 = (100 / fit.b) / dpi; add("depth_scale_plausible", true, `${inPer100.toFixed(2)} in per 100 ft at ${dpi} dpi (informational)`, false); }
-  // Track and span.
+  // Track and span: as asked, or (track 0) the track whose scale box names the curve's family. The header text is
+  // used only to identify the track, never as a value.
+  const fam = curveFamily(o.mnemonic, o.unit);
+  let pre: DigitizeResult["scaleRead"] = null;
+  if (!o.track) {
+    const tried: string[] = [];
+    for (const [t, sp] of [[1, 1], [2, 2], [2, 1], [3, 1], [4, 1]] as const) {
+      const ts = lay.tracks.filter(k => k.index >= t && k.index < t + sp);
+      if (ts.length !== sp || fam === "other") continue;
+      const sr = await readScale(img, dpi, ts[0].x0, ts[ts.length - 1].x1, sec.y0, o.ocr);
+      tried.push(`track ${t}${sp > 1 ? `–${t + sp - 1}` : ""}: ${sr?.label ? `"${sr.label}"` : "no curve name read"}`);
+      if (sr?.label && curveFamily(sr.label, "") === fam) { o = { ...o, track: t, trackSpan: sp }; span = sp; pre = sr; break; }
+    }
+    if (!o.track) {
+      add("track_found", false, `no scale box above a track names a ${fam.replace("_", " ")} curve (${tried.join("; ") || "no tracks"}); give the track`);
+      return finish(o, qc, fit ? { method: c.method, residualFt: dm ? dm.residualFt : fit.rmsFt, tiePoints: c.tiePoints } : null, stepFt, [], { sections, section, tracks: lay.tracks, labels: c.labels, scaleRead: null, trace: { rows: 0, traced: 0, offScale: 0, wraps: 0, restarts: 0, competingRows: 0 } });
+    }
+    add("track_identified", true, `track ${o.track}${span > 1 ? `–${o.track + span - 1}` : ""}: its scale box names "${pre!.label}" (informational)`, false);
+  }
   const first = lay.tracks.find(t => t.index === o.track);
   const spanTracks = first ? lay.tracks.filter(t => t.index >= o.track && t.index < o.track + span) : [];
   if (!first || spanTracks.length !== span) {
     add("track_found", false, `track ${o.track}${span > 1 ? `–${o.track + span - 1}` : ""} not found; detected ${lay.tracks.map(t => `#${t.index} ${Math.round(t.x0)}–${Math.round(t.x1)} px`).join(", ") || "none"}`);
-    return finish(o, qc, fit ? { method: c.method, residualFt: fit.rmsFt, tiePoints: c.tiePoints } : null, stepFt, [], { sections, section, tracks: lay.tracks, labels: c.labels, scaleRead: null, trace: { rows: 0, traced: 0, offScale: 0, wraps: 0, restarts: 0, competingRows: 0 } });
+    return finish(o, qc, fit ? { method: c.method, residualFt: dm ? dm.residualFt : fit.rmsFt, tiePoints: c.tiePoints } : null, stepFt, [], { sections, section, tracks: lay.tracks, labels: c.labels, scaleRead: null, trace: { rows: 0, traced: 0, offScale: 0, wraps: 0, restarts: 0, competingRows: 0 } });
   }
   const x0 = spanTracks[0].x0, x1 = spanTracks[spanTracks.length - 1].x1;
   add("track_found", true, `span ${Math.round(x0)}–${Math.round(x1)} px (${((x1 - x0) / dpi).toFixed(2)} in)`);
@@ -681,7 +790,9 @@ export async function digitizeImage(img: GrayImage, o: DigitizeOptions): Promise
   let scale: ScaleInput | null = o.scale ?? null;
   let scaleRead: DigitizeResult["scaleRead"] = null;
   if (!scale) {
-    scaleRead = await readScale(img, dpi, x0, x1, sec.y0, o.ocr);
+    scaleRead = pre ?? await readScale(img, dpi, x0, x1, sec.y0, o.ocr);
+    const named = scaleRead?.label ? curveFamily(scaleRead.label, "") : "other";
+    if (named !== "other" && fam !== "other") add("scale_box_names_curve", named === fam, `the scale box above the track names "${scaleRead!.label}" (${named.replace("_", " ")})${named === fam ? "" : `, not a ${fam.replace("_", " ")} curve — wrong track?`}`, named !== fam);
     if (scaleRead && scaleRead.left !== null && scaleRead.right !== null && scaleRead.left !== scaleRead.right) {
       const ambiguous = /candidate pairs/.test(scaleRead.detail);
       const conf = scaleRead.confidence ?? 0;
@@ -699,8 +810,8 @@ export async function digitizeImage(img: GrayImage, o: DigitizeOptions): Promise
   }
   // Trace.
   let ty0 = sec.y0, ty1 = sec.y1;
-  if (fit && o.depthWindow) { ty0 = Math.max(sec.y0, Math.floor((o.depthWindow.topFt - fit.a) / fit.b)); ty1 = Math.min(sec.y1, Math.ceil((o.depthWindow.baseFt - fit.a) / fit.b)); }
-  if (ty1 - ty0 < 10) { add("curve_traced", false, "depth window holds no rows of this section"); return finish(o, qc, fit ? { method: c.method, residualFt: fit.rmsFt, tiePoints: c.tiePoints } : null, stepFt, [], { sections, section, tracks: lay.tracks, labels: c.labels, scaleRead, trace: { rows: 0, traced: 0, offScale: 0, wraps: 0, restarts: 0, competingRows: 0 } }); }
+  if (dm && o.depthWindow) { ty0 = Math.max(sec.y0, Math.floor(dm.yAt(o.depthWindow.topFt))); ty1 = Math.min(sec.y1, Math.ceil(dm.yAt(o.depthWindow.baseFt))); }
+  if (ty1 - ty0 < 10) { add("curve_traced", false, "depth window holds no rows of this section"); return finish(o, qc, fit ? { method: c.method, residualFt: dm ? dm.residualFt : fit.rmsFt, tiePoints: c.tiePoints } : null, stepFt, [], { sections, section, tracks: lay.tracks, labels: c.labels, scaleRead, trace: { rows: 0, traced: 0, offScale: 0, wraps: 0, restarts: 0, competingRows: 0 } }); }
   const tr = traceTrack(img, T, dpi, x0, x1, gridLines, ty0, ty1);
   const rowsN = ty1 - ty0, gridRows = tr.hmask.reduce((s, v) => s + v, 0);
   const width = x1 - x0, edge = 0.012 * width + tr.stroke;
@@ -723,11 +834,11 @@ export async function digitizeImage(img: GrayImage, o: DigitizeOptions): Promise
   add("off_scale_and_wrap", off <= 0.2 * Math.max(1, traced), `${off} row(s) at the track edge or inside a wrap-around (left unread; limit 20% of traced rows), ${wraps} wrap-around(s)`);
   // Values.
   const rows: { d: number; v: number | null }[] = [];
-  if (fit && scale) {
-    const d0 = Math.ceil((fit.a + fit.b * ty0) / stepFt) * stepFt, d1 = Math.floor((fit.a + fit.b * (ty1 - 1)) / stepFt) * stepFt;
+  if (fit && dm && scale) {
+    const d0 = Math.ceil(dm.at(ty0) / stepFt) * stepFt, d1 = Math.floor(dm.at(ty1 - 1) / stepFt) * stepFt;
     const maxGap = Math.max(2, Math.round(1 / fit.b)); // at most ~1 ft of untraced rows bridged
     for (let d = d0; d <= d1 + 1e-9; d += stepFt) {
-      const y = (d - fit.a) / fit.b - ty0, i = Math.floor(y);
+      const y = dm.yAt(d) - ty0, i = Math.floor(y);
       let v: number | null = null;
       // nearest traced rows above and below
       let lo = i, hi = i + 1;
@@ -742,7 +853,7 @@ export async function digitizeImage(img: GrayImage, o: DigitizeOptions): Promise
   }
   const resolution = fit ? `${(1 / fit.b).toFixed(2)} px per ft vertically; ${(width / 100).toFixed(1)} px per 1% of track width` : "";
   if (fit) add("resolution", 1 / fit.b >= 1, `${resolution}${1 / fit.b < 1 ? " — coarser than 1 px per ft" : ""}`, false);
-  return finish(o, qc, fit ? { method: c.method, residualFt: fit.rmsFt, tiePoints: c.tiePoints } : null, stepFt, rows, { sections, section, tracks: lay.tracks, labels: c.labels, scaleRead, trace: { rows: rowsN, traced, offScale: off, wraps, restarts: tr.restarts, competingRows: tr.competingRows } }, scale);
+  return finish(o, qc, fit ? { method: c.method, residualFt: dm ? dm.residualFt : fit.rmsFt, tiePoints: c.tiePoints } : null, stepFt, rows, { sections, section, tracks: lay.tracks, labels: c.labels, scaleRead, trace: { rows: rowsN, traced, offScale: off, wraps, restarts: tr.restarts, competingRows: tr.competingRows } }, scale);
 }
 
 function finish(o: DigitizeOptions, qc: QcCheck[], depth: { method: string; residualFt: number; tiePoints: number } | null, stepFt: number, rows: { d: number; v: number | null }[], rest: Omit<DigitizeResult, "evidence" | "curve">, scale?: ScaleInput | null): DigitizeResult {

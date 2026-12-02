@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { mkdirSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { curveFamily, digitizeImage, digitizeScanBytes, digitizeTiff, fitDepth, gridKind, lasText, otsu, tesseractEngine, RASTER_VALIDATION, type OcrEngine } from "../raster-log";
+import { clearRulings, curveFamily, depthMap, digitizeImage, digitizeScanBytes, digitizeTiff, fitDepth, gridKind, lasText, otsu, tesseractEngine, RASTER_VALIDATION, type OcrEngine } from "../raster-log";
 import { parseLas } from "../las";
 import { bilevelTiff, syntheticLog } from "./raster-log-synthetic";
 
@@ -15,6 +15,31 @@ describe("raster-log pure parts", () => {
     expect(f.b).toBeCloseTo(1, 9);
     expect(f.a).toBeCloseTo(3900, 6);
     expect(f.rmsFt).toBeLessThan(1e-9);
+  });
+
+  it("uses piecewise depth only when it predicts tie points better than a straight line", () => {
+    // Paper stretched 4% below row 3000: one straight line misplaces depths by several feet.
+    const yOf = (d: number) => (d <= 4300 ? (d - 4000) * 10 : 3000 + (d - 4300) * 10.4);
+    const ties = Array.from({ length: 13 }, (_, i) => 4000 + i * 50).map(v => ({ y: yOf(v), v }));
+    const line = fitDepth(ties, 50)!;
+    const m = depthMap(line, ties);
+    expect(m.piecewise).toBe(true);
+    expect(m.residualFt).toBeLessThan(0.4); // leave-one-out: only the knee point is mispredicted (by 1 ft)
+    for (const d of [4025, 4310, 4555]) { expect(Math.abs(m.at(yOf(d)) - d)).toBeLessThan(0.05); expect(Math.abs(m.yAt(d) - yOf(d))).toBeLessThan(0.5); }
+    // A straight scan with reading noise keeps the line.
+    const noisy = Array.from({ length: 13 }, (_, i) => ({ y: i * 500 + (i % 2 ? 3 : -3), v: 4000 + i * 50 }));
+    const m2 = depthMap(fitDepth(noisy, 50)!, noisy);
+    expect(m2.piecewise).toBe(false);
+  });
+
+  it("clears box borders and grid lines from a header crop but keeps digits", () => {
+    const W = 200, H = 60, g = { width: W, height: H, data: new Uint8Array(W * H).fill(255) };
+    for (let x = 0; x < W; x++) { g.data[5 * W + x] = 0; g.data[50 * W + x] = 0; }            // box top and bottom
+    for (let y = 5; y <= 50; y++) g.data[y * W + 10] = 0;                                      // box side (45 px)
+    for (let y = 20; y < 34; y++) { g.data[y * W + 14] = 0; g.data[y * W + 22] = 0; }          // a "0" beside it (14 px)
+    clearRulings(g, 128, 200);
+    expect(g.data[5 * W + 100]).toBe(255); expect(g.data[30 * W + 10]).toBe(255);
+    expect(g.data[25 * W + 14]).toBe(0); expect(g.data[25 * W + 22]).toBe(0);
   });
 
   it("tells a uniform grid from a logarithmic one", () => {
