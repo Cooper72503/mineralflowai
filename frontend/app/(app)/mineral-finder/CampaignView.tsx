@@ -55,6 +55,12 @@ export default function CampaignView({ id }: { id: string }) {
   }, [apiFetch, id]);
 
   if (!row) return <div className={styles.page}><div className={styles.root}>{error ? <div role="alert" className={styles.error}>{error}</div> : <p>Loading the campaign…</p>}</div></div>;
+  return <CampaignBody row={row} error={error} />;
+}
+
+export type CampaignRowView = Row;
+/** The campaign as loaded: progress, stage summaries and the ranked candidates. */
+export function CampaignBody({ row, error }: { row: Row; error?: string | null }) {
   const [label, cls] = CAMPAIGN_STATUS[row.status] ?? [row.status, b.grey];
   const at = PHASES.indexOf(row.phase), finished = row.status === "complete";
   const step = (i: number) => finished || at > i ? c.done : at === i && row.status !== "failed" ? c.active : "";
