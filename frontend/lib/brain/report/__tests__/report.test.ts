@@ -24,6 +24,24 @@ describe("report model from every evidence type", () => {
     expect(p.metrics[1]).toMatchObject({ label: "Assessment", value: "Partial" });
   });
 
+  it("shows a CO2 screen with the EOR results, without completing the recovery assessment on its own", () => {
+    const inv = partialInvestigation();
+    const criteria = [{ criterion: "Oil gravity", status: "meets", detail: "32 degAPI; criterion > 25 °API" }, { criterion: "Oil viscosity at reservoir conditions", status: "undetermined", detail: "Reservoir-condition oil viscosity — not documented." },
+      { criterion: "Oil saturation in the target", status: "undetermined", detail: "not documented" }, { criterion: "Depth", status: "meets", detail: "5000 ft; criterion > 2,500 ft" }];
+    (inv.result.ledger.evidence as unknown[]).push({ id: "E900", tool: "co2_eor_screening", kind: "calculated", summary: "CO2 screening: undetermined", source: { label: "MineralFlow EOR engine (documented CO2-miscible screening criteria)" }, scope: { level: "well", subject: "CO2 EOR screening" },
+      data: { status: "calculated", quantity: "CO2 miscible-flood screening", value: { overall: "undetermined", criteria }, unit: "screen", equation: "each documented property against the published criterion", method: "Preliminary screening", inputs: [], flags: ["Screening identifies candidates only; it does not establish recoverable oil."], regionalInputs: true } });
+    const p = buildReport(inv);
+    const co2 = p.engineering.find(x => x.tool === "co2_eor_screening")!;
+    expect(co2).toMatchObject({ group: "eor", classificationLabel: "Screening", status: "calculated", title: "CO2 miscible-flood screening" });
+    expect(SECTION_GROUPS.recovery).toContain(co2.group);
+    expect(co2.result).toBe("Undetermined against the published CO2-miscible criteria (2 of 4 met)");
+    expect(co2.table!.rows.map(r => r[0])).toEqual(criteria.map(c => c.criterion));
+    expect(co2.flags.join(" ")).toMatch(/regional values, not measurements/);
+    const rec = p.assessment.components.find(c => c.key === "recovery")!;
+    expect(rec.status).toBe("partial");
+    expect(rec.detail).toMatch(/CO2 screening only, no recoverable volume/);
+  });
+
   it("reads petrophysics: one interval and one log panel per evaluation", () => {
     expect(m.petro).toHaveLength(2);
     const pay = m.petro[0];

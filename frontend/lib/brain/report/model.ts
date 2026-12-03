@@ -320,7 +320,8 @@ export function buildReport(inv: InvestigationInput): ReportModel {
   const hcFluid = hcIntervals.filter(h => !h.fluidEvidence.startsWith("None cited"));
   const oilTests = testRows.filter(t => (t.oil ?? 0) > 0);
   const vol = inGroups(["volumetrics", "legacy_oip"]), volCalc = vol.filter(x => x.status === "calculated"), sizing = inGroups(["acreage", "thickness"]).filter(x => x.status === "calculated");
-  const recov = inGroups(["recovery", "eor"]), recovCalc = recov.filter(x => x.status === "calculated"), depl = inGroups(["depletion"]).filter(x => x.status === "calculated");
+  // A CO2 screen identifies candidates only and estimates no recoverable volume: it never completes the recovery assessment on its own.
+  const recov = inGroups(["recovery", "eor"]), recovCalc = recov.filter(x => x.status === "calculated" && x.tool !== "co2_eor_screening"), depl = inGroups(["depletion"]).filter(x => x.status === "calculated");
   const econ = inGroups(["economics", "sensitivity"]), econCalc = econ.filter(x => x.status === "calculated");
   const C = (key: string, name: string, status: AssessmentComponent["status"], detail: string, refs: string[]): AssessmentComponent => ({ key, name, status, detail, refs: [...new Set(refs.filter(Boolean))].slice(0, 12) });
   const components: AssessmentComponent[] = [
@@ -353,7 +354,7 @@ export function buildReport(inv: InvestigationInput): ReportModel {
       : vol.length || sizing.length ? C("volumes", "Volumes in place", "partial", vol.length ? `Volumetric calculation stopped: ${vol[0].stop?.reason ?? "inputs missing"}` : "Area or net pay calculated; oil in place not calculated.", [...vol, ...sizing].map(x => x.ref))
       : C("volumes", "Volumes in place", "not_completed", volumesNote ?? "Oil in place was not calculated.", []),
     recovCalc.length ? C("recovery", "Recovery", "completed", `${recovCalc.length} recovery or EOR result${recovCalc.length > 1 ? "s" : ""}.`, recovCalc.map(x => x.ref))
-      : recov.length || depl.length || fits.length ? C("recovery", "Recovery", "partial", [recov.length ? "recovery calculation stopped" : "", depl.length ? "historical recovery factor only" : "", fits.length ? "lease decline forecast only" : ""].filter(Boolean).join("; ") + ".", [...recov, ...depl].map(x => x.ref).concat(fits.map(e => e.id)))
+      : recov.length || depl.length || fits.length ? C("recovery", "Recovery", "partial", [recov.some(x => x.stop) ? "recovery calculation stopped" : "", recov.some(x => x.tool === "co2_eor_screening" && !x.stop) ? "CO2 screening only, no recoverable volume" : "", depl.length ? "historical recovery factor only" : "", fits.length ? "lease decline forecast only" : ""].filter(Boolean).join("; ") + ".", [...recov, ...depl].map(x => x.ref).concat(fits.map(e => e.id)))
       : C("recovery", "Recovery", "not_completed", "No recovery, EOR or decline calculation was made.", []),
     econCalc.some(x => x.group === "economics") ? C("economics", "Economic screening", "completed", `${econCalc.length} screening result${econCalc.length > 1 ? "s" : ""}.`, econCalc.map(x => x.ref))
       : econ.length ? C("economics", "Economic screening", "partial", econ.some(x => x.stop) ? "Economic calculation stopped for missing inputs." : "Sensitivity only.", econ.map(x => x.ref))

@@ -91,6 +91,15 @@ export function engineeringItems(ev: EvLike[]): EngineeringItem[] {
       const d = e.data as Calc<unknown> & { inputFlags?: string[] };
       out.push({ ref: e.id, tool: e.tool, group: "legacy_oip", groupLabel: GROUP_LABEL.volumetrics, title: "Oil in place (volumetric engine)", subject: e.scope.subject, classification: "in_place", classificationLabel: CLASSIFICATION_LABEL.in_place,
         ...fromCalc(d), flags: [...(d.status === "calculated" ? d.flags ?? [] : []), ...(d.inputFlags ?? [])], assumptions: [], applicability: [], table: null, series: [] });
+    } else if (e.tool === "co2_eor_screening" && isCalc(e.data)) {
+      // The CO2-miscible screen records its Calc directly, not as EngineeringEvidence; it belongs with the EOR results.
+      const d = e.data as Calc<{ overall: string; criteria: { criterion: string; status: string; detail: string }[] }> & { regionalInputs?: boolean };
+      const base = fromCalc(d), v = d.status === "calculated" ? d.value : null;
+      const verdict = (s: string) => (s === "meets" ? "Meets" : s === "fails" ? "Fails" : "Undetermined against");
+      out.push({ ref: e.id, tool: e.tool, group: "eor", groupLabel: GROUP_LABEL.eor, title: "CO2 miscible-flood screening", subject: e.scope.subject, classification: "screening", classificationLabel: CLASSIFICATION_LABEL.screening,
+        ...base, result: v ? `${verdict(v.overall)} the published CO2-miscible criteria (${v.criteria.filter(c => c.status === "meets").length} of ${v.criteria.length} met)` : null,
+        flags: [...base.flags, ...(d.regionalInputs ? ["One or more inputs are regional values, not measurements of this reservoir."] : [])], assumptions: [], applicability: [],
+        table: v ? { columns: ["Criterion", "Result", "Detail"], rows: v.criteria.map(c => [c.criterion, c.status, c.detail]) } : null, series: [] });
     }
   }
   const rank = (g: EngineeringItem["group"]) => (g === "legacy_oip" ? GROUP_ORDER.indexOf("volumetrics") : GROUP_ORDER.indexOf(g));
