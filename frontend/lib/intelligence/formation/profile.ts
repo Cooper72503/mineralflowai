@@ -93,12 +93,21 @@ function intervalOf(w: WellData, f: string): { topFt: number; bottomFt: number |
   return { topFt: top.depthFt, bottomFt: w.tdFt, bottomBasis: w.tdFt ? "total depth" : "unknown" };
 }
 
-/** Field-name reservoir → canonical formation ("SPRABERRY (TREND AREA)" → Spraberry), or null. */
+/**
+ * The formation a TRRC field name denotes, or null: its reservoir part when that names a unit ("PHANTOM (WOLFCAMP)"
+ * → Wolfcamp; "AMACKER-TIPPETT (WOLFCAMP 9800)" → Wolfcamp), else its core name when that does ("SPRABERRY (TREND
+ * AREA)" → Spraberry). Interpretive matches are not used.
+ */
 export function fieldFormation(fieldName: string | null | undefined): string | null {
   if (!fieldName) return null;
   const p = parseFieldName(fieldName);
-  const n = p.reservoir ? normaliseFormation(p.reservoir) : normaliseFormation(p.core);
-  return n.canonical && n.match !== "interpretive" ? n.canonical : null;
+  // A depth in the reservoir part ("WOLFCAMP 9800", "CANYON 7400") names a zone of the unit.
+  const undepthed = p.reservoir?.replace(/[\d,.]+\s*(FT\.?)?/g, " ").replace(/\s+/g, " ").trim() || null;
+  for (const part of [p.reservoir, undepthed, p.core]) {
+    const n = part ? normaliseFormation(part) : null;
+    if (n?.canonical && n.match !== "interpretive") return n.canonical;
+  }
+  return null;
 }
 const denotes = (fieldF: string | null, f: string) => !!fieldF && (fieldF === f || isWithin(fieldF, f));
 
