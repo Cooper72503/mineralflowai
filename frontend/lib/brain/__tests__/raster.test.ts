@@ -12,6 +12,9 @@ import { createHash } from "node:crypto";
 import type { BrainAdapters, LibraryLogFile, ToolContext } from "../tool-kit";
 import type { UsgsLogRow } from "../../geology/discovery/usgs-logs";
 import type { DigitizedCurveEvidence } from "../contracts";
+import { KNOWN_PRICES, newBudget } from "../inference/budget";
+import { PROMPT_VERSION } from "../../geology/ingest/log-vision/protocol";
+import type { LogVisionModel } from "../../geology/ingest/log-vision/types";
 
 async function scanPdf() {
   const s = syntheticLog({ dpi: 150, top: 4000, base: 4600, noise: 15 });
@@ -109,6 +112,31 @@ describe("digitize_scanned_log", () => {
     expect((await run({ ...base, scan_id: "", file_sha256: sha }, c)).content).toMatch(/LAS file/);
     expect((await run({ ...base, scan_id: "", file_sha256: "b".repeat(64) }, c)).content).toMatch(/do not match/);
   });
+
+  it("asks a configured vision model for the layout, records it in the evidence and charges the investigation's budget", async () => {
+    const budget = newBudget(5), shown: string[][] = [];
+    const model: LogVisionModel = { provider: "anthropic", id: "claude-opus-5-5", async propose(images) { shown.push(images.map(i => i.id)); return { json: { tracks: [], depth_column: [], depth_numbers: [], curves: [], shared_tracks: [], sections: [], changes: [], notes: "" }, usage: { inputTokens: 10_000, outputTokens: 2_000, cachedInputTokens: 0 }, model: "claude-opus-5-5", stop: "end" }; } };
+    const c = ctx();
+    c.adapters.logVision = { model, prices: KNOWN_PRICES["anthropic/claude-opus-5-5"], budget };
+    const out = await run({ ...base, track: 0 }, c);
+    expect(out.isError).toBeFalsy();
+    expect(shown).toEqual([["scale_box", "body", "overview"]]);
+    expect(budget.calls).toEqual([{ costUsd: 0.08, kind: "vision" }]);
+    const d = c.ledger.evidence.get(out.evidence[0])!.data as DigitizedCurveEvidence & { visualMetadata: { outcome: string; modelId: string; promptVersion: string; costUsd: number; rules: { rule: string; passed: boolean }[] } };
+    expect(d.visualMetadata).toMatchObject({ outcome: "refused", modelId: "claude-opus-5-5", promptVersion: PROMPT_VERSION, costUsd: 0.08 });
+    expect(d.visualMetadata.rules.find(r => r.rule === "H4")?.passed).toBe(false);
+    expect(d.usable).toBe(false);
+    expect(JSON.parse(out.content).visualMetadata).toMatchObject({ outcome: "refused", model: "anthropic/claude-opus-5-5" });
+    // The same scan again in this investigation: the proposal is reused, not paid for twice.
+    await run({ ...base, track: 0 }, c);
+    expect(shown).toHaveLength(1);
+    expect(budget.calls).toHaveLength(1);
+    // Scale supplied from evidence: the model is not asked.
+    const hdr = c.ledger.addEvidence({ tool: "retrieve_log_header", kind: "record", summary: "h", source: { label: "header OCR" }, scope: { level: "well", subject: "Test #1" }, units: {}, data: { ocrText: "GAMMA RAY API UNITS 0 150" } });
+    const ev = await run({ ...base, scale_source: "evidence", scale_left: 0, scale_right: 150, scale_evidence: hdr.id, scale_quote: "API UNITS 0 150" }, c);
+    expect((c.ledger.evidence.get(ev.evidence[0])!.data as { visualMetadata: unknown }).visualMetadata).toBeNull();
+    expect(shown).toHaveLength(1);
+  }, 180_000);
 
   it("refuses an unknown scan", async () => {
     const out = await run({ ...base, scan_id: "nope" }, ctx());

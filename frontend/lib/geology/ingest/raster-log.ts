@@ -29,6 +29,7 @@
 import type { DigitizedCurveEvidence } from "../../brain/contracts";
 import { pageGray, pageImage, type GrayImage } from "./raster-log-image";
 import { compressionName, decodeTiffGray, isTiff, tiffInfo } from "./tiff";
+import type { HybridRecord, VisionHook } from "./log-vision/types";
 
 // ── public types ──────────────────────────────────────────────────────────
 
@@ -55,6 +56,8 @@ export interface DigitizeOptions {
   /** Pixels per inch of the image as given (after any reduction). */
   dpi: number;
   ocr: OcrEngine;
+  /** Visual metadata from a multimodal model, verified by rules H1–H7 (log-vision/); used when the scale is read on the log. */
+  vision?: VisionHook | null;
 }
 
 export interface QcCheck { check: string; passed: boolean; detail: string; blocking: boolean }
@@ -72,6 +75,8 @@ export interface DigitizeResult {
   /** Resampled curve (depth ft, value or null). */
   curve: { depthFt: number; value: number | null }[];
   trace: { rows: number; traced: number; offScale: number; wraps: number; restarts: number; competingRows: number };
+  /** The visual metadata used or refused (model, prompt version, proposal, H-rule results, cost), when a vision model was asked. */
+  hybrid?: HybridRecord;
 }
 
 // ── image helpers ─────────────────────────────────────────────────────────
@@ -307,7 +312,7 @@ function patch(img: GrayImage, c: Cluster, rot: number, up: number, pad: number)
   return { width: w, height: h, data };
 }
 
-async function toPng(img: GrayImage): Promise<Buffer> {
+export async function toPng(img: GrayImage): Promise<Buffer> {
   const { createCanvas } = await import("@napi-rs/canvas");
   const c = createCanvas(img.width, img.height), g = c.getContext("2d");
   const id = g.createImageData(img.width, img.height);
@@ -470,20 +475,61 @@ async function calibrate(img: GrayImage, T: number, dpi: number, sec: { y0: numb
 
 // ── scale ─────────────────────────────────────────────────────────────────
 
-/** Numbers printed just above the span (the scale box): leftmost near the left edge, rightmost near the right edge. */
-async function readScale(img: GrayImage, dpi: number, x0: number, x1: number, bodyTop: number, ocr: OcrEngine) {
-  const y0 = Math.max(0, Math.round(bodyTop - 1.6 * dpi)), y1 = Math.min(img.height, Math.round(bodyTop + 0.05 * dpi));
-  const pad = 0.15 * (x1 - x0), xa = Math.max(0, Math.round(x0 - pad)), xb = Math.min(img.width - 1, Math.round(x1 + pad));
-  if (y1 - y0 < 10) return null;
+/** A crop of the image with long rulings whitened (see clearRulings), read through `at` in image coordinates. */
+export interface CleanCrop { at(x: number, y: number): number; xa: number; xb: number; y0: number; y1: number; crop: GrayImage }
+
+/** Copy rows [y0, y1) and columns [xa, xb] of the image and whiten the rulings in the copy. */
+export function cleanCrop(img: GrayImage, dpi: number, xa: number, xb: number, y0: number, y1: number): CleanCrop {
   const crop = { width: xb - xa + 1, height: y1 - y0, data: new Uint8Array((xb - xa + 1) * (y1 - y0)) };
   for (let y = 0; y < crop.height; y++) crop.data.set(img.data.subarray((y0 + y) * img.width + xa, (y0 + y) * img.width + xb + 1), y * crop.width);
   // Box borders and grid lines next to a number read as "1" or "|" (e.g. "|0" → "10"): whiten long rulings first.
   clearRulings(crop, otsu(crop), dpi);
   const at = (x: number, y: number) => (x >= xa && x <= xb && y >= y0 && y < y1 ? crop.data[(y - y0) * crop.width + x - xa] : 255);
+  return { at, xa, xb, y0, y1, crop };
+}
+
+/** Sparse OCR of the scale box above a span (1.6 in above the body top, the span widened by 15% each side), rulings whitened first. */
+export async function scaleBoxWords(img: GrayImage, dpi: number, x0: number, x1: number, bodyTop: number, ocr: OcrEngine): Promise<{ words: OcrWord[]; text: string; box: CleanCrop } | null> {
+  const y0 = Math.max(0, Math.round(bodyTop - 1.6 * dpi)), y1 = Math.min(img.height, Math.round(bodyTop + 0.05 * dpi));
+  const pad = 0.15 * (x1 - x0), xa = Math.max(0, Math.round(x0 - pad)), xb = Math.min(img.width - 1, Math.round(x1 + pad));
+  if (y1 - y0 < 10) return null;
+  const box = cleanCrop(img, dpi, xa, xb, y0, y1), crop = box.crop;
   const up = dpi < 250 ? 2 : 1;
   const big = up === 1 ? crop : (() => { const w = crop.width * up, h = crop.height * up, d = new Uint8Array(w * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) d[y * w + x] = crop.data[Math.floor(y / up) * crop.width + Math.floor(x / up)]; return { width: w, height: h, data: d }; })();
   const words = (await ocr.recognize(await toPng(big), "text")).map(w => ({ ...w, x0: w.x0 / up + xa, x1: w.x1 / up + xa, y0: w.y0 / up + y0, y1: w.y1 / up + y0 }));
-  const text = words.map(w => w.text).join(" ");
+  return { words, text: words.map(w => w.text).join(" "), box };
+}
+
+/**
+ * Read one printed number on its own: the box (padded by `pad` px) is tightened to its glyphs — the longest band of
+ * rows holding ink, then the columns holding ink in it (drops specks left by dotted rulings) — enlarged to a size the
+ * OCR reads reliably, and read as one line of digits (then as digits if line mode drops a lone glyph). The value is
+ * NaN unless exactly one word was read.
+ */
+export async function tightReread(c: CleanCrop, box: { x0: number; y0: number; x1: number; y1: number }, pad: number, dpi: number, ocr: OcrEngine): Promise<{ value: number; text: string; confidence: number }> {
+  const { at, xa, xb, y0, y1 } = c, p = Math.round(pad);
+  let xa2 = Math.max(xa, Math.round(box.x0) - p), xb2 = Math.min(xb, Math.round(box.x1) + p), ya = Math.max(y0, Math.round(box.y0) - p), yb = Math.min(y1 - 1, Math.round(box.y1) + p);
+  const T2 = 128, inkRow = (y: number) => { for (let x = xa2; x <= xb2; x++) if (at(x, y) < T2) return true; return false; };
+  let bs = -1, be = -1;
+  for (let y = ya, s0 = -1; y <= yb + 1; y++) { const ink = y <= yb && inkRow(y); if (ink && s0 < 0) s0 = y; else if (!ink && s0 >= 0) { if (y - s0 > be - bs) { bs = s0; be = y; } s0 = -1; } }
+  if (bs >= 0) {
+    let cx0 = xb2, cx1 = xa2; for (let y = bs; y < be; y++) for (let x = xa2; x <= xb2; x++) if (at(x, y) < T2) { cx0 = Math.min(cx0, x); cx1 = Math.max(cx1, x); }
+    const q = Math.max(2, Math.round(0.01 * dpi)); ya = Math.max(y0, bs - q); yb = Math.min(y1 - 1, be - 1 + q); xa2 = Math.max(xa, cx0 - q); xb2 = Math.min(xb, cx1 + q);
+  }
+  if (xb2 < xa2 || yb < ya) return { value: NaN, text: "", confidence: 0 };
+  const w = xb2 - xa2 + 1, h = yb - ya + 1, u = Math.max(1, Math.min(6, Math.round(40 / Math.max(4, be - bs)))), pw = w * u + 60, ph = h * u + 60, d = new Uint8Array(pw * ph).fill(255);
+  for (let y = 0; y < h * u; y++) for (let x = 0; x < w * u; x++) d[(y + 30) * pw + x + 30] = at(xa2 + Math.floor(x / u), ya + Math.floor(y / u));
+  const png = await toPng({ width: pw, height: ph, data: d });
+  let ws = (await ocr.recognize(png, "line")).filter(q => /\d/.test(q.text));
+  if (!ws.length) ws = (await ocr.recognize(png, "digits")).filter(q => /\d/.test(q.text)); // a lone digit is often dropped in line mode
+  return { value: ws.length === 1 ? Number(ws[0].text.replace(/[^\d.-]/g, "")) : NaN, text: ws.map(q => q.text).join(" "), confidence: ws.length === 1 ? ws[0].confidence : 0 };
+}
+
+/** Numbers printed just above the span (the scale box): leftmost near the left edge, rightmost near the right edge. */
+async function readScale(img: GrayImage, dpi: number, x0: number, x1: number, bodyTop: number, ocr: OcrEngine) {
+  const sb = await scaleBoxWords(img, dpi, x0, x1, bodyTop, ocr);
+  if (!sb) return null;
+  const { words, text } = sb, { at, xa, xb, y0, y1 } = sb.box;
   const nums = words.map(w => ({ w, v: Number(w.text.replace(/[,]/g, "").replace(/^[^\d.-]+|[^\d.]+$/g, "")) })).filter(n => /\d/.test(n.w.text) && Number.isFinite(n.v));
   const span = x1 - x0, tol = 0.12 * span;
   const near = (x: number) => nums.filter(n => Math.abs((n.w.x0 + n.w.x1) / 2 - x) <= tol || Math.abs(n.w.x0 - x) <= tol / 2 || Math.abs(n.w.x1 - x) <= tol / 2);
@@ -520,24 +566,8 @@ async function readScale(img: GrayImage, dpi: number, x0: number, x1: number, bo
   const label = words.filter(w => !/\d/.test(w.text) && w.x0 >= pl.w.x1 - 2 && w.x1 <= pr.w.x0 + 2 && Math.abs((w.y0 + w.y1) / 2 - cy) <= 0.08 * dpi).map(w => w.text).join(" ");
   // Confirm each end number on its own: a tight, cleaned, enlarged crop read as one line of digits.
   const verify = async (n: typeof nums[number]) => {
-    const p = Math.round(0.03 * dpi);
-    let xa2 = Math.max(xa, Math.round(n.w.x0) - p), xb2 = Math.min(xb, Math.round(n.w.x1) + p), ya = Math.max(y0, Math.round(n.w.y0) - p), yb = Math.min(y1 - 1, Math.round(n.w.y1) + p);
-    // Tighten to the glyphs: the longest band of rows holding ink, then the columns holding ink in it (drops specks
-    // left by dotted rulings), so the digits can be enlarged to a size the OCR reads reliably.
-    const T2 = 128, inkRow = (y: number) => { for (let x = xa2; x <= xb2; x++) if (at(x, y) < T2) return true; return false; };
-    let bs = -1, be = -1;
-    for (let y = ya, s0 = -1; y <= yb + 1; y++) { const ink = y <= yb && inkRow(y); if (ink && s0 < 0) s0 = y; else if (!ink && s0 >= 0) { if (y - s0 > be - bs) { bs = s0; be = y; } s0 = -1; } }
-    if (bs >= 0) {
-      let cx0 = xb2, cx1 = xa2; for (let y = bs; y < be; y++) for (let x = xa2; x <= xb2; x++) if (at(x, y) < T2) { cx0 = Math.min(cx0, x); cx1 = Math.max(cx1, x); }
-      const q = Math.max(2, Math.round(0.01 * dpi)); ya = Math.max(y0, bs - q); yb = Math.min(y1 - 1, be - 1 + q); xa2 = Math.max(xa, cx0 - q); xb2 = Math.min(xb, cx1 + q);
-    }
-    const w = xb2 - xa2 + 1, h = yb - ya + 1, u = Math.max(1, Math.min(6, Math.round(40 / Math.max(4, be - bs)))), pw = w * u + 60, ph = h * u + 60, d = new Uint8Array(pw * ph).fill(255);
-    for (let y = 0; y < h * u; y++) for (let x = 0; x < w * u; x++) d[(y + 30) * pw + x + 30] = at(xa2 + Math.floor(x / u), ya + Math.floor(y / u));
-    const png = await toPng({ width: pw, height: ph, data: d });
-    let ws = (await ocr.recognize(png, "line")).filter(q => /\d/.test(q.text));
-    if (!ws.length) ws = (await ocr.recognize(png, "digits")).filter(q => /\d/.test(q.text)); // a lone digit is often dropped in line mode
-    const v = ws.length === 1 ? Number(ws[0].text.replace(/[^\d.-]/g, "")) : NaN;
-    return { same: v === n.v, confidence: ws.length === 1 ? ws[0].confidence : 0, text: ws.map(q => q.text).join(" ") };
+    const r = await tightReread(sb.box, n.w, 0.03 * dpi, dpi, ocr);
+    return { same: r.value === n.v, confidence: r.confidence, text: r.text };
   };
   const [vl, vr] = [await verify(pl), await verify(pr)];
   const confidence = vl.same && vr.same ? Math.max(Math.min(pl.w.confidence, pr.w.confidence), Math.min(vl.confidence, vr.confidence)) : 0;
@@ -713,10 +743,21 @@ export function lasText(o: { well: string; source: string; mnemonic: string; uni
  * scans agreed with independently recorded or digitized LAS for the same wells within the stated
  * error; otherwise every digitization of that family is unusable for interpretation.
  */
-export const RASTER_VALIDATION: { passed: Record<string, boolean>; summary: string } = {
+export interface HybridAdmission { family: string; visionModelId: string; promptVersion: string }
+export const RASTER_VALIDATION: { passed: Record<string, boolean>; hybrid: HybridAdmission[]; summary: string; hybridSummary: string } = {
   passed: {},
+  /**
+   * Families admitted for digitization with visual metadata, each for one vision model id and prompt version only
+   * (docs/validation/raster-log-hybrid-protocol-2026-12-02.md: Kansas P1 and P2 in the hybrid arm, and the held-out
+   * Texas set). Admission is a code change made by a person after the decision rule is met.
+   */
+  hybrid: [],
   summary: "Validated on 2026-12-02 against 75 public scan/LAS pairs (Kansas Geological Survey, pre-registered criteria in docs/validation/raster-log-acceptance-criteria-2026-12-02.md): no curve family passed, so digitized values are not usable for interpretation.",
+  hybridSummary: "No curve family is admitted for digitization with visual metadata (protocol docs/validation/raster-log-hybrid-protocol-2026-12-02.md), so digitized values are not usable for interpretation.",
 };
+/** Is this family admitted for digitization with visual metadata from exactly this model and prompt version? */
+export const hybridAdmitted = (family: string, h: Pick<HybridRecord, "modelId" | "answeredBy" | "promptVersion">): boolean =>
+  (h.answeredBy === null || h.answeredBy === h.modelId) && RASTER_VALIDATION.hybrid.some(a => a.family === family && a.visionModelId === h.modelId && a.promptVersion === h.promptVersion);
 /**
  * The family a scale-box name identifies, from whole words only: a ratio such as "RXO/RT" (or "RxoRt" as OCR may
  * read it) names no measured curve, and a curve is named only by a word that is one of the family's names.
@@ -725,10 +766,13 @@ const NAMES: Record<string, string[]> = {
   gamma_ray: ["GR", "GAMMA", "GAPI", "SGR", "CGR"], sp: ["SP"], neutron: ["NEU", "NEUT", "NEUTRON", "NPHI", "CNL", "NPOR", "CNPOR", "NPHS", "CNLS", "TNPH"],
   sonic: ["DT", "DTC", "DELT", "SONIC", "AC", "ACOUSTIC"], resistivity: ["ILD", "ILM", "RILD", "RILM", "LLD", "LLS", "RT", "SFL", "RES", "RESISTIVITY", "INDUCTION", "AT90", "AT60", "HDRS", "HMRS", "LL3", "LL8", "RLA5", "M2R9"],
 };
+// Units are not names: drop parentheses and unit forms with a slash before looking for a ratio.
+const bareLabel = (label: string) => label.toUpperCase().replace(/\([^)]*\)/g, " ").replace(/\b(U|MICRO)?(SEC|S)\s*\/\s*(FT|F|M)\b|\bG\s*\/\s*(CC|C3|CM3)\b|\b(V|M3)\s*\/\s*(V|M3)\b|\bOHM\s*-?\s*M\d?\s*\/\s*M\b/g, " ");
+/** Does a scale-box label name a ratio of two curves (e.g. "RXO/RT", or "RxoRt" as OCR may read it)? */
+export const namesRatio = (label: string): boolean => { const bare = bareLabel(label); return /\/|RATIO/.test(bare) || /\bRXO\s*RT\b/.test(bare); };
 export const namedFamily = (label: string): string => {
-  // Units are not names: drop parentheses and unit forms with a slash before looking for a ratio.
-  const bare = label.toUpperCase().replace(/\([^)]*\)/g, " ").replace(/\b(U|MICRO)?(SEC|S)\s*\/\s*(FT|F|M)\b|\bG\s*\/\s*(CC|C3|CM3)\b|\b(V|M3)\s*\/\s*(V|M3)\b|\bOHM\s*-?\s*M\d?\s*\/\s*M\b/g, " ");
-  if (/\/|RATIO/.test(bare)) return "other";
+  const bare = bareLabel(label);
+  if (namesRatio(label)) return "other";
   const words = bare.split(/[^A-Z0-9]+/).filter(Boolean);
   const fams = Object.entries(NAMES).filter(([, ns]) => words.some(w => ns.includes(w))).map(([f]) => f);
   return fams.length === 1 ? fams[0] : "other";
@@ -736,7 +780,7 @@ export const namedFamily = (label: string): string => {
 export const curveFamily = (mnemonic: string, unit: string): string => {
   const m = `${mnemonic} ${unit}`.toUpperCase();
   if (/\bGR\b|GAMMA|GAPI|RA-?EQ/.test(m)) return "gamma_ray";
-  if (/NEU|NPHI|CNL|GNT|NCNT/.test(m)) return "neutron";
+  if (/NEU|NPHI|NPOR|TNPH|NPHS|CNL|GNT|NCNT/.test(m)) return "neutron";
   if (/\bDT\b|SONIC|AC\b|US\/F|USEC/.test(m)) return "sonic";
   if (/RES|ILD|ILM|LLD|LLS|RT\b|SN\b|LN\b|OHM/.test(m)) return "resistivity";
   if (/\bSP\b|MV\b/.test(m)) return "sp";
@@ -782,9 +826,28 @@ export async function digitizeImage(img: GrayImage, o: DigitizeOptions): Promise
   if (c.gridOk !== null) add("grid_depth_agreement", c.gridOk, `minor grid spacing ${c.gridFt!.toFixed(2)} ft by the depth fit${c.gridOk ? " (a standard interval)" : " — not a standard interval; the depth fit or line detection is suspect"}`);
   else add("grid_depth_agreement", true, "too few horizontal grid lines to compare (not blocking)", false);
   if (fit) { const inPer100 = (100 / fit.b) / dpi; add("depth_scale_plausible", true, `${inPer100.toFixed(2)} in per 100 ft at ${dpi} dpi (informational)`, false); }
+  const fam = curveFamily(o.mnemonic, o.unit);
+  const depthOut = fit ? { method: c.method, residualFt: dm ? dm.residualFt : fit.rmsFt, tiePoints: c.tiePoints } : null;
+  const noTrace = { rows: 0, traced: 0, offScale: 0, wraps: 0, restarts: 0, competingRows: 0 };
+  // Visual metadata (docs/validation/raster-log-hybrid-protocol-2026-12-02.md): a multimodal model proposes the
+  // layout; the extraction uses only what rules H1–H7 confirm from the pixels (track from the rulings, scale numbers
+  // re-read by OCR, curve name in the OCR text). A refused proposal refuses the curve. Without a model, or over the
+  // investigation's budget, the log is read as before.
+  let hybrid: HybridRecord | undefined, hybridRows: [number, number] | null = null;
+  if (o.vision && !o.scale && fit && dm) {
+    const rows: [number, number] = o.depthWindow ? [Math.max(sec.y0, Math.floor(dm.yAt(o.depthWindow.topFt))), Math.min(sec.y1, Math.ceil(dm.yAt(o.depthWindow.baseFt)))] : [sec.y0, sec.y1];
+    const out = await o.vision.resolve({ img, dpi, section: { index: section.index, y0: sec.y0, y1: sec.y1 }, rulings: sec.lines.map(l => l.c), tracks: lay.tracks, depthCol: lay.depthCol, labels: c.labels,
+      depthAt: dm.at, ftPerPx: fit.b, tieTolPx: Math.max(3, 0.06 * dpi), family: fam, mnemonic: o.mnemonic, unit: o.unit, track: o.track, trackSpan: span, rows, ocr: o.ocr });
+    if (out.kind === "unavailable") add("visual_metadata", true, `not used: ${out.reason}; the log is read without it (informational)`, false);
+    else {
+      hybrid = out.record;
+      qc.push(...out.checks);
+      if (out.kind === "refused") return finish(o, qc, depthOut, stepFt, [], { sections, section, tracks: lay.tracks, labels: c.labels, scaleRead: null, trace: noTrace, hybrid });
+      o = { ...o, track: out.track, trackSpan: out.span, scale: out.scale }; span = out.span; hybridRows = out.rows;
+    }
+  }
   // Track and span: as asked, or (track 0) the track whose scale box names the curve's family. The header text is
   // used only to identify the track, never as a value.
-  const fam = curveFamily(o.mnemonic, o.unit);
   let pre: DigitizeResult["scaleRead"] = null;
   if (!o.track) {
     const tried: string[] = [];
@@ -805,7 +868,7 @@ export async function digitizeImage(img: GrayImage, o: DigitizeOptions): Promise
   const spanTracks = first ? lay.tracks.filter(t => t.index >= o.track && t.index < o.track + span) : [];
   if (!first || spanTracks.length !== span) {
     add("track_found", false, `track ${o.track}${span > 1 ? `–${o.track + span - 1}` : ""} not found; detected ${lay.tracks.map(t => `#${t.index} ${Math.round(t.x0)}–${Math.round(t.x1)} px`).join(", ") || "none"}`);
-    return finish(o, qc, fit ? { method: c.method, residualFt: dm ? dm.residualFt : fit.rmsFt, tiePoints: c.tiePoints } : null, stepFt, [], { sections, section, tracks: lay.tracks, labels: c.labels, scaleRead: null, trace: { rows: 0, traced: 0, offScale: 0, wraps: 0, restarts: 0, competingRows: 0 } });
+    return finish(o, qc, depthOut, stepFt, [], { sections, section, tracks: lay.tracks, labels: c.labels, scaleRead: null, trace: noTrace, hybrid });
   }
   const x0 = spanTracks[0].x0, x1 = spanTracks[spanTracks.length - 1].x1;
   add("track_found", true, `span ${Math.round(x0)}–${Math.round(x1)} px (${((x1 - x0) / dpi).toFixed(2)} in)`);
@@ -815,13 +878,19 @@ export async function digitizeImage(img: GrayImage, o: DigitizeOptions): Promise
   if (!scale) {
     scaleRead = pre ?? await readScale(img, dpi, x0, x1, sec.y0, o.ocr);
     const named = scaleRead?.label ? namedFamily(scaleRead.label) : "other";
-    if (named !== "other" && fam !== "other") add("scale_box_names_curve", named === fam, `the scale box above the track names "${scaleRead!.label}" (${named.replace("_", " ")})${named === fam ? "" : `, not a ${fam.replace("_", " ")} curve — wrong track?`}`, named !== fam);
+    // A scale printed for a ratio of two curves (e.g. RXO/RT) is not this curve's scale (finding of the hybrid Kansas run).
+    if (scaleRead?.label && fam !== "other" && namesRatio(scaleRead.label)) add("scale_box_names_curve", false, `the scale box above the track names "${scaleRead.label}", a ratio of two curves, not a ${fam.replace("_", " ")} curve — its scale is not this curve's`);
+    else if (named !== "other" && fam !== "other") add("scale_box_names_curve", named === fam, `the scale box above the track names "${scaleRead!.label}" (${named.replace("_", " ")})${named === fam ? "" : `, not a ${fam.replace("_", " ")} curve — wrong track?`}`, named !== fam);
     if (scaleRead && scaleRead.left !== null && scaleRead.right !== null && scaleRead.left !== scaleRead.right) {
       const ambiguous = /candidate pairs/.test(scaleRead.detail);
       const conf = scaleRead.confidence ?? 0;
       add("scale_read", conf >= 80 && !ambiguous, `read on the log: ${scaleRead.left} to ${scaleRead.right} (OCR confidence ${Math.round(conf)}; need ≥80${ambiguous ? "; more than one scale printed — supply the scale with evidence" : ""}); ${scaleRead.detail}`);
       scale = { left: scaleRead.left, right: scaleRead.right, log: scaleRead.log ?? false, source: "read on the log (OCR of the scale box)", confidence: conf };
     } else add("scale_read", false, `no scale on the log could be read (${scaleRead?.detail ?? "no scale box above the track"}); supply the scale with evidence`);
+  } else if (hybrid) {
+    // The OCR re-read of a printed number keeps the confidence floor of a scale read on the log.
+    const conf = scale.confidence ?? 0;
+    add("scale_read", conf >= 80, `${scale.left} to ${scale.right} ${o.unit}${scale.log ? " (logarithmic)" : ""} — ${scale.source} (OCR confidence ${Math.round(conf)}; need ≥80)`);
   } else add("scale_read", true, `from evidence: ${scale.left} to ${scale.right} ${o.unit}${scale.log ? " (logarithmic)" : ""} — ${scale.source}`);
   const gridLines = spanTracks.flatMap(t => [...t.gridLines, t.x1]).filter(g => g > x0 + 1 && g < x1 - 1);
   const gk = gridKind(gridLines, x0, x1);
@@ -834,7 +903,9 @@ export async function digitizeImage(img: GrayImage, o: DigitizeOptions): Promise
   // Trace.
   let ty0 = sec.y0, ty1 = sec.y1;
   if (dm && o.depthWindow) { ty0 = Math.max(sec.y0, Math.floor(dm.yAt(o.depthWindow.topFt))); ty1 = Math.min(sec.y1, Math.ceil(dm.yAt(o.depthWindow.baseFt))); }
-  if (ty1 - ty0 < 10) { add("curve_traced", false, "depth window holds no rows of this section"); return finish(o, qc, fit ? { method: c.method, residualFt: dm ? dm.residualFt : fit.rmsFt, tiePoints: c.tiePoints } : null, stepFt, [], { sections, section, tracks: lay.tracks, labels: c.labels, scaleRead, trace: { rows: 0, traced: 0, offScale: 0, wraps: 0, restarts: 0, competingRows: 0 } }); }
+  // H7: below a scale, backup or section change the verified scale no longer applies; those rows are left out.
+  if (hybridRows) { ty0 = Math.max(ty0, hybridRows[0]); ty1 = Math.min(ty1, hybridRows[1]); }
+  if (ty1 - ty0 < 10) { add("curve_traced", false, "depth window holds no rows of this section"); return finish(o, qc, depthOut, stepFt, [], { sections, section, tracks: lay.tracks, labels: c.labels, scaleRead, trace: noTrace, hybrid }); }
   const tr = traceTrack(img, T, dpi, x0, x1, gridLines, ty0, ty1);
   const rowsN = ty1 - ty0, gridRows = tr.hmask.reduce((s, v) => s + v, 0);
   const width = x1 - x0, edge = 0.012 * width + tr.stroke;
@@ -876,13 +947,17 @@ export async function digitizeImage(img: GrayImage, o: DigitizeOptions): Promise
   }
   const resolution = fit ? `${(1 / fit.b).toFixed(2)} px per ft vertically; ${(width / 100).toFixed(1)} px per 1% of track width` : "";
   if (fit) add("resolution", 1 / fit.b >= 1, `${resolution}${1 / fit.b < 1 ? " — coarser than 1 px per ft" : ""}`, false);
-  return finish(o, qc, fit ? { method: c.method, residualFt: dm ? dm.residualFt : fit.rmsFt, tiePoints: c.tiePoints } : null, stepFt, rows, { sections, section, tracks: lay.tracks, labels: c.labels, scaleRead, trace: { rows: rowsN, traced, offScale: off, wraps, restarts: tr.restarts, competingRows: tr.competingRows } }, scale);
+  return finish(o, qc, fit ? { method: c.method, residualFt: dm ? dm.residualFt : fit.rmsFt, tiePoints: c.tiePoints } : null, stepFt, rows, { sections, section, tracks: lay.tracks, labels: c.labels, scaleRead, trace: { rows: rowsN, traced, offScale: off, wraps, restarts: tr.restarts, competingRows: tr.competingRows }, hybrid }, scale);
 }
 
 function finish(o: DigitizeOptions, qc: QcCheck[], depth: { method: string; residualFt: number; tiePoints: number } | null, stepFt: number, rows: { d: number; v: number | null }[], rest: Omit<DigitizeResult, "evidence" | "curve">, scale?: ScaleInput | null): DigitizeResult {
   const fam = curveFamily(o.mnemonic, o.unit);
-  const validated = RASTER_VALIDATION.passed[fam] === true;
-  qc.push({ check: "extractor_validated", passed: validated, detail: validated ? `${fam.replace("_", " ")} digitization validated: ${RASTER_VALIDATION.summary}` : `${fam.replace("_", " ")} digitization has not passed validation against matching digital logs. ${RASTER_VALIDATION.summary}`, blocking: true });
+  const h = rest.hybrid;
+  // A digitization that used visual metadata is validated only for the model and prompt version that were validated.
+  const validated = h ? hybridAdmitted(fam, h) : RASTER_VALIDATION.passed[fam] === true;
+  const what = h ? `${fam.replace("_", " ")} digitization with visual metadata from ${h.provider}/${h.answeredBy ?? h.modelId} (prompt ${h.promptVersion})` : `${fam.replace("_", " ")} digitization`;
+  const summary = h ? RASTER_VALIDATION.hybridSummary : RASTER_VALIDATION.summary;
+  qc.push({ check: "extractor_validated", passed: validated, detail: validated ? `${what} validated: ${summary}` : `${what} has not passed validation against matching digital logs${h ? " for that model and prompt version" : ""}. ${summary}`, blocking: true });
   const blockingFailed = qc.filter(c => c.blocking && !c.passed);
   const usable = blockingFailed.length === 0 && rows.some(r => r.v !== null);
   const valid = rows.filter(r => r.v !== null).length;
@@ -901,7 +976,7 @@ function finish(o: DigitizeOptions, qc: QcCheck[], depth: { method: string; resi
     confidence: Math.round(confidence * 100) / 100,
     qc: qc.map(({ check, passed, detail }) => ({ check, passed, detail: `${detail}`, })),
     usable,
-    validation: RASTER_VALIDATION.summary,
+    validation: summary,
     blockingChecks: qc.filter(c => c.blocking).map(c => c.check),
   };
   if (usable) evidence.lasText = lasText({ well: o.mnemonic, source: "raster digitization", mnemonic: o.mnemonic, unit: o.unit, step: stepFt, rows, notes: [`Depth: ${depth?.method}; residual ${depth?.residualFt.toFixed(2)} ft`, `Scale: ${scale?.left} to ${scale?.right}${scale?.log ? " log" : ""} (${scale?.source})`, `Confidence ${evidence.confidence}`] });
@@ -953,7 +1028,10 @@ export async function digitizeTiff(tiff: Uint8Array, o: Omit<DigitizeOptions, "d
     return { r, image: { format: "tiff" as const, page, pages: info.pages.length, widthPx: g.width, heightPx: g.height, dpi: srcDpi / f, factor: f, encoding, rows: [y0, y1] as [number, number], warnings: g.warnings } };
   };
   const f1 = factorFor(P.height);
-  let best = await run(0, P.height, f1, {});
+  // The visual model is asked once, about the image that is finally digitized, never about a reduced overview that a
+  // finer pass replaces.
+  let best = await run(0, P.height, f1, f1 > 1 ? { vision: null } : {});
+  let asked = f1 === 1 || !o.vision;
   const notes: string[] = [];
   if (f1 > 1 && best.r.sections.length) {
     const first = best.r;
@@ -962,10 +1040,12 @@ export async function digitizeTiff(tiff: Uint8Array, o: Omit<DigitizeOptions, "d
     const f2 = factorFor(y1 - y0);
     if (f2 < f1) {
       const second = await run(y0, y1, f2, { section: null });
-      if (second.r.section || !first.section) { best = second; notes.push(`overview at 1/${f1} found ${first.sections.length} section(s); section ${target.index} (page rows ${y0}–${y1}) was decoded again at 1/${f2} and digitized from that`); }
+      if (second.r.section || !first.section) { best = second; asked = true; notes.push(`overview at 1/${f1} found ${first.sections.length} section(s); section ${target.index} (page rows ${y0}–${y1}) was decoded again at 1/${f2} and digitized from that`); }
       else notes.push(`section ${target.index} decoded again at 1/${f2} gave no calibrated section; the 1/${f1} overview result is kept`);
     }
   }
+  // (Only a calibrated section is ever shown to the model.)
+  if (!asked && best.r.section) { best = await run(0, P.height, f1, {}); notes.push(`the 1/${f1} image was digitized again with the visual metadata`); }
   const r = best.r;
   if (notes.length) r.evidence.qc.push({ check: "resolution_windowing", passed: true, detail: `${notes.join("; ")} (informational)` });
   if (!P.dpiX) r.evidence.qc.push({ check: "image_resolution_known", passed: false, detail: "the TIFF does not state its resolution; 300 dpi was used for the layout search (not blocking — depth and scale are calibrated from the image itself)" });
