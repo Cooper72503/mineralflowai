@@ -32,6 +32,7 @@ import { runTitleResearchJob } from "./title-sequencer.js";
 import {processPackages} from "./package-jobs.js";
 import {processMineralFinder} from "./mineral-finder-jobs.js";
 import {processBrainInvestigation} from "./brain-jobs.js";
+import {processDiscoveryCampaign} from "./campaign-jobs.js";
 import { closeBrowser } from "./tools/browser.js";
 
 const SUPABASE_URL             = process.env.SUPABASE_URL             ?? "";
@@ -306,6 +307,13 @@ async function pollBrain(){
  brainPollActive=true;
  try{await processBrainInvestigation(supabase);}finally{brainPollActive=false;}
 }
+let campaignPollActive=false;
+/** Discovery campaigns (migration 049): one step at a time, only when enabled. */
+async function pollCampaigns(){
+ if(process.env.DISCOVERY_CAMPAIGNS_ENABLED!=="true"||campaignPollActive)return;
+ campaignPollActive=true;
+ try{await processDiscoveryCampaign(supabase);}finally{campaignPollActive=false;}
+}
 async function pollPackages(){
  if(packagePollActive)return;
  packagePollActive=true;
@@ -358,6 +366,8 @@ async function main() {
   await pollMineralFinder().catch(console.error);
   setInterval(()=>{pollBrain().catch(console.error);},POLL_INTERVAL_MS);
   await pollBrain().catch(console.error);
+  setInterval(()=>{pollCampaigns().catch(console.error);},POLL_INTERVAL_MS);
+  await pollCampaigns().catch(console.error);
 }
 
 main().catch(err => {
