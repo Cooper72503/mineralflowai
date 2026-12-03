@@ -122,7 +122,7 @@ describe("proposal schema", () => {
     expect(hasWholeName("0 GAMMA RAY (GAPI) 150", "Gamma Ray")).toBe(true);
     expect(hasWholeName("0 GAMMA RAYS 150", "GAMMA RAY")).toBe(false);
     expect(hasWholeName("-160 RXO/RT 40", "RT")).toBe(false);
-    expect(unitClass("usec/ft")).toBe("slowness"); expect(unitClass("pu")).toBe("porosity"); expect(unitClass("Ohm-m")).toBe("resistivity"); expect(unitClass("msec")).toBeNull();
+    expect(unitClass("usec/ft")).toBe("slowness"); expect(unitClass("pu")).toBe("porosity"); expect(unitClass("Ohm-m")).toBe("resistivity"); expect(unitClass("msec")).toBe("time"); expect(unitClass("---")).toBeNull();
   });
 
   it("chooses the requested curve by whole-word name, unit and depth of investigation, or refuses", () => {
@@ -136,6 +136,9 @@ describe("proposal schema", () => {
     const sp = chooseCurve(p(c("SONIC POROSITY", "pu")), "sonic", "DT", "us/ft");
     expect(sp.curve).toBeNull();
     expect(sp.detail).toMatch(/left out/);
+    // Integrated travel time (msec ticks) is not the transit time either (hybrid Kansas run finding).
+    expect(chooseCurve(p(c("Sonic Int", "msec"), c("DT", "usec/ft")), "sonic", "DT", "us/ft").curve?.name).toBe("DT");
+    expect(chooseCurve(p(c("Sonic Int", "msec")), "sonic", "DT", "us/ft").curve).toBeNull();
   });
 });
 

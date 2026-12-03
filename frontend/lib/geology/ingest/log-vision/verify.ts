@@ -45,6 +45,7 @@ export function unitClass(unit: string | null | undefined): string | null {
   if (/^MV$|^MILLIVOLTS?$/.test(u)) return "potential";
   if (/^(G\/CC|G\/C3|G\/CM3|KG\/M3)$/.test(u)) return "density";
   if (/^(IN|INCH|INCHES|MM|CM)$/.test(u)) return "length";
+  if (/^(MS|MSEC|MILLISEC|MILLISECONDS?)$/.test(u)) return "time";
   if (/^(LB|LBS|LBF|KLB|DAN|KN|N)$/.test(u)) return "force";
   return null;
 }

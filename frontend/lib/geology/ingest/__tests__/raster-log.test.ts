@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { mkdirSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { clearRulings, curveFamily, namedFamily, depthMap, digitizeImage, digitizeScanBytes, digitizeTiff, fitDepth, gridKind, lasText, otsu, tesseractEngine, RASTER_VALIDATION, type OcrEngine } from "../raster-log";
+import { clearRulings, curveFamily, namedFamily, namesRatio, depthMap, digitizeImage, digitizeScanBytes, digitizeTiff, fitDepth, gridKind, lasText, otsu, tesseractEngine, RASTER_VALIDATION, type OcrEngine } from "../raster-log";
 import { parseLas } from "../las";
 import { bilevelTiff, syntheticLog } from "./raster-log-synthetic";
 
@@ -50,6 +50,12 @@ describe("raster-log pure parts", () => {
     expect(namedFamily("Sonic Int")).toBe("sonic");
     expect(namedFamily("ILD")).toBe("resistivity");
     expect(namedFamily("Gamma Ray (GAPI)")).toBe("gamma_ray");
+    expect(namesRatio("RXO/RT")).toBe(true); expect(namesRatio("RxoRt")).toBe(true); expect(namesRatio("Rxo / Rt")).toBe(true);
+    expect(namesRatio("Gamma Ray (GAPI)")).toBe(false); expect(namesRatio("DT us/ft")).toBe(false); expect(namesRatio("RXO")).toBe(false);
+  });
+
+  it("classifies the neutron porosity mnemonics NPOR, CNPOR and TNPH as neutron (hybrid Kansas run finding)", () => {
+    expect(curveFamily("NPOR", "pu")).toBe("neutron"); expect(curveFamily("CNPOR", "%")).toBe("neutron"); expect(curveFamily("TNPH", "v/v")).toBe("neutron");
   });
 
   it("tells a uniform grid from a logarithmic one", () => {
@@ -137,6 +143,15 @@ describe("digitizing a synthetic scanned log (real OCR)", () => {
     expect(two.evidence.curves[0].scale).toEqual({ left: 0, right: 150, log: false });
     expect(err(two.curve, hi.gr).mae).toBeLessThan(1.5);
   }, 300_000);
+
+  it("refuses a scale printed for a ratio curve (RXO/RT) as the requested curve's scale (hybrid Kansas run finding)", async () => {
+    const ratio = syntheticLog({ dpi: 150, top: 4000, base: 4600, noise: 15, grName: "RESISTIVITY RATIO", grInline: "RXO/RT" });
+    const r = await digitizeImage(ratio.image, { track: 1, mnemonic: "GR", unit: "GAPI", dpi: ratio.dpi, ocr });
+    const q = r.evidence.qc.find(c => c.check === "scale_box_names_curve");
+    expect(q?.passed).toBe(false);
+    expect(q?.detail).toMatch(/a ratio of two curves/);
+    expect(r.evidence.blockingChecks).toContain("scale_box_names_curve");
+  }, 120_000);
 
   it("reports the missing track rather than guessing", async () => {
     const r = await digitizeImage(log.image, { track: 5, mnemonic: "GR", unit: "GAPI", dpi: log.dpi, ocr });

@@ -14,7 +14,7 @@ export interface SyntheticLog {
   geom: { X: number[]; yOf(d: number): number; scale: { gr: { left: Box; right: Box }; dt: { left: Box; right: Box } }; depthNumbers: { text: string; box: Box }[] };
 }
 
-export function syntheticLog(o: { dpi?: number; top?: number; base?: number; inPer100?: number; rotate?: boolean; second?: boolean; noise?: number; grWobble?: number; dtName?: string } = {}): SyntheticLog {
+export function syntheticLog(o: { dpi?: number; top?: number; base?: number; inPer100?: number; rotate?: boolean; second?: boolean; noise?: number; grWobble?: number; dtName?: string; grName?: string; grInline?: string } = {}): SyntheticLog {
   const dpi = o.dpi ?? 150, top = o.top ?? 4000, base = o.base ?? 4400, in100 = o.inPer100 ?? 5;
   const pxPerFt = (in100 * dpi) / 100;
   const m = Math.round(0.3 * dpi), t1 = Math.round(2.5 * dpi), dc = Math.round(0.75 * dpi), t2 = Math.round(2.5 * dpi);
@@ -29,9 +29,10 @@ export function syntheticLog(o: { dpi?: number; top?: number; base?: number; inP
   const fs = Math.round(0.11 * dpi);
   g.fillStyle = "#000"; g.font = `${fs}px sans-serif`;
   const text = (t: string, x: number, y: number): Box => { g.fillText(t, x, y); return { x0: x, y0: y - 0.75 * fs, x1: x + g.measureText(t).width, y1: y + 0.05 * fs }; };
-  text("GAMMA RAY  API UNITS", X1 + 0.4 * dpi, bodyTop - 0.75 * dpi);
+  text(o.grName ?? "GAMMA RAY  API UNITS", X1 + 0.4 * dpi, bodyTop - 0.75 * dpi);
   const gl = text("0", X1 + 0.03 * dpi, bodyTop - 0.12 * dpi);
   const gr_ = text("150", X2 - 0.33 * dpi, bodyTop - 0.12 * dpi);
+  if (o.grInline) text(o.grInline, X1 + 0.9 * dpi, bodyTop - 0.12 * dpi); // a name printed between the scale numbers
   text(o.dtName ?? "INTERVAL TRANSIT TIME  MICROSECONDS PER FOOT", X3 + 0.4 * dpi, bodyTop - 0.75 * dpi);
   const dl = text("140", X3 + 0.03 * dpi, bodyTop - 0.12 * dpi);
   text("90", (X3 + X5) / 2 - 0.08 * dpi, bodyTop - 0.12 * dpi);

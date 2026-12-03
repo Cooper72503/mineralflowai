@@ -766,10 +766,13 @@ const NAMES: Record<string, string[]> = {
   gamma_ray: ["GR", "GAMMA", "GAPI", "SGR", "CGR"], sp: ["SP"], neutron: ["NEU", "NEUT", "NEUTRON", "NPHI", "CNL", "NPOR", "CNPOR", "NPHS", "CNLS", "TNPH"],
   sonic: ["DT", "DTC", "DELT", "SONIC", "AC", "ACOUSTIC"], resistivity: ["ILD", "ILM", "RILD", "RILM", "LLD", "LLS", "RT", "SFL", "RES", "RESISTIVITY", "INDUCTION", "AT90", "AT60", "HDRS", "HMRS", "LL3", "LL8", "RLA5", "M2R9"],
 };
+// Units are not names: drop parentheses and unit forms with a slash before looking for a ratio.
+const bareLabel = (label: string) => label.toUpperCase().replace(/\([^)]*\)/g, " ").replace(/\b(U|MICRO)?(SEC|S)\s*\/\s*(FT|F|M)\b|\bG\s*\/\s*(CC|C3|CM3)\b|\b(V|M3)\s*\/\s*(V|M3)\b|\bOHM\s*-?\s*M\d?\s*\/\s*M\b/g, " ");
+/** Does a scale-box label name a ratio of two curves (e.g. "RXO/RT", or "RxoRt" as OCR may read it)? */
+export const namesRatio = (label: string): boolean => { const bare = bareLabel(label); return /\/|RATIO/.test(bare) || /\bRXO\s*RT\b/.test(bare); };
 export const namedFamily = (label: string): string => {
-  // Units are not names: drop parentheses and unit forms with a slash before looking for a ratio.
-  const bare = label.toUpperCase().replace(/\([^)]*\)/g, " ").replace(/\b(U|MICRO)?(SEC|S)\s*\/\s*(FT|F|M)\b|\bG\s*\/\s*(CC|C3|CM3)\b|\b(V|M3)\s*\/\s*(V|M3)\b|\bOHM\s*-?\s*M\d?\s*\/\s*M\b/g, " ");
-  if (/\/|RATIO/.test(bare)) return "other";
+  const bare = bareLabel(label);
+  if (namesRatio(label)) return "other";
   const words = bare.split(/[^A-Z0-9]+/).filter(Boolean);
   const fams = Object.entries(NAMES).filter(([, ns]) => words.some(w => ns.includes(w))).map(([f]) => f);
   return fams.length === 1 ? fams[0] : "other";
@@ -777,7 +780,7 @@ export const namedFamily = (label: string): string => {
 export const curveFamily = (mnemonic: string, unit: string): string => {
   const m = `${mnemonic} ${unit}`.toUpperCase();
   if (/\bGR\b|GAMMA|GAPI|RA-?EQ/.test(m)) return "gamma_ray";
-  if (/NEU|NPHI|CNL|GNT|NCNT/.test(m)) return "neutron";
+  if (/NEU|NPHI|NPOR|TNPH|NPHS|CNL|GNT|NCNT/.test(m)) return "neutron";
   if (/\bDT\b|SONIC|AC\b|US\/F|USEC/.test(m)) return "sonic";
   if (/RES|ILD|ILM|LLD|LLS|RT\b|SN\b|LN\b|OHM/.test(m)) return "resistivity";
   if (/\bSP\b|MV\b/.test(m)) return "sp";
@@ -875,7 +878,9 @@ export async function digitizeImage(img: GrayImage, o: DigitizeOptions): Promise
   if (!scale) {
     scaleRead = pre ?? await readScale(img, dpi, x0, x1, sec.y0, o.ocr);
     const named = scaleRead?.label ? namedFamily(scaleRead.label) : "other";
-    if (named !== "other" && fam !== "other") add("scale_box_names_curve", named === fam, `the scale box above the track names "${scaleRead!.label}" (${named.replace("_", " ")})${named === fam ? "" : `, not a ${fam.replace("_", " ")} curve — wrong track?`}`, named !== fam);
+    // A scale printed for a ratio of two curves (e.g. RXO/RT) is not this curve's scale (finding of the hybrid Kansas run).
+    if (scaleRead?.label && fam !== "other" && namesRatio(scaleRead.label)) add("scale_box_names_curve", false, `the scale box above the track names "${scaleRead.label}", a ratio of two curves, not a ${fam.replace("_", " ")} curve — its scale is not this curve's`);
+    else if (named !== "other" && fam !== "other") add("scale_box_names_curve", named === fam, `the scale box above the track names "${scaleRead!.label}" (${named.replace("_", " ")})${named === fam ? "" : `, not a ${fam.replace("_", " ")} curve — wrong track?`}`, named !== fam);
     if (scaleRead && scaleRead.left !== null && scaleRead.right !== null && scaleRead.left !== scaleRead.right) {
       const ambiguous = /candidate pairs/.test(scaleRead.detail);
       const conf = scaleRead.confidence ?? 0;
