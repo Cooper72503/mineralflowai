@@ -1,8 +1,8 @@
 /**
  * One identity per formation for screening: the canonical unit when lib/geology/formations.ts knows the filed name,
  * otherwise the filed name itself with lithology words and part qualifiers removed ("NOODLE CREEK LIME" and
- * "NOODLE CREEK B" → NOODLE CREEK, as filed). Base picks are not tops and return null. Filing remarks that mark a
- * disposal or injection zone are kept as a flag.
+ * "NOODLE CREEK B" → NOODLE CREEK, as filed). Base picks are not tops and return null. A filing remark that marks the
+ * formation a disposal or injection zone ("FLIPPEN - DISPOSAL") is kept as a flag and removed from the name.
  */
 import { isWithin, normaliseFormation } from "../../geology/formations";
 
@@ -18,14 +18,15 @@ export interface FormationKey {
 }
 
 const DROP = new Set(["SAND", "SANDS", "SANDSTONE", "SD", "SDS", "SS", "SH", "SHALE", "LIME", "LIMESTONE", "LM", "LS", "DOLOMITE", "DOLO", "DOL", "REEF", "ZONE", "CARBONATE", "CARB", "CONGL", "CONGLOMERATE", "CHERT", "PAY", "MBR", "MEMBER", "FM", "FORMATION", "GROUP", "GRP",
-  "UPPER", "LOWER", "MIDDLE", "MID", "UP", "UPR", "LWR", "LO", "U", "L", "M", "A", "B", "C", "D", "E", "F", "1ST", "2ND", "3RD", "4TH", "I", "II", "III", "IV", "1", "2", "3", "4", "5", "UP.", "LO."]);
+  "UPPER", "LOWER", "MIDDLE", "MID", "UP", "UPR", "LWR", "LO", "U", "L", "M", "A", "B", "C", "D", "E", "F", "1ST", "2ND", "3RD", "4TH", "I", "II", "III", "IV", "1", "2", "3", "4", "5", "UP.", "LO.",
+  "DISPOSAL", "DISP", "INJECTION", "INJ", "SWD"]);
 const JUNK = /^(N\/?A|NONE|UNKNOWN|SURFACE|TD|TOTAL DEPTH|PBTD|CASING|SHOE|KOP|LANDING|LATERAL|HEEL|TOE|RED ?BEDS?|ANHYDRITE|ANHY|SALT|GRANITE WASH)$/;
 
 export function formationKey(filed: string): FormationKey | null {
   const raw = (filed ?? "").toUpperCase().trim();
   if (!raw || /^B\s*\/|^BASE\b|^BTM\b/.test(raw)) return null;
   const disposal = /DISPOS|INJECT|\bSWD\b/.test(raw);
-  const m = normaliseFormation(raw);
+  const m = normaliseFormation(raw.replace(/\s*-?\s*\b(DISPOSAL|INJECTION|SWD)\b.*$/, "").trim() || raw);
   if (m.boundary === "base") return null;
   if (m.canonical) return { key: m.canonical, label: m.canonical, canonical: m.canonical, asFiled: false, disposal };
   const words = m.name.replace(/[^A-Z0-9 ]+/g, " ").split(/\s+/).filter(w => w && !DROP.has(w));

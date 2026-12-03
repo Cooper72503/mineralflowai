@@ -107,9 +107,8 @@ function intervalOf(w: WellFacts, t: WellTop): [number, number, string] {
   return [t.depthFt!, below?.depthFt ?? w.tdFt ?? Infinity, below ? `the next deeper filed top (${below.label}, ${ft(below.depthFt!)})` : w.tdFt ? `total depth (${ft(w.tdFt)})` : "an unrecorded total depth"];
 }
 
-type Completion = { status: "completed" | "never_completed" | "unknown" | "disposal"; detail: string };
+type Completion = { status: "completed" | "never_completed" | "unknown"; detail: string };
 function completionIn(w: WellFacts, t: WellTop): Completion {
-  if (t.disposal) return { status: "disposal", detail: "the filing marks it a disposal or injection zone" };
   const byField = w.fields.find(f => f.formation && (within(f.formation, t) || within(t, f.formation)));
   if (byField) return { status: "completed", detail: `completed in it (field of record ${byField.fieldName}, ${byField.source})` };
   if (t.depthFt === null) return { status: "unknown", detail: "the top was filed without a depth" };
@@ -119,8 +118,9 @@ function completionIn(w: WellFacts, t: WellTop): Completion {
     const hit = vertical.find(p => p.fromFt < base && p.toFt > top);
     if (hit) return { status: "completed", detail: `perforated ${ft(hit.fromFt)}–${ft(hit.toFt)} (${hit.source})` };
     if (vertical.length) {
-      const list = vertical.slice(0, 4).map(p => `${p.fromFt.toLocaleString("en-US")}–${p.toFt.toLocaleString("en-US")} ft`).join(", ");
-      return { status: "never_completed", detail: `${vertical.length} perforated interval${vertical.length > 1 ? "s" : ""} on file (${list}${vertical.length > 4 ? ", …" : ""}), none between its top (${ft(top)}) and ${baseText}` };
+      const intervals = [...new Map(vertical.map(p => [`${p.fromFt}-${p.toFt}`, p])).values()];
+      const list = intervals.slice(0, 4).map(p => `${p.fromFt.toLocaleString("en-US")}–${p.toFt.toLocaleString("en-US")} ft`).join(", ");
+      return { status: "never_completed", detail: `${intervals.length} perforated interval${intervals.length > 1 ? "s" : ""} on file (${list}${intervals.length > 4 ? ", …" : ""}), none between its top (${ft(top)}) and ${baseText}` };
     }
   }
   const keyed = w.fields.filter(f => f.formation);
@@ -202,7 +202,12 @@ export async function runStage0(spec: CampaignSpec, o: Stage0Options): Promise<S
   const located = facts.filter(w => w.lat !== null && w.lng !== null) as (WellFacts & Pt)[];
   const subjects = located.filter(inArea);
   count("wells in area", subjects.length);
-  count("wells in area without a location", facts.filter(w => (w.lat === null || w.lng === null)).length);
+  // A drawn area holds only located wells; a county, district or field area can name wells it cannot place.
+  if (a.kind === "county" || a.kind === "district") {
+    const unplaced = facts.filter(w => (w.lat === null || w.lng === null) && inArea(w)).length;
+    count("wells in area without a location (not screened)", unplaced);
+    if (unplaced) limitations.push(`${unplaced} well${unplaced > 1 ? "s" : ""} in the area have no location in the store and were not screened.`);
+  }
 
   // ── producers: wells completed in each formation, with the hydrocarbon they produced ──
   const wantOil = spec.hydrocarbon !== "gas", wantGas = spec.hydrocarbon !== "oil";
@@ -217,7 +222,7 @@ export async function runStage0(spec: CampaignSpec, o: Stage0Options): Promise<S
   };
   for (const w of located) {
     for (const t of w.tops) {
-      if (t.disposal || t.depthFt === null || w.horizontal) continue;
+      if (t.depthFt === null || w.horizontal) continue;
       const [top, base] = intervalOf(w, t);
       const perfs = w.perforations.filter(p => !p.horizontal && p.fromFt < base && p.toFt > top);
       if (perfs.length) addProducer({ lat: w.lat, lng: w.lng, api10: w.api10, key: t.key, how: "perforations", oil: perfs.some(p => p.wellType === "oil"), gas: perfs.some(p => p.wellType === "gas"), test: null, horizontal: false, fieldNo: null, fieldName: null, source: perfs[0].source });
@@ -234,7 +239,11 @@ export async function runStage0(spec: CampaignSpec, o: Stage0Options): Promise<S
   /** Hydrocarbon evidence in a formation within R of a point, excluding one well. */
   const evidenceNear = (key: FormationKey, at: Pt, exclude: string | null) => {
     const found: { p: Producer; d: number }[] = [];
-    for (const [k, g] of producers) if (k === key.key || within({ key: k, canonical: byKey.get(k)![0] ? (isCanonical(k) ? k : null) : null }, key)) for (const x of g.near(at, R)) if (x.p.api10 !== exclude) found.push(x);
+    // Completions in the formation or in a unit inside it (a member, a bench), or in the unit it lies inside.
+    for (const [k, g] of producers) {
+      const ref = { key: k, canonical: isCanonical(k) ? k : null };
+      if (within(ref, key) || within(key, ref)) for (const x of g.near(at, R)) if (x.p.api10 !== exclude) found.push(x);
+    }
     found.sort((a, b) => a.d - b.d);
     const wells = new Map<string, { p: Producer; d: number }>();
     for (const x of found) if (!wells.has(x.p.api10) || (x.p.test && !wells.get(x.p.api10)!.p.test)) wells.set(x.p.api10, x);
@@ -281,6 +290,7 @@ export async function runStage0(spec: CampaignSpec, o: Stage0Options): Promise<S
     return m;
   };
 
+  let nearest: Grid<WellFacts & Pt> | null = null;
   const seen = new Map<string, Stage0Candidate>();
   const push = (c: Stage0Candidate, also?: string) => {
     hits[c.opportunityType]++;
@@ -310,7 +320,7 @@ export async function runStage0(spec: CampaignSpec, o: Stage0Options): Promise<S
         count("formation penetrations examined");
         if (t.depthFt === null) { count("penetrations without a filed depth"); continue; }
         const c = completionIn(w, t);
-        if (c.status !== "never_completed") { count(c.status === "completed" ? "penetrations completed" : c.status === "disposal" ? "disposal or injection zones" : "penetrations with completion intervals not on file"); continue; }
+        if (c.status !== "never_completed") { count(c.status === "completed" ? "penetrations completed" : "penetrations with completion intervals not on file"); continue; }
         const ev = evidenceNear(t, w, w.api10);
         if (!ev.list.length) { count("never completed, no production in the formation within the radius"); continue; }
         // The type follows the wellbore; the extension rule applies outside a producing cluster's outline.
@@ -334,6 +344,7 @@ export async function runStage0(spec: CampaignSpec, o: Stage0Options): Promise<S
         const cautions: string[] = [];
         if (t.asFiled) cautions.push("The formation is identified by its filed name only; correlation to offsets rests on the same name being filed.");
         if (t.source.startsWith("total depth")) cautions.push("Penetration rests on a mapped surface, not a filed top.");
+        if (t.disposal) { count("candidates whose filing remarks the formation a disposal or injection zone"); cautions.push(`A filing for this well lists ${t.label} with a disposal or injection remark: the formation takes injected water near this well, which weighs on whether it holds producible hydrocarbons here.`); }
         const also = outside && kind !== "reservoir_extension" ? `Also outside the outline of the wells completed in ${t.label} (extension rule).` : undefined;
         push({ id: `${kind}|${w.api10}|${t.key}`, subject: { kind: "well", api10: w.api10 }, opportunityType: kind, formation: t.asFiled ? t.label : t.key, formationAsFiled: t.asFiled, screeningBasis: basis, cautions,
           activity: plugged ? "reentry_plugged" : "recompletion", hydrocarbonEvidence: strength(ev), wellbore: { plugged, tdFt: w.tdFt, topFt: t.depthFt, elevationFt: w.elevationFt, horizontal: w.horizontal } }, also);
@@ -401,7 +412,6 @@ export async function runStage0(spec: CampaignSpec, o: Stage0Options): Promise<S
     nearest ??= (() => { const g = new Grid<WellFacts & Pt>(1); for (const w of located) g.add(w); return g; })();
     return nearest.near(p, 2)[0]?.p ?? null;
   }
-  let nearest: Grid<WellFacts & Pt> | null = null;
 
   // ── field-level generators ──
   if (spec.opportunityTypes.some(isFieldLevel)) {
