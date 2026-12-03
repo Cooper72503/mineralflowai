@@ -124,6 +124,13 @@ export interface CampaignSpec {
   /** Words of the request the parser did not use, shown to the requester (never silently dropped). */
   notUnderstood: string[];
   limits: { candidates: number; deepInvestigations: number; budgetUsd: number };
+  /**
+   * Additive (WS-D): "conventional" in the request — vertical wellbores and vertical offset completions only; horizontal
+   * completions are not used as evidence and no horizontal development is proposed. Absent = no restriction.
+   */
+  conventional?: boolean;
+  /** Additive (WS-D): screening radius for offset evidence (miles), from "within N miles"; absent = the screen's default. */
+  radiusMiles?: number;
 }
 
 /** Rock-first hierarchy (the advisor's order): rock quality → development cost → economics → upside. */
