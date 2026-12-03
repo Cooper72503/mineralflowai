@@ -60,8 +60,10 @@ export interface Stage0Candidate {
   id: string; subject: Subject; opportunityType: OpportunityType;
   formation: string | null; formationAsFiled: boolean;
   screeningBasis: string[];
-  /** Facts stage 0 found that weigh against the opportunity; stage 1 decides what they mean. */
+  /** Qualifications of the screen itself (an as-filed formation name, a mapped rather than filed top). */
   cautions: string[];
+  /** Facts stage 0 found that weigh against the opportunity; a candidate with any is never a supported opportunity. */
+  against: string[];
   activity: Activity | null;
   /** The strongest hydrocarbon evidence stage 0 saw; used only to choose which hits are profiled when there are too many, never to rank. */
   hydrocarbonEvidence: HydrocarbonEvidence | null;
@@ -342,12 +344,12 @@ export async function runStage0(spec: CampaignSpec, o: Stage0Options): Promise<S
           kind === "reservoir_extension" ? `Extension rule: outside the outline of ${nearHull!.members.length} wells completed in ${t.label} (clusters linked within ${SCREEN.clusterLinkMiles} mi), ${mi(ev.list[0].d)} from the nearest.`
             : `${OPPORTUNITY_LABEL[kind]} rule: ${kind === "plugged_redevelopment" ? "plugged wellbore" : kind === "bypassed_pay" ? "open wellbore completed in another formation" : "the well never tested this formation"}; formation penetrated, never completed, and completed in offsets within ${R} mi.`,
         ];
-        const cautions: string[] = [];
+        const cautions: string[] = [], against: string[] = [];
         if (t.asFiled) cautions.push("The formation is identified by its filed name only; correlation to offsets rests on the same name being filed.");
         if (t.source.startsWith("total depth")) cautions.push("Penetration rests on a mapped surface, not a filed top.");
-        if (t.disposal) { count("candidates whose filing remarks the formation a disposal or injection zone"); cautions.push(`A filing for this well lists ${t.label} with a disposal or injection remark: the formation takes injected water near this well, which weighs on whether it holds producible hydrocarbons here.`); }
+        if (t.disposal) { count("candidates whose filing remarks the formation a disposal or injection zone"); against.push(`A filing for this well lists ${t.label} with a disposal or injection remark: the formation takes injected water near this well, which weighs on whether it holds producible hydrocarbons here.`); }
         const also = outside && kind !== "reservoir_extension" ? `Also outside the outline of the wells completed in ${t.label} (extension rule).` : undefined;
-        push({ id: `${kind}|${w.api10}|${t.key}`, subject: { kind: "well", api10: w.api10 }, opportunityType: kind, formation: t.asFiled ? t.label : t.key, formationAsFiled: t.asFiled, screeningBasis: basis, cautions,
+        push({ id: `${kind}|${w.api10}|${t.key}`, subject: { kind: "well", api10: w.api10 }, opportunityType: kind, formation: t.asFiled ? t.label : t.key, formationAsFiled: t.asFiled, screeningBasis: basis, cautions, against,
           activity: plugged ? "reentry_plugged" : "recompletion", hydrocarbonEvidence: strength(ev), wellbore: { plugged, tdFt: w.tdFt, topFt: t.depthFt, elevationFt: w.elevationFt, horizontal: w.horizontal } }, also);
       }
     }
@@ -389,9 +391,9 @@ export async function runStage0(spec: CampaignSpec, o: Stage0Options): Promise<S
           const near3 = c.map(q => ({ q, d: milesBetween(p.at, q) })).sort((x, y) => x.d - y.d).slice(0, 3);
           const pen = penetrations.get(key)?.near(p.at, p.d).filter(x => !c.some(q => q.api10 === x.p.api10)) ?? [];
           const lat = round(p.at.lat, 5), lng = round(p.at.lng, 5);
-          const cautions = pen.length ? [`${pen.length} well${pen.length > 1 ? "s" : ""} penetrated ${labelOf} inside this gap without completing in it (nearest ${fmtApi(pen[0].p.api10)} at ${mi(pen[0].d)}): the formation may have been judged non-productive there.`] : [];
-          if (asFiled(key)) cautions.push("The formation is identified by its filed name only.");
-          push({ id: `infill|${lat},${lng}|${key}`, subject: { kind: "location", lat, lng, radiusMiles: Math.min(5, Math.max(0.25, round(p.d))) }, opportunityType: "infill", formation: labelOf, formationAsFiled: asFiled(key), cautions,
+          const against = pen.length ? [`${pen.length} well${pen.length > 1 ? "s" : ""} penetrated ${labelOf} inside this gap without completing in it (nearest ${fmtApi(pen[0].p.api10)} at ${mi(pen[0].d)}): the formation may have been judged non-productive there.`] : [];
+          const cautions = asFiled(key) ? ["The formation is identified by its filed name only."] : [];
+          push({ id: `infill|${lat},${lng}|${key}`, subject: { kind: "location", lat, lng, radiusMiles: Math.min(5, Math.max(0.25, round(p.d))) }, opportunityType: "infill", formation: labelOf, formationAsFiled: asFiled(key), cautions, against,
             screeningBasis: [
               `Location ${lat}, ${lng}: inside the outline of ${c.length} wells completed in ${labelOf} (clusters linked within ${SCREEN.clusterLinkMiles} mi; median spacing ${mi(median)}).`,
               `Gap: ${mi(p.d)} to the nearest completion in ${labelOf}, at least twice the median spacing and at least ${SCREEN.infillMinGapMiles} mi (nearest ${near3.map(x => `${fmtApi(x.q.api10)} ${mi(x.d)}`).join(", ")}).`,
@@ -460,9 +462,9 @@ export async function runStage0(spec: CampaignSpec, o: Stage0Options): Promise<S
           ...(r.depthFt ? { depthFt: { value: r.depthFt, unit: "ft" as const, source: { kind: "production_record" as const, citation: src(r), locator: r.fieldName } } } : {}),
         });
         const crit = screen.status === "calculated" ? screen.value.criteria.map(c => `${c.criterion.toLowerCase()} ${c.status === "undetermined" ? "undetermined (not held)" : `${c.status} (${c.detail.replace(/\.$/, "")})`}`).join("; ") : "not run";
-        const cautions = screen.status === "calculated" && screen.value.overall === "fails" ? ["A published CO2-miscible criterion fails on the field's filed values; a waterflood or immiscible process would need its own screen."] : [];
-        if (!f) cautions.push("The field name does not state the producing formation.");
-        push({ id: `secondary_tertiary_recovery|${r.fieldNo || r.fieldName}`, subject: subjectOf(r), opportunityType: "secondary_tertiary_recovery", formation: f ? (f.asFiled ? f.label : f.key) : null, formationAsFiled: !!f?.asFiled, cautions,
+        const against = screen.status === "calculated" && screen.value.overall === "fails" ? ["A published CO2-miscible criterion fails on the field's filed values; a waterflood or immiscible process would need its own screen."] : [];
+        const cautions = f ? [] : ["The field name does not state the producing formation."];
+        push({ id: `secondary_tertiary_recovery|${r.fieldNo || r.fieldName}`, subject: subjectOf(r), opportunityType: "secondary_tertiary_recovery", formation: f ? (f.asFiled ? f.label : f.key) : null, formationAsFiled: !!f?.asFiled, cautions, against,
           screeningBasis: [
             `${head(r)}: cumulative oil ${bbl(cum)} through report year ${r.asOf} (${src(r)}); at least ${bbl(SCREEN.largeCumulativeBbl)} is the screen's "large cumulative".`,
             years.length >= 2 ? `Output declined from ${bbl(years[0].oilBbl!)} (${years[0].year}) to ${bbl(years.at(-1)!.oilBbl!)} (${years.at(-1)!.year}).`
@@ -480,12 +482,12 @@ export async function runStage0(spec: CampaignSpec, o: Stage0Options): Promise<S
         const perWell = last / wells / 365;
         if (perWell >= SCREEN.marginalBopdPerWell) continue;
         push({ id: `marginal_optimization|${r.fieldNo || r.fieldName}`, subject: subjectOf(r), opportunityType: "marginal_optimization", formation: f ? (f.asFiled ? f.label : f.key) : null, formationAsFiled: !!f?.asFiled,
-          cautions: ["The field average does not identify which wells are marginal: lease and well production are not in the bulk store (TRRC's production data dump is not held)."],
+          cautions: ["The field average does not identify which wells are marginal: lease and well production are not in the bulk store (TRRC's production data dump is not held)."], against: [],
           screeningBasis: [
             `${head(r)}: report-year ${r.asOf} oil ${bbl(last)} from ${wells} producing wells (${src(r)}).`,
             `Field average ${round(perWell, 1)} bbl/d per producing well (calculated: oil ÷ producing wells ÷ 365), below the screen's ${SCREEN.marginalBopdPerWell} bbl/d threshold (a screening threshold, not a regulatory definition).`,
           ],
-          activity: null, hydrocarbonEvidence: "field_table" });
+          activity: "workover", hydrocarbonEvidence: "field_table" });
       }
     }
 
@@ -500,7 +502,7 @@ export async function runStage0(spec: CampaignSpec, o: Stage0Options): Promise<S
           if (!ctx || ctx.status !== "assigned" || !ctx.partition) { count("Gaines fields the ROZ study does not place"); continue; }
           const p = ctx.partition;
           push({ id: `residual_oil_zone|${n.number}`, subject: { kind: "field", fieldNumber: n.number, fieldName: n.name, county: "GAINES" }, opportunityType: "residual_oil_zone", formation: "San Andres", formationAsFiled: false,
-            cautions: ["Partition averages describe the surrounding fairway, which the study draws outside existing fields; they are not measurements in this field.", "Residual oil is recovered by CO2 flooding, not by primary production."],
+            cautions: ["Partition averages describe the surrounding fairway, which the study draws outside existing fields; they are not measurements in this field.", "Residual oil is recovered by CO2 flooding, not by primary production."], against: [],
             screeningBasis: [
               `${n.name} (${n.number}), Gaines County: the appraisal names ${ctx.matchedAs} among the fields of Partition #${p.id} (${p.setting}).`,
               `Published partition figures: ROZ 1 higher quality ${p.roz1.higher.netPayFt} ft net pay, ${Math.round(p.roz1.higher.porosity * 1000) / 10}% porosity, ${Math.round(p.roz1.higher.oilSaturation * 100)}% oil saturation; ${p.oipMMbbl.total.toLocaleString("en-US")} million bbl in place over ${p.assessedAcres.toLocaleString("en-US")} assessed acres (${p.propertiesExhibit}).`,
