@@ -82,14 +82,15 @@ export async function runBrainJob(o: BrainJobOptions): Promise<BrainJobOutput> {
     calls.push({ turn: calls.length + 1, started, seconds: (Date.now() - t0) / 1000, ...r.usage, costUsd: prices ? costOf(r.usage, prices) : null, toolCalls: r.toolCalls.length, stop: r.stop });
     return r;
   } };
-  // Log vision (digitize_scanned_log): on when a vision model is configured with a known price; its calls are charged
-  // to the same ledger and stop at the same cap.
+  // Log vision (digitize_scanned_log): on only when MINERALFLOW_VISION_PROVIDER names a provider (it never follows the
+  // reasoning provider here: no curve family is validated through the hybrid, so its calls could not yet change a
+  // result), with a known price; its calls are charged to the same ledger and stop at the same cap.
   const visionCalls: { at: string; model: string; costUsd: number; inputTokens: number; outputTokens: number; cachedInputTokens: number; cacheWriteTokens?: number }[] = [];
   let logVision: VisionService | undefined;
   try {
-    const vm = visionModelFromEnv(), vp = vm ? visionPrices(vm) : null;
+    const vm = process.env.MINERALFLOW_VISION_PROVIDER ? visionModelFromEnv() : null, vp = vm ? visionPrices(vm) : null;
     if (vm && vp) logVision = { model: vm, prices: vp, budget, onCall: c => { visionCalls.push({ at: new Date().toISOString(), model: c.model, costUsd: c.costUsd, ...c.usage }); } };
-    else o.log?.(vm ? `Log vision off: no token prices for ${vm.provider}/${vm.id}, so its spend cannot be capped.` : "Log vision off: no vision model configured.");
+    else o.log?.(vm ? `Log vision off: no token prices for ${vm.provider}/${vm.id}, so its spend cannot be capped.` : "Log vision off: MINERALFLOW_VISION_PROVIDER is not set (no curve family is validated through the hybrid reader yet).");
   } catch (e) { o.log?.(`Log vision off: ${e instanceof Error ? e.message : String(e)}`); }
   const spent = () => calls.reduce((t, c) => t + (c.costUsd ?? 0), 0) + visionCalls.reduce((t, c) => t + c.costUsd, 0);
   const prior = o.priorCostUsd ?? 0;
