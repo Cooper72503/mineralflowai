@@ -22,6 +22,7 @@ import { compareStratigraphic, isWithin, normaliseFormation } from "../../geolog
 import { decodeLine, loadRegional } from "../../geology/regional/layers";
 import { parseFieldName, sanAndresRozContext, describeRoz, rozCitation } from "../../geology/san-andres-roz";
 import { COUNTY_DISTRICTS } from "../../trrc/county-districts";
+import { bulkStore } from "../../geology/discovery/live-adapters";
 import type { CompletionStatus, FormationAtSubject, HydrocarbonIndication, Known, Maybe, PenetrationStatus, Provenance, Subject, SubjectFormationProfile } from "../contracts";
 import { coreAnalysesOf, coresOf, CORE_DATASETS } from "./cores";
 import { basePicksOf, bestLocation, observationsOf, reconcileWell, type WellPick, type WellPicks } from "./picks";
@@ -411,4 +412,14 @@ function nearestSubjectMiles(ctx: Context, w: WellData, centre: { lat: number; l
   if (w.lat === null || w.lng === null) return null;
   const pts = [...(centre ? [centre] : []), ...ctx.subjects.filter(s => s.lat !== null).map(s => ({ lat: s.lat!, lng: s.lng! }))];
   return pts.length ? Math.min(...pts.map(p => milesBetween(p, { lat: w.lat!, lng: w.lng! }))) : null;
+}
+
+/**
+ * profileSubject bound to a bulk store, in discovery stage 1's shape (ProfileSubject: subject → profile). The store
+ * defaults to the server's (MINERALFLOW_BULK_DIR, the process-wide reader of live-adapters); null when none is
+ * installed, so a caller reports "not wired" instead of failing every subject. Wiring, read at run time:
+ *   `profile: formationProfiler()` in discoveryWiring().
+ */
+export function formationProfiler(store: BulkStore | undefined = bulkStore(), opts: ProfileOptions = {}): ((subject: Subject) => Promise<SubjectFormationProfile>) | null {
+  return store ? subject => profileSubject(store, subject, opts) : null;
 }
