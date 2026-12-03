@@ -16,7 +16,7 @@ import { ROCK_ORDER } from "../contracts";
 import { fmtApi, OBJECTIVE_MAX, titleFor, type InvestigationRequest } from "../../brain/requests";
 import type { StoreRef } from "./area";
 import { runStage0, type Stage0Result } from "./stage0";
-import { classify, compareCandidates, runStage1, type CostModel, type ProfileSubject, type ScreenedCandidate } from "./stage1";
+import { classify, compareCandidates, runStage1, type BasinOf, type CostModel, type ProfileSubject, type ScreenedCandidate } from "./stage1";
 import { OPPORTUNITY_LABEL } from "./vocab";
 
 export const HARD_CAP_USD = 5;
@@ -51,6 +51,8 @@ export interface StepDeps {
   store: StoreRef | null;
   profile: ProfileSubject | null;
   cost: CostModel | null;
+  /** The Permian sub-basin at a candidate, from published boundaries (wiring.ts); absent leaves cost references unapplied. */
+  basinOf?: BasinOf | null;
   /** Deep investigations run on this deployment (the Brain worker is enabled). */
   deepEnabled: boolean;
   now?: () => Date;
@@ -80,7 +82,7 @@ export async function stepCampaign(c: CampaignRow, d: StepDeps): Promise<StepRes
     const total = s0.candidates.length + s0.beyondCeiling;
     await d.db.update({ stage0_json: stage0Summary(s0), stage: `Stage 1: profiling ${s0.candidates.length} candidates rock first` });
     await say(`Stage 1: profiling ${s0.candidates.length} of ${total} candidates rock first`);
-    const s1 = await runStage1(s0, { profile: d.profile, cost: d.cost });
+    const s1 = await runStage1(s0, { profile: d.profile, cost: d.cost, basinOf: d.basinOf });
     const kept = s1.candidates.slice(0, c.spec_json.limits.candidates);
     await d.db.insertCandidates(kept.map(x => row(x)));
     const deep = d.deepEnabled ? c.deep_planned : 0;

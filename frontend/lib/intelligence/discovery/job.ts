@@ -70,9 +70,9 @@ export function supabaseCampaignDb(db: SupabaseClient, job: CampaignJob): Campai
 /** Run the claimed campaign's next step. */
 export async function runCampaignStep(o: { db: SupabaseClient; job: CampaignJob; deepEnabled: boolean; log?: (line: string) => void }): Promise<StepResult> {
   const cdb = supabaseCampaignDb(o.db, o.job);
-  const { profile, cost } = discoveryWiring();
+  const { profile, cost, basinOf } = discoveryWiring();
   return stepCampaign(o.job, {
-    db: cdb, store: storeFromEnv(), profile, cost, deepEnabled: o.deepEnabled,
+    db: cdb, store: storeFromEnv(), profile, cost, basinOf, deepEnabled: o.deepEnabled,
     progress: async stage => { o.log?.(stage); await cdb.update({ stage }); },
   });
 }

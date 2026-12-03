@@ -119,6 +119,14 @@ function frameworkOf(file: RegionalDataFile) {
   return framework;
 }
 
+/** Only the Permian setting at a point (published basin extent and sub-basin boundaries), without reading any layer; null when the data file is not installed. */
+export function permianSettingAt(lat: number, lng: number, dataPath?: string): { inPermianBasin: boolean; subBasin: string | null; source: string } | null {
+  const loaded = loadRegional(dataPath);
+  if (!loaded) return null;
+  const fw = frameworkOf(loaded.file);
+  return { inPermianBasin: insideRings(fw.extent, lng, lat), subBasin: fw.subBasins.find(s => insideRings(s.rings, lng, lat))?.name ?? null, source: fw.source };
+}
+
 /** Regional geology at a point. `surface` is the ground elevation, when known (see epqsElevation). */
 export function regionalGeologyAt(lat: number, lng: number, surface: SurfaceElevation | null, surfaceNote: string | null = null, dataPath?: string): RegionalAt {
   const loaded = loadRegional(dataPath);

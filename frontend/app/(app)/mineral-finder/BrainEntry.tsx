@@ -68,7 +68,11 @@ function LogAttach({ logs, setLogs, idPrefix }: { logs: Attached[]; setLogs: (f:
 
 export default function BrainEntry({ screening }: { screening: React.ReactNode }) {
   const apiFetch = useApiFetch();
-  const [tab, setTab] = useState<Tab>("campaign");
+  const [tab, setTab] = useState<Tab>("discover");
+  // Campaigns appear (and open first) only where they are enabled for this account; elsewhere the page is unchanged.
+  const [campaigns, setCampaigns] = useState(false), [touched, setTouched] = useState(false);
+  useEffect(() => { let gone = false; apiFetch("/api/discovery/campaigns").then(r => r.json()).then(j => { if (!gone && j?.enabled && j?.operator) setCampaigns(true); }).catch(() => {}); return () => { gone = true; }; }, [apiFetch]);
+  useEffect(() => { if (campaigns && !touched) setTab("campaign"); }, [campaigns, touched]);
   const [state, setState] = useState<{ enabled: boolean; operator: boolean; data: Item[] } | null>(null);
   const [api, setApi] = useState(""), [question, setQuestion] = useState("");
   const [field, setField] = useState(""), [county, setCounty] = useState(""), [formation, setFormation] = useState("");
@@ -81,7 +85,7 @@ export default function BrainEntry({ screening }: { screening: React.ReactNode }
   useEffect(() => { let gone = false; apiFetch("/api/brain/investigations").then(r => r.json()).then(j => { if (!gone) setState(j); }).catch(() => { if (!gone) setState({ enabled: false, operator: false, data: [] }); }); return () => { gone = true; }; }, [apiFetch]);
   const available = state?.enabled && state.operator;
   const gate = !state ? null : !state.enabled ? "Deep geological investigation is not enabled on this deployment." : !state.operator ? "Deep geological investigation is not enabled for this account." : null;
-  const tabs: [Tab, string][] = [["campaign", "Discovery campaign"], ["discover", "Discover opportunities"], ["subject", "Investigate a well, lease or location"], ["field", "Investigate a field"]];
+  const tabs: [Tab, string][] = [...(campaigns ? [["campaign", "Discovery campaign"] as [Tab, string]] : []), ["discover", "Discover opportunities"], ["subject", "Investigate a well, lease or location"], ["field", "Investigate a field"]];
   const decimal = (v: string) => (v.trim() === "" ? NaN : Number(v));
   function startSubject() {
     const input: SubjectInput = subject === "api" ? { kind: "api", api, objective } : subject === "lease" ? { kind: "lease", district, lease, leaseType, objective } : { kind: "location", lat: decimal(lat), lng: decimal(lng), radiusMiles: decimal(radius), objective };
@@ -93,7 +97,7 @@ export default function BrainEntry({ screening }: { screening: React.ReactNode }
   const note = <p className={styles.note}>The investigation runs on MineralFlow&apos;s server and usually takes 5 to 15 minutes, up to $5 of inference. You can close this page; results and the full audit are kept. It establishes what public evidence supports and says which parts of the assessment it completed. It never states reserves, and it does not establish rights.</p>;
   return <>
     <div className={b.tabs} role="tablist" aria-label="Mineral Finder">
-      {tabs.map(([id, label]) => <button key={id} role="tab" id={`tab-${id}`} aria-selected={tab === id} aria-controls={`panel-${id}`} className={b.tab} onClick={() => setTab(id)}>{label}</button>)}
+      {tabs.map(([id, label]) => <button key={id} role="tab" id={`tab-${id}`} aria-selected={tab === id} aria-controls={`panel-${id}`} className={b.tab} onClick={() => { setTouched(true); setTab(id); }}>{label}</button>)}
     </div>
     {(invalid ?? error) && <div role="alert" className={styles.error}>{invalid ?? error}</div>}
     <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>

@@ -22,12 +22,13 @@ describe("discovery campaign entry (server-rendered markup)", () => {
     expect(html).not.toMatch(/pricing|per month|subscribe/i);
   });
 
-  it("is the Mineral Finder's first tab; the pilot screening stays under its own tab", async () => {
+  it("leaves the Mineral Finder unchanged until campaigns are known to be enabled for the account", async () => {
+    // Campaign access is fetched after mount; the first render (and any deployment without campaigns) shows no campaign tab.
     const { BrainEntry } = await load();
     const html = renderToStaticMarkup(h(BrainEntry, { screening: h("p", null, "pilot screening") }));
-    expect(html).toMatch(/aria-selected="true"[^>]*>Discovery campaign</);
-    expect(html).toContain("Discover opportunities");
-    expect(html).not.toContain("pilot screening");
+    expect(html).not.toContain("Discovery campaign");
+    expect(html).toMatch(/aria-selected="true"[^>]*>Discover opportunities</);
+    expect(html).toContain("pilot screening");
   });
 });
 
