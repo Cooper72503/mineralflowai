@@ -32,7 +32,8 @@ import { gunzipSync } from "node:zlib";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import type { DepthReference } from "../../brain/contracts";
-import type { BulkStore, StoredCompletion, WellLocation } from "../../geology/bulk/store";
+import type { BulkStore, WellLocation } from "../../geology/bulk/store";
+import type { BulkCompletion } from "../../geology/discovery/trrc-bulk-completions";
 import type { BulkWellbore } from "../../geology/bulk/full-wellbore";
 import { datumOf, isGround, isRigFloor } from "../../geology/depth";
 import { normaliseFormation, filingFlags, type FilingFlag, type MatchLevel } from "../../geology/formations";
@@ -114,7 +115,7 @@ const pos = (v: number | null | undefined) => (typeof v === "number" && Number.i
 const elev = (v: number | null | undefined) => (typeof v === "number" && Number.isFinite(v) && v !== 0 ? v : null);
 
 /** Every formation row of a well's filings, normalised (no row is skipped here; R1 applies later). */
-export function observationsOf(api10: string, completions: StoredCompletion[], wellbore: BulkWellbore | null): Observation[] {
+export function observationsOf(api10: string, completions: BulkCompletion[], wellbore: BulkWellbore | null): Observation[] {
   const out: Observation[] = [];
   const add = (o: Omit<Observation, "formation" | "match" | "subunit" | "flags" | "filedName"> & { name: string; remark?: string | null }) => {
     const n = normaliseFormation(o.name);
@@ -205,7 +206,7 @@ export function reconcileWell(api10: string, observations: Observation[], locati
  * else a filing's own NAD83/WGS84 coordinates, else a filing's NAD27 coordinates shifted to NAD83 with the store's
  * fitted datum shift (refused outside the fitted extent). The first three are the store's own order.
  */
-export function bestLocation(layer: WellLocation | null, wellbore: BulkWellbore | null, completions: StoredCompletion[], shift: DatumShiftFit | null): { lat: number; lng: number; source: string } | null {
+export function bestLocation(layer: WellLocation | null, wellbore: BulkWellbore | null, completions: BulkCompletion[], shift: DatumShiftFit | null): { lat: number; lng: number; source: string } | null {
   if (layer) return { lat: layer.lat, lng: layer.lng, source: `TRRC well layer ${layer.source.file} (NAD83; ${layer.conversion})` };
   if (wellbore?.location) return { lat: wellbore.location.lat, lng: wellbore.location.lng, source: "TRRC Full Wellbore new-location segment (WGS84)" };
   const c = completions.find(x => x.lat != null && x.lng != null && (x.latLongDatum === "NAD83" || x.latLongDatum === "WGS84"));
@@ -234,7 +235,7 @@ export function* countyWellPicks(dir: string, county: string, shift: DatumShiftF
     if (existsSync(p)) for (const line of gunzipSync(readFileSync(p)).toString("utf8").split("\n")) { if (!line) continue; const r = JSON.parse(line) as T; const l = m.get(r.api10); if (l) l.push(r); else m.set(r.api10, [r]); }
     return m;
   };
-  const comps = read<StoredCompletion>("completions"), wbs = read<BulkWellbore>("wellbore"), locs = read<WellLocation>("locations");
+  const comps = read<BulkCompletion>("completions"), wbs = read<BulkWellbore>("wellbore"), locs = read<WellLocation>("locations");
   for (const api10 of [...new Set([...comps.keys(), ...wbs.keys()])].sort()) {
     const c = comps.get(api10) ?? [], w = wbs.get(api10)?.[0] ?? null;
     const obs = observationsOf(api10, c, w);
