@@ -296,7 +296,8 @@ export async function runStage0(spec: CampaignSpec, o: Stage0Options): Promise<S
     hits[c.opportunityType]++;
     const k = `${c.subject.kind === "well" ? c.subject.api10 : c.subject.kind === "field" ? `field:${c.subject.fieldNumber ?? c.subject.fieldName}` : c.id}|${c.formation ?? ""}`;
     const o = seen.get(k);
-    if (o) { if (also) o.screeningBasis.push(also); return; }
+    if (o) { if (also && !o.screeningBasis.includes(also)) o.screeningBasis.push(also); return; }
+    if (also) c.screeningBasis.push(also);
     seen.set(k, c); out.push(c);
   };
 
