@@ -58,6 +58,15 @@ export interface BulkStore extends BulkSources {
   loaded(): string[];
 }
 
+const openStores = new Map<string, BulkStore>();
+/** The bulk store at MINERALFLOW_BULK_DIR (or `dir`), opened once per directory; undefined when none is installed. */
+export function bulkStore(dir = process.env.MINERALFLOW_BULK_DIR): BulkStore | undefined {
+  if (!dir || !existsSync(path.join(dir, "manifest.json"))) return undefined;
+  let r = openStores.get(dir);
+  if (!r) { r = bulkSources(dir); openStores.set(dir, r); }
+  return r;
+}
+
 export function bulkSources(dir: string, o: { maxCounties?: number } = {}): BulkStore {
   const manifest: StoreManifest = JSON.parse(readFileSync(path.join(dir, "manifest.json"), "utf8"));
   const max = o.maxCounties ?? Number(process.env.MINERALFLOW_BULK_COUNTIES ?? 3) * 3;

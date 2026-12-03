@@ -3,12 +3,15 @@
  * model calls, no TRRC query apps, no downloads. Prints candidate counts per type, the stage-1 classes and tiers, the
  * runtime, and the top of the ranking.
  *
- *   npx tsx scripts/discovery-campaign.ts --store <bulk store dir> ["<request>"] [--circle lat,lng,miles] [--cost <development-cost.ts>] [--json <out.json>]
+ *   npx tsx scripts/discovery-campaign.ts --store <bulk store dir> ["<request>"] [--circle lat,lng,miles] [--stub-profile] [--cost <development-cost.ts>] [--json <out.json>]
  *
- * Formation profiles are not wired on this branch: stage 1 runs with a stub profile that holds no formations, so rock
- * tiers rest on stage 0's screening facts (see lib/intelligence/discovery/wiring.ts). --cost points at a module
- * exporting COST_TIER, matchCostReferences and referenceRange (lib/engineering/development-cost.ts) to set cost tiers.
+ * Stage 1 uses the same wiring as the worker (lib/intelligence/discovery/wiring.ts): formation profiles on this store,
+ * cited development costs and the Permian sub-basin. --stub-profile replaces the profiles with empty ones; --cost
+ * points at another module exporting COST_TIER, matchCostReferences and referenceRange.
  */
+import { formationProfiler } from "../lib/intelligence/formation/profile";
+import { bulkStore } from "../lib/geology/bulk/store";
+import { basinOf, developmentCost } from "../lib/intelligence/discovery/wiring";
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -20,6 +23,7 @@ import { runStage1, type CostModel } from "../lib/intelligence/discovery/stage1"
 
 const args = process.argv.slice(2);
 const flag = (k: string) => { const i = args.indexOf(k); if (i < 0) return null; const v = args[i + 1]; args.splice(i, 2); return v; };
+const useStub = args.includes("--stub-profile"); if (useStub) args.splice(args.indexOf("--stub-profile"), 1);
 const dir = flag("--store"), costPath = flag("--cost"), jsonOut = flag("--json"), circle = flag("--circle");
 const query = args[0] ?? "Find overlooked conventional oil opportunities in Fisher County.";
 if (!dir) { console.error("--store <bulk store dir> is required"); process.exit(2); }
@@ -37,11 +41,12 @@ if (costPath) {
   const m = await import(pathToFileURL(path.resolve(costPath)).href);
   cost = { tier: m.COST_TIER, match: q => m.matchCostReferences(q), range: m.referenceRange };
 }
-const stub = async (subject: Subject): Promise<SubjectFormationProfile> => ({ subject, wells: [], formations: [], gaps: ["Stub profile: formation profiles are not wired on this branch."], builtAt: new Date().toISOString(), datasets: [] });
+const stub = async (subject: Subject): Promise<SubjectFormationProfile> => ({ subject, wells: [], formations: [], gaps: ["Stub profile (--stub-profile): no formation profile was built."], builtAt: new Date().toISOString(), datasets: [] });
 
 const t0 = Date.now();
 const s0 = await runStage0(spec, { store });
-const s1 = await runStage1(s0, { profile: stub, cost });
+const real = useStub ? null : formationProfiler(bulkStore(dir!));
+const s1 = await runStage1(s0, { profile: real ?? stub, cost: cost ?? developmentCost, basinOf });
 const total = Date.now() - t0;
 
 const tally = <T extends string>(xs: T[]) => xs.reduce((m, x) => ({ ...m, [x]: (m[x] ?? 0) + 1 }), {} as Record<string, number>);

@@ -13,11 +13,11 @@ describe("discovery wiring", () => {
     expect(basinOf({} as Stage0Candidate, null)).toBeNull();
   });
 
-  it("wires cited development costs and the sub-basin into stage 1; the formation profile is not wired yet", () => {
+  it("wires cited development costs, the sub-basin and (where a bulk store is installed) the formation profile into stage 1", () => {
     const w = discoveryWiring();
     expect(w.cost!.tier.reentry_plugged).toBe("C2_reenter_plugged_wellbore");
     expect(w.cost!.range(w.cost!.match({ activity: "new_horizontal", basin: "midland", tvdFt: 8000 }))).toMatchObject({ lowUsd: 5.5e6, highUsd: 8.6e6 });
     expect(w.basinOf).toBe(basinOf);
-    expect(w.profile).toBeNull();
+    expect(w.profile === null || typeof w.profile === "function").toBe(true);
   });
 });

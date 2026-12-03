@@ -1,0 +1,8624 @@
+{
+ "scoredAt": "2026-12-03T17:52:45.613Z",
+ "protocol": "docs/validation/regional-layer-bulk-protocol-2026-12-02.md",
+ "store": {
+  "builtAt": "2026-12-01T09:25:04.421Z",
+  "completions": "approvals and submissions 2020-08-31 → 2026-11-29",
+  "wellbore": "statewide; retrieved 2026-11-30; latest filing date in the file 2026-11-24",
+  "locations": "2026-12-01"
+ },
+ "countiesRead": 62,
+ "locationSourcesSetA": {
+  "TRRC well layer": 121518,
+  "TRRC Full Wellbore new-location segment": 190
+ },
+ "layers": {
+  "eia-midland-wolfcamp-a-structure-2020": {
+   "formation": "Wolfcamp A",
+   "basin": "Midland Basin",
+   "publishedOn": "2020-04-20",
+   "contourIntervalFt": 250,
+   "sets": {
+    "A": {
+     "interpolated": {
+      "n": 11796,
+      "meanBiasFt": 33,
+      "medianBiasFt": 20,
+      "maeFt": 155,
+      "rmseFt": 1447,
+      "p50AbsFt": 38,
+      "p90AbsFt": 250,
+      "maxAbsFt": 89985,
+      "over500": 642,
+      "over1000": 284
+     },
+     "extrapolated": {
+      "n": 2360,
+      "meanBiasFt": -199,
+      "medianBiasFt": -44,
+      "maeFt": 317,
+      "rmseFt": 538,
+      "p50AbsFt": 125,
+      "p90AbsFt": 724,
+      "maxAbsFt": 7478,
+      "over500": 676,
+      "over1000": 117
+     },
+     "conflictingFilingsWells": 197
+    },
+    "B": {
+     "interpolated": {
+      "n": 7231,
+      "meanBiasFt": 26,
+      "medianBiasFt": 18,
+      "maeFt": 127,
+      "rmseFt": 1224,
+      "p50AbsFt": 34,
+      "p90AbsFt": 172,
+      "maxAbsFt": 89985,
+      "over500": 309,
+      "over1000": 136
+     },
+     "extrapolated": {
+      "n": 1180,
+      "meanBiasFt": -122,
+      "medianBiasFt": -25,
+      "maeFt": 234,
+      "rmseFt": 414,
+      "p50AbsFt": 87,
+      "p90AbsFt": 666,
+      "maxAbsFt": 2704,
+      "over500": 215,
+      "over1000": 45
+     },
+     "conflictingFilingsWells": 159
+    },
+    "C": {
+     "interpolated": {
+      "n": 27387,
+      "meanBiasFt": 63,
+      "medianBiasFt": 30,
+      "maeFt": 201,
+      "rmseFt": 844,
+      "p50AbsFt": 62,
+      "p90AbsFt": 530,
+      "maxAbsFt": 84615,
+      "over500": 2876,
+      "over1000": 1242
+     },
+     "extrapolated": {
+      "n": 7928,
+      "meanBiasFt": -69,
+      "medianBiasFt": -11,
+      "maeFt": 338,
+      "rmseFt": 1144,
+      "p50AbsFt": 143,
+      "p90AbsFt": 807,
+      "maxAbsFt": 83002,
+      "over500": 1761,
+      "over1000": 505
+     },
+     "conflictingFilingsWells": 382
+    }
+   },
+   "A": {
+    "byCounty": {
+     "103 Crane": {
+      "n": 102,
+      "meanBiasFt": -931,
+      "medianBiasFt": -975,
+      "maeFt": 931,
+      "rmseFt": 1041,
+      "p50AbsFt": 970,
+      "p90AbsFt": 1185,
+      "maxAbsFt": 3045,
+      "over500": 80,
+      "over1000": 46
+     },
+     "105 Crockett": {
+      "n": 109,
+      "meanBiasFt": 23,
+      "medianBiasFt": 17,
+      "maeFt": 230,
+      "rmseFt": 353,
+      "p50AbsFt": 128,
+      "p90AbsFt": 562,
+      "maxAbsFt": 1198,
+      "over500": 14,
+      "over1000": 3
+     },
+     "115 Dawson": {
+      "n": 46,
+      "meanBiasFt": 16,
+      "medianBiasFt": 11,
+      "maeFt": 109,
+      "rmseFt": 254,
+      "p50AbsFt": 40,
+      "p90AbsFt": 154,
+      "maxAbsFt": 1285,
+      "over500": 2,
+      "over1000": 1
+     },
+     "135 Ector": {
+      "n": 167,
+      "meanBiasFt": -45,
+      "medianBiasFt": 39,
+      "maeFt": 235,
+      "rmseFt": 434,
+      "p50AbsFt": 99,
+      "p90AbsFt": 706,
+      "maxAbsFt": 2222,
+      "over500": 21,
+      "over1000": 6
+     },
+     "165 Gaines": {
+      "n": 23,
+      "meanBiasFt": -234,
+      "medianBiasFt": -7,
+      "maeFt": 398,
+      "rmseFt": 632,
+      "p50AbsFt": 179,
+      "p90AbsFt": 1382,
+      "maxAbsFt": 1425,
+      "over500": 5,
+      "over1000": 4
+     },
+     "169 Garza": {
+      "n": 12,
+      "meanBiasFt": -444,
+      "medianBiasFt": -389,
+      "maeFt": 444,
+      "rmseFt": 471,
+      "p50AbsFt": 362,
+      "p90AbsFt": 715,
+      "maxAbsFt": 771,
+      "over500": 3,
+      "over1000": 0
+     },
+     "173 Glasscock": {
+      "n": 1101,
+      "meanBiasFt": 73,
+      "medianBiasFt": 28,
+      "maeFt": 170,
+      "rmseFt": 892,
+      "p50AbsFt": 34,
+      "p90AbsFt": 240,
+      "maxAbsFt": 24360,
+      "over500": 63,
+      "over1000": 37
+     },
+     "227 Howard": {
+      "n": 1478,
+      "meanBiasFt": 47,
+      "medianBiasFt": 7,
+      "maeFt": 155,
+      "rmseFt": 1925,
+      "p50AbsFt": 42,
+      "p90AbsFt": 214,
+      "maxAbsFt": 73195,
+      "over500": 52,
+      "over1000": 25
+     },
+     "235 Irion": {
+      "n": 555,
+      "meanBiasFt": 69,
+      "medianBiasFt": 17,
+      "maeFt": 130,
+      "rmseFt": 264,
+      "p50AbsFt": 34,
+      "p90AbsFt": 418,
+      "maxAbsFt": 1641,
+      "over500": 48,
+      "over1000": 6
+     },
+     "317 Martin": {
+      "n": 2268,
+      "meanBiasFt": -4,
+      "medianBiasFt": 20,
+      "maeFt": 82,
+      "rmseFt": 646,
+      "p50AbsFt": 31,
+      "p90AbsFt": 106,
+      "maxAbsFt": 25616,
+      "over500": 39,
+      "over1000": 17
+     },
+     "329 Midland": {
+      "n": 2286,
+      "meanBiasFt": 12,
+      "medianBiasFt": 23,
+      "maeFt": 89,
+      "rmseFt": 681,
+      "p50AbsFt": 33,
+      "p90AbsFt": 116,
+      "maxAbsFt": 25048,
+      "over500": 34,
+      "over1000": 12
+     },
+     "335 Mitchell": {
+      "n": 19,
+      "meanBiasFt": -242,
+      "medianBiasFt": -151,
+      "maeFt": 242,
+      "rmseFt": 340,
+      "p50AbsFt": 151,
+      "p90AbsFt": 492,
+      "maxAbsFt": 1162,
+      "over500": 1,
+      "over1000": 1
+     },
+     "383 Reagan": {
+      "n": 1101,
+      "meanBiasFt": 46,
+      "medianBiasFt": 26,
+      "maeFt": 184,
+      "rmseFt": 1099,
+      "p50AbsFt": 35,
+      "p90AbsFt": 285,
+      "maxAbsFt": 24012,
+      "over500": 70,
+      "over1000": 34
+     },
+     "413 Schleicher": {
+      "n": 24,
+      "meanBiasFt": 344,
+      "medianBiasFt": 144,
+      "maeFt": 479,
+      "rmseFt": 658,
+      "p50AbsFt": 273,
+      "p90AbsFt": 1021,
+      "maxAbsFt": 2001,
+      "over500": 10,
+      "over1000": 3
+     },
+     "415 Scurry": {
+      "n": 39,
+      "meanBiasFt": -515,
+      "medianBiasFt": -573,
+      "maeFt": 526,
+      "rmseFt": 595,
+      "p50AbsFt": 573,
+      "p90AbsFt": 879,
+      "maxAbsFt": 1453,
+      "over500": 23,
+      "over1000": 1
+     },
+     "431 Sterling": {
+      "n": 203,
+      "meanBiasFt": 266,
+      "medianBiasFt": 45,
+      "maeFt": 359,
+      "rmseFt": 631,
+      "p50AbsFt": 70,
+      "p90AbsFt": 1282,
+      "maxAbsFt": 2365,
+      "over500": 48,
+      "over1000": 39
+     },
+     "445 Terry": {
+      "n": 28,
+      "meanBiasFt": -1014,
+      "medianBiasFt": -1158,
+      "maeFt": 1014,
+      "rmseFt": 1106,
+      "p50AbsFt": 707,
+      "p90AbsFt": 1544,
+      "maxAbsFt": 1558,
+      "over500": 27,
+      "over1000": 14
+     },
+     "451 Tom Green": {
+      "n": 55,
+      "meanBiasFt": 11,
+      "medianBiasFt": 25,
+      "maeFt": 107,
+      "rmseFt": 198,
+      "p50AbsFt": 39,
+      "p90AbsFt": 244,
+      "maxAbsFt": 770,
+      "over500": 3,
+      "over1000": 0
+     },
+     "461 Upton": {
+      "n": 1604,
+      "meanBiasFt": 119,
+      "medianBiasFt": 13,
+      "maeFt": 217,
+      "rmseFt": 3020,
+      "p50AbsFt": 39,
+      "p90AbsFt": 195,
+      "maxAbsFt": 89985,
+      "over500": 75,
+      "over1000": 31
+     },
+     "003 Andrews": {
+      "n": 363,
+      "meanBiasFt": 85,
+      "medianBiasFt": 58,
+      "maeFt": 139,
+      "rmseFt": 255,
+      "p50AbsFt": 79,
+      "p90AbsFt": 286,
+      "maxAbsFt": 2212,
+      "over500": 14,
+      "over1000": 2
+     },
+     "033 Borden": {
+      "n": 201,
+      "meanBiasFt": 34,
+      "medianBiasFt": 18,
+      "maeFt": 96,
+      "rmseFt": 155,
+      "p50AbsFt": 54,
+      "p90AbsFt": 266,
+      "maxAbsFt": 689,
+      "over500": 4,
+      "over1000": 0
+     }
+    },
+    "byDatum": {
+     "ground": {
+      "n": 9743,
+      "meanBiasFt": 39,
+      "medianBiasFt": 25,
+      "maeFt": 165,
+      "rmseFt": 1563,
+      "p50AbsFt": 42,
+      "p90AbsFt": 289,
+      "maxAbsFt": 89985,
+      "over500": 569,
+      "over1000": 238
+     },
+     "rig": {
+      "n": 2016,
+      "meanBiasFt": 4,
+      "medianBiasFt": 1,
+      "maeFt": 107,
+      "rmseFt": 674,
+      "p50AbsFt": 23,
+      "p90AbsFt": 96,
+      "maxAbsFt": 24360,
+      "over500": 71,
+      "over1000": 46
+     },
+     "unknown": {
+      "n": 37,
+      "meanBiasFt": 79,
+      "medianBiasFt": 64,
+      "maeFt": 141,
+      "rmseFt": 209,
+      "p50AbsFt": 90,
+      "p90AbsFt": 341,
+      "maxAbsFt": 668,
+      "over500": 2,
+      "over1000": 0
+     }
+    },
+    "byDatumCode": {
+     "GL": {
+      "n": 7220,
+      "meanBiasFt": 33,
+      "medianBiasFt": 25,
+      "maeFt": 159,
+      "rmseFt": 1405,
+      "p50AbsFt": 43,
+      "p90AbsFt": 279,
+      "maxAbsFt": 79780,
+      "over500": 408,
+      "over1000": 167
+     },
+     "GR": {
+      "n": 2523,
+      "meanBiasFt": 56,
+      "medianBiasFt": 24,
+      "maeFt": 184,
+      "rmseFt": 1946,
+      "p50AbsFt": 39,
+      "p90AbsFt": 321,
+      "maxAbsFt": 89985,
+      "over500": 161,
+      "over1000": 71
+     },
+     "RKB": {
+      "n": 1903,
+      "meanBiasFt": 8,
+      "medianBiasFt": 1,
+      "maeFt": 96,
+      "rmseFt": 678,
+      "p50AbsFt": 22,
+      "p90AbsFt": 89,
+      "maxAbsFt": 24360,
+      "over500": 49,
+      "over1000": 32
+     },
+     "KB": {
+      "n": 81,
+      "meanBiasFt": 38,
+      "medianBiasFt": 8,
+      "maeFt": 167,
+      "rmseFt": 364,
+      "p50AbsFt": 52,
+      "p90AbsFt": 641,
+      "maxAbsFt": 1557,
+      "over500": 10,
+      "over1000": 4
+     },
+     "unknown": {
+      "n": 37,
+      "meanBiasFt": 79,
+      "medianBiasFt": 64,
+      "maeFt": 141,
+      "rmseFt": 209,
+      "p50AbsFt": 90,
+      "p90AbsFt": 341,
+      "maxAbsFt": 668,
+      "over500": 2,
+      "over1000": 0
+     },
+     "DF": {
+      "n": 28,
+      "meanBiasFt": -389,
+      "medianBiasFt": -63,
+      "maeFt": 683,
+      "rmseFt": 1018,
+      "p50AbsFt": 357,
+      "p90AbsFt": 1382,
+      "maxAbsFt": 3438,
+      "over500": 12,
+      "over1000": 10
+     },
+     "RT": {
+      "n": 4,
+      "meanBiasFt": 13,
+      "medianBiasFt": -7,
+      "maeFt": 31,
+      "rmseFt": 42,
+      "p50AbsFt": 8,
+      "p90AbsFt": 79,
+      "maxAbsFt": 79,
+      "over500": 0,
+      "over1000": 0
+     }
+    },
+    "byMatch": {
+     "interpretive": {
+      "n": 11672,
+      "meanBiasFt": 33,
+      "medianBiasFt": 20,
+      "maeFt": 155,
+      "rmseFt": 1454,
+      "p50AbsFt": 38,
+      "p90AbsFt": 252,
+      "maxAbsFt": 89985,
+      "over500": 640,
+      "over1000": 282
+     },
+     "exact": {
+      "n": 124,
+      "meanBiasFt": 23,
+      "medianBiasFt": 74,
+      "maeFt": 137,
+      "rmseFt": 437,
+      "p50AbsFt": 84,
+      "p90AbsFt": 172,
+      "maxAbsFt": 3438,
+      "over500": 2,
+      "over1000": 2
+     }
+    },
+    "byDataset": {
+     "completions": {
+      "n": 10561,
+      "meanBiasFt": 27,
+      "medianBiasFt": 19,
+      "maeFt": 152,
+      "rmseFt": 1524,
+      "p50AbsFt": 37,
+      "p90AbsFt": 219,
+      "maxAbsFt": 89985,
+      "over500": 524,
+      "over1000": 222
+     },
+     "wellbore": {
+      "n": 1235,
+      "meanBiasFt": 82,
+      "medianBiasFt": 27,
+      "maeFt": 178,
+      "rmseFt": 391,
+      "p50AbsFt": 53,
+      "p90AbsFt": 472,
+      "maxAbsFt": 2601,
+      "over500": 118,
+      "over1000": 62
+     }
+    },
+    "byProfile": {
+     "horizontal": {
+      "n": 8945,
+      "meanBiasFt": 28,
+      "medianBiasFt": 19,
+      "maeFt": 132,
+      "rmseFt": 1452,
+      "p50AbsFt": 34,
+      "p90AbsFt": 157,
+      "maxAbsFt": 89985,
+      "over500": 303,
+      "over1000": 133
+     },
+     "vertical": {
+      "n": 1708,
+      "meanBiasFt": 45,
+      "medianBiasFt": 22,
+      "maeFt": 249,
+      "rmseFt": 1821,
+      "p50AbsFt": 61,
+      "p90AbsFt": 631,
+      "maxAbsFt": 73195,
+      "over500": 219,
+      "over1000": 88
+     },
+     "unknown": {
+      "n": 1064,
+      "meanBiasFt": 70,
+      "medianBiasFt": 28,
+      "maeFt": 189,
+      "rmseFt": 405,
+      "p50AbsFt": 56,
+      "p90AbsFt": 485,
+      "maxAbsFt": 3438,
+      "over500": 104,
+      "over1000": 58
+     },
+     "directional": {
+      "n": 76,
+      "meanBiasFt": -85,
+      "medianBiasFt": 8,
+      "maeFt": 251,
+      "rmseFt": 422,
+      "p50AbsFt": 125,
+      "p90AbsFt": 649,
+      "maxAbsFt": 1721,
+      "over500": 13,
+      "over1000": 3
+     },
+     "sidetrack": {
+      "n": 3,
+      "meanBiasFt": -1202,
+      "medianBiasFt": -1535,
+      "maeFt": 1202,
+      "rmseFt": 1297,
+      "p50AbsFt": 1535,
+      "p90AbsFt": 1558,
+      "maxAbsFt": 1558,
+      "over500": 3,
+      "over1000": 2
+     }
+    },
+    "screened": {
+     "removed": 1490,
+     "n": 10306,
+     "meanBiasFt": 22,
+     "medianBiasFt": 19,
+     "maeFt": 43,
+     "rmseFt": 58,
+     "p50AbsFt": 32,
+     "p90AbsFt": 100,
+     "maxAbsFt": 190,
+     "over500": 0,
+     "over1000": 0
+    },
+    "declustered1km": {
+     "n": 3985,
+     "meanBiasFt": 30,
+     "medianBiasFt": 18,
+     "maeFt": 159,
+     "rmseFt": 1209,
+     "p50AbsFt": 42,
+     "p90AbsFt": 363,
+     "maxAbsFt": 73195,
+     "over500": 287,
+     "over1000": 123
+    },
+    "bootstrap": {
+     "medianAbsCi95": [
+      37,
+      39
+     ],
+     "medianBiasCi95": [
+      19,
+      21
+     ]
+    },
+    "outliers": [
+     {
+      "api10": "4246141627",
+      "county": "461 Upton",
+      "filedName": "WOLFCAMP",
+      "depthFt": 99099,
+      "elevationFt": 2856,
+      "datum": "GR",
+      "mapFt": -6258,
+      "status": "interpolated",
+      "errorFt": 89985,
+      "conflictingFilings": true,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4246140951",
+      "county": "461 Upton",
+      "filedName": "WOLFCAMP",
+      "depthFt": 88651,
+      "elevationFt": 2751,
+      "datum": "GL",
+      "mapFt": -6120,
+      "status": "interpolated",
+      "errorFt": 79780,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4222737855",
+      "county": "227 Howard",
+      "filedName": "WOLFCAMP",
+      "depthFt": 81250,
+      "elevationFt": 2547,
+      "datum": "GL",
+      "mapFt": -5508,
+      "status": "interpolated",
+      "errorFt": 73195,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4231743924",
+      "county": "317 Martin",
+      "filedName": "WOLFCAMP",
+      "depthFt": 5870,
+      "elevationFt": 25611,
+      "datum": "GL",
+      "mapFt": -5875,
+      "status": "interpolated",
+      "errorFt": -25616,
+      "conflictingFilings": true,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4232943962",
+      "county": "329 Midland",
+      "filedName": "WOLFCAMP",
+      "depthFt": 9186,
+      "elevationFt": 27896,
+      "datum": "GR",
+      "mapFt": -6338,
+      "status": "interpolated",
+      "errorFt": -25048,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4217338892",
+      "county": "173 Glasscock",
+      "filedName": "WOLFCAMP",
+      "depthFt": 8305,
+      "elevationFt": 27100,
+      "datum": "RKB",
+      "mapFt": -5565,
+      "status": "interpolated",
+      "errorFt": -24360,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4238338443",
+      "county": "383 Reagan",
+      "filedName": "WOLFCAMP",
+      "depthFt": 7571,
+      "elevationFt": 26680,
+      "datum": "GR",
+      "mapFt": -4903,
+      "status": "interpolated",
+      "errorFt": -24012,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4238341587",
+      "county": "383 Reagan",
+      "filedName": "WOLFCAMP",
+      "depthFt": 8059,
+      "elevationFt": 26009,
+      "datum": "GL",
+      "mapFt": -5428,
+      "status": "interpolated",
+      "errorFt": -23378,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4232941340",
+      "county": "329 Midland",
+      "filedName": "WOLFCAMP",
+      "depthFt": 8920,
+      "elevationFt": 19790,
+      "datum": "GL",
+      "mapFt": -6014,
+      "status": "interpolated",
+      "errorFt": -16884,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4231742830",
+      "county": "317 Martin",
+      "filedName": "WOLFCAMP",
+      "depthFt": 8759,
+      "elevationFt": 16551,
+      "datum": "GL",
+      "mapFt": -6029,
+      "status": "interpolated",
+      "errorFt": -13821,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     }
+    ]
+   },
+   "excluded": {
+    "C: outside the map": 11565,
+    "depth zero or missing": 21233,
+    "A: outside the map": 8235,
+    "marked not encountered": 467,
+    "A: no filed elevation": 641,
+    "C: no filed elevation": 515,
+    "B: no filed elevation": 251,
+    "B: outside the map": 4883,
+    "B: no spud date": 1781,
+    "base pick": 7,
+    "C: no location": 3,
+    "A: no location": 3,
+    "B: no location": 3
+   }
+  },
+  "eia-midland-wolfcamp-b-structure-2020": {
+   "formation": "Wolfcamp B",
+   "basin": "Midland Basin",
+   "publishedOn": "2020-04-20",
+   "contourIntervalFt": 250,
+   "sets": {
+    "A": {
+     "interpolated": {
+      "n": 227,
+      "meanBiasFt": -79,
+      "medianBiasFt": -54,
+      "maeFt": 125,
+      "rmseFt": 286,
+      "p50AbsFt": 76,
+      "p90AbsFt": 244,
+      "maxAbsFt": 3490,
+      "over500": 6,
+      "over1000": 1
+     },
+     "extrapolated": {
+      "n": 67,
+      "meanBiasFt": -54,
+      "medianBiasFt": -37,
+      "maeFt": 246,
+      "rmseFt": 461,
+      "p50AbsFt": 224,
+      "p90AbsFt": 302,
+      "maxAbsFt": 3292,
+      "over500": 2,
+      "over1000": 1
+     },
+     "conflictingFilingsWells": 1
+    },
+    "B": {
+     "interpolated": {
+      "n": 191,
+      "meanBiasFt": -50,
+      "medianBiasFt": -48,
+      "maeFt": 94,
+      "rmseFt": 138,
+      "p50AbsFt": 61,
+      "p90AbsFt": 228,
+      "maxAbsFt": 804,
+      "over500": 1,
+      "over1000": 0
+     },
+     "extrapolated": {
+      "n": 47,
+      "meanBiasFt": -122,
+      "medianBiasFt": -154,
+      "maeFt": 254,
+      "rmseFt": 526,
+      "p50AbsFt": 200,
+      "p90AbsFt": 302,
+      "maxAbsFt": 3292,
+      "over500": 2,
+      "over1000": 1
+     },
+     "conflictingFilingsWells": 1
+    },
+    "C": {
+     "interpolated": {
+      "n": 236,
+      "meanBiasFt": -7,
+      "medianBiasFt": 6,
+      "maeFt": 133,
+      "rmseFt": 264,
+      "p50AbsFt": 70,
+      "p90AbsFt": 334,
+      "maxAbsFt": 2687,
+      "over500": 13,
+      "over1000": 1
+     },
+     "extrapolated": {
+      "n": 138,
+      "meanBiasFt": 372,
+      "medianBiasFt": 335,
+      "maeFt": 600,
+      "rmseFt": 751,
+      "p50AbsFt": 478,
+      "p90AbsFt": 1154,
+      "maxAbsFt": 2048,
+      "over500": 66,
+      "over1000": 45
+     },
+     "conflictingFilingsWells": 3
+    }
+   },
+   "A": {
+    "byCounty": {
+     "173 Glasscock": {
+      "n": 24,
+      "meanBiasFt": -232,
+      "medianBiasFt": -234,
+      "maeFt": 232,
+      "rmseFt": 259,
+      "p50AbsFt": 233,
+      "p90AbsFt": 365,
+      "maxAbsFt": 512,
+      "over500": 1,
+      "over1000": 0
+     },
+     "317 Martin": {
+      "n": 31,
+      "meanBiasFt": -68,
+      "medianBiasFt": -85,
+      "maeFt": 79,
+      "rmseFt": 88,
+      "p50AbsFt": 85,
+      "p90AbsFt": 131,
+      "maxAbsFt": 143,
+      "over500": 0,
+      "over1000": 0
+     },
+     "329 Midland": {
+      "n": 23,
+      "meanBiasFt": -140,
+      "medianBiasFt": -101,
+      "maeFt": 215,
+      "rmseFt": 330,
+      "p50AbsFt": 118,
+      "p90AbsFt": 652,
+      "maxAbsFt": 950,
+      "over500": 4,
+      "over1000": 0
+     },
+     "383 Reagan": {
+      "n": 77,
+      "meanBiasFt": -48,
+      "medianBiasFt": -24,
+      "maeFt": 118,
+      "rmseFt": 415,
+      "p50AbsFt": 49,
+      "p90AbsFt": 138,
+      "maxAbsFt": 3490,
+      "over500": 1,
+      "over1000": 1
+     },
+     "461 Upton": {
+      "n": 61,
+      "meanBiasFt": -41,
+      "medianBiasFt": -24,
+      "maeFt": 73,
+      "rmseFt": 98,
+      "p50AbsFt": 48,
+      "p90AbsFt": 168,
+      "maxAbsFt": 270,
+      "over500": 0,
+      "over1000": 0
+     }
+    },
+    "byDatum": {
+     "ground": {
+      "n": 222,
+      "meanBiasFt": -65,
+      "medianBiasFt": -55,
+      "maeFt": 110,
+      "rmseFt": 169,
+      "p50AbsFt": 76,
+      "p90AbsFt": 243,
+      "maxAbsFt": 950,
+      "over500": 5,
+      "over1000": 0
+     },
+     "rig": {
+      "n": 5,
+      "meanBiasFt": -703,
+      "medianBiasFt": 57,
+      "maeFt": 776,
+      "rmseFt": 1564,
+      "p50AbsFt": 67,
+      "p90AbsFt": 3490,
+      "maxAbsFt": 3490,
+      "over500": 1,
+      "over1000": 1
+     }
+    },
+    "byDatumCode": {
+     "GL": {
+      "n": 177,
+      "meanBiasFt": -57,
+      "medianBiasFt": -52,
+      "maeFt": 109,
+      "rmseFt": 172,
+      "p50AbsFt": 69,
+      "p90AbsFt": 243,
+      "maxAbsFt": 950,
+      "over500": 5,
+      "over1000": 0
+     },
+     "GR": {
+      "n": 45,
+      "meanBiasFt": -96,
+      "medianBiasFt": -61,
+      "maeFt": 116,
+      "rmseFt": 157,
+      "p50AbsFt": 100,
+      "p90AbsFt": 300,
+      "maxAbsFt": 372,
+      "over500": 0,
+      "over1000": 0
+     },
+     "RKB": {
+      "n": 3,
+      "meanBiasFt": 61,
+      "medianBiasFt": 58,
+      "maeFt": 61,
+      "rmseFt": 61,
+      "p50AbsFt": 58,
+      "p90AbsFt": 67,
+      "maxAbsFt": 67,
+      "over500": 0,
+      "over1000": 0
+     },
+     "DF": {
+      "n": 2,
+      "meanBiasFt": -1848,
+      "medianBiasFt": -3490,
+      "maeFt": 1848,
+      "rmseFt": 2472,
+      "p50AbsFt": 206,
+      "p90AbsFt": 3490,
+      "maxAbsFt": 3490,
+      "over500": 1,
+      "over1000": 1
+     }
+    },
+    "byMatch": {
+     "exact": {
+      "n": 200,
+      "meanBiasFt": -85,
+      "medianBiasFt": -57,
+      "maeFt": 131,
+      "rmseFt": 303,
+      "p50AbsFt": 80,
+      "p90AbsFt": 262,
+      "maxAbsFt": 3490,
+      "over500": 6,
+      "over1000": 1
+     },
+     "interpretive": {
+      "n": 27,
+      "meanBiasFt": -38,
+      "medianBiasFt": -7,
+      "maeFt": 79,
+      "rmseFt": 101,
+      "p50AbsFt": 53,
+      "p90AbsFt": 168,
+      "maxAbsFt": 240,
+      "over500": 0,
+      "over1000": 0
+     }
+    },
+    "byDataset": {
+     "completions": {
+      "n": 218,
+      "meanBiasFt": -74,
+      "medianBiasFt": -54,
+      "maeFt": 122,
+      "rmseFt": 287,
+      "p50AbsFt": 75,
+      "p90AbsFt": 239,
+      "maxAbsFt": 3490,
+      "over500": 5,
+      "over1000": 1
+     },
+     "wellbore": {
+      "n": 9,
+      "meanBiasFt": -195,
+      "medianBiasFt": -125,
+      "maeFt": 196,
+      "rmseFt": 269,
+      "p50AbsFt": 125,
+      "p90AbsFt": 512,
+      "maxAbsFt": 512,
+      "over500": 1,
+      "over1000": 0
+     }
+    },
+    "byProfile": {
+     "horizontal": {
+      "n": 214,
+      "meanBiasFt": -61,
+      "medianBiasFt": -55,
+      "maeFt": 105,
+      "rmseFt": 162,
+      "p50AbsFt": 71,
+      "p90AbsFt": 233,
+      "maxAbsFt": 950,
+      "over500": 4,
+      "over1000": 0
+     },
+     "unknown": {
+      "n": 7,
+      "meanBiasFt": -676,
+      "medianBiasFt": -317,
+      "maeFt": 676,
+      "rmseFt": 1346,
+      "p50AbsFt": 317,
+      "p90AbsFt": 3490,
+      "maxAbsFt": 3490,
+      "over500": 2,
+      "over1000": 1
+     },
+     "vertical": {
+      "n": 6,
+      "meanBiasFt": -14,
+      "medianBiasFt": 16,
+      "maeFt": 191,
+      "rmseFt": 228,
+      "p50AbsFt": 221,
+      "p90AbsFt": 372,
+      "maxAbsFt": 372,
+      "over500": 0,
+      "over1000": 0
+     }
+    },
+    "screened": {
+     "removed": 18,
+     "n": 209,
+     "meanBiasFt": -58,
+     "medianBiasFt": -52,
+     "maeFt": 82,
+     "rmseFt": 106,
+     "p50AbsFt": 61,
+     "p90AbsFt": 189,
+     "maxAbsFt": 301,
+     "over500": 0,
+     "over1000": 0
+    },
+    "declustered1km": {
+     "n": 100,
+     "meanBiasFt": -131,
+     "medianBiasFt": -85,
+     "maeFt": 178,
+     "rmseFt": 411,
+     "p50AbsFt": 99,
+     "p90AbsFt": 344,
+     "maxAbsFt": 3490,
+     "over500": 6,
+     "over1000": 1
+    },
+    "bootstrap": {
+     "medianAbsCi95": [
+      59,
+      85
+     ],
+     "medianBiasCi95": [
+      -65,
+      -42
+     ]
+    },
+    "outliers": [
+     {
+      "api10": "4238310617",
+      "county": "383 Reagan",
+      "filedName": "WOLFCAMP B",
+      "depthFt": 8089,
+      "elevationFt": 6120,
+      "datum": "DF",
+      "mapFt": -5459,
+      "status": "interpolated",
+      "errorFt": -3490,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4232941344",
+      "county": "329 Midland",
+      "filedName": "WOLFCAMP B",
+      "depthFt": 8650,
+      "elevationFt": 2824,
+      "datum": "GL",
+      "mapFt": -6776,
+      "status": "interpolated",
+      "errorFt": -950,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4232943880",
+      "county": "329 Midland",
+      "filedName": "WOLFCAMP B",
+      "depthFt": 8682,
+      "elevationFt": 2803,
+      "datum": "GL",
+      "mapFt": -6683,
+      "status": "interpolated",
+      "errorFt": -804,
+      "conflictingFilings": true,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4232943207",
+      "county": "329 Midland",
+      "filedName": "WOLFCAMP B",
+      "depthFt": 8978,
+      "elevationFt": 2897,
+      "datum": "GL",
+      "mapFt": -6733,
+      "status": "interpolated",
+      "errorFt": -652,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4232941307",
+      "county": "329 Midland",
+      "filedName": "WOLFCAMP B",
+      "depthFt": 10076,
+      "elevationFt": 2828,
+      "datum": "GL",
+      "mapFt": -6723,
+      "status": "interpolated",
+      "errorFt": 525,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4217332619",
+      "county": "173 Glasscock",
+      "filedName": "WOLFCAMP B",
+      "depthFt": 7610,
+      "elevationFt": 2545,
+      "datum": "GL",
+      "mapFt": -5577,
+      "status": "interpolated",
+      "errorFt": -512,
+      "conflictingFilings": false,
+      "dataset": "wellbore"
+     },
+     {
+      "api10": "4238342155",
+      "county": "383 Reagan",
+      "filedName": "WOLFCAMP B",
+      "depthFt": 8132.4,
+      "elevationFt": 2787,
+      "datum": "GL",
+      "mapFt": -4853,
+      "status": "interpolated",
+      "errorFt": 492,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4238342158",
+      "county": "383 Reagan",
+      "filedName": "WOLFCAMP B",
+      "depthFt": 8076,
+      "elevationFt": 2786,
+      "datum": "GL",
+      "mapFt": -4857,
+      "status": "interpolated",
+      "errorFt": 433,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4238342156",
+      "county": "383 Reagan",
+      "filedName": "WOLFCAMP B",
+      "depthFt": 8045.4,
+      "elevationFt": 2787,
+      "datum": "GL",
+      "mapFt": -4855,
+      "status": "interpolated",
+      "errorFt": 404,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4238341931",
+      "county": "383 Reagan",
+      "filedName": "WOLFCAMP B",
+      "depthFt": 7547,
+      "elevationFt": 2632,
+      "datum": "GL",
+      "mapFt": -5303,
+      "status": "interpolated",
+      "errorFt": -388,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     }
+    ]
+   },
+   "excluded": {
+    "C: outside the map": 43,
+    "B: no spud date": 8,
+    "A: outside the map": 145,
+    "B: outside the map": 134,
+    "marked not encountered": 7,
+    "depth zero or missing": 3,
+    "A: no filed elevation": 22,
+    "C: no filed elevation": 6,
+    "B: no filed elevation": 7
+   }
+  },
+  "eia-midland-wolfcamp-c-structure-2020": {
+   "formation": "Wolfcamp C",
+   "basin": "Midland Basin",
+   "publishedOn": "2020-04-20",
+   "contourIntervalFt": 250,
+   "sets": {
+    "A": {
+     "interpolated": {
+      "n": 81,
+      "meanBiasFt": -282,
+      "medianBiasFt": -281,
+      "maeFt": 352,
+      "rmseFt": 442,
+      "p50AbsFt": 333,
+      "p90AbsFt": 538,
+      "maxAbsFt": 1363,
+      "over500": 14,
+      "over1000": 3
+     },
+     "extrapolated": {
+      "n": 17,
+      "meanBiasFt": -405,
+      "medianBiasFt": -354,
+      "maeFt": 488,
+      "rmseFt": 635,
+      "p50AbsFt": 354,
+      "p90AbsFt": 878,
+      "maxAbsFt": 1665,
+      "over500": 8,
+      "over1000": 1
+     },
+     "conflictingFilingsWells": 3
+    },
+    "B": {
+     "interpolated": {
+      "n": 60,
+      "meanBiasFt": -234,
+      "medianBiasFt": -280,
+      "maeFt": 293,
+      "rmseFt": 333,
+      "p50AbsFt": 270,
+      "p90AbsFt": 505,
+      "maxAbsFt": 657,
+      "over500": 7,
+      "over1000": 0
+     },
+     "extrapolated": {
+      "n": 15,
+      "meanBiasFt": -290,
+      "medianBiasFt": -319,
+      "maeFt": 383,
+      "rmseFt": 471,
+      "p50AbsFt": 319,
+      "p90AbsFt": 777,
+      "maxAbsFt": 825,
+      "over500": 6,
+      "over1000": 0
+     },
+     "conflictingFilingsWells": 0
+    },
+    "C": {
+     "interpolated": {
+      "n": 112,
+      "meanBiasFt": -494,
+      "medianBiasFt": -448,
+      "maeFt": 590,
+      "rmseFt": 708,
+      "p50AbsFt": 450,
+      "p90AbsFt": 1222,
+      "maxAbsFt": 2129,
+      "over500": 39,
+      "over1000": 21
+     },
+     "extrapolated": {
+      "n": 138,
+      "meanBiasFt": -873,
+      "medianBiasFt": -772,
+      "maeFt": 900,
+      "rmseFt": 1102,
+      "p50AbsFt": 772,
+      "p90AbsFt": 1789,
+      "maxAbsFt": 2725,
+      "over500": 78,
+      "over1000": 60
+     },
+     "conflictingFilingsWells": 0
+    }
+   },
+   "A": {
+    "byCounty": {
+     "173 Glasscock": {
+      "n": 23,
+      "meanBiasFt": -444,
+      "medianBiasFt": -451,
+      "maeFt": 476,
+      "rmseFt": 586,
+      "p50AbsFt": 451,
+      "p90AbsFt": 1185,
+      "maxAbsFt": 1363,
+      "over500": 6,
+      "over1000": 3
+     },
+     "317 Martin": {
+      "n": 10,
+      "meanBiasFt": -165,
+      "medianBiasFt": -193,
+      "maeFt": 236,
+      "rmseFt": 253,
+      "p50AbsFt": 193,
+      "p90AbsFt": 355,
+      "maxAbsFt": 444,
+      "over500": 0,
+      "over1000": 0
+     },
+     "383 Reagan": {
+      "n": 21,
+      "meanBiasFt": -81,
+      "medianBiasFt": 6,
+      "maeFt": 215,
+      "rmseFt": 258,
+      "p50AbsFt": 172,
+      "p90AbsFt": 408,
+      "maxAbsFt": 520,
+      "over500": 2,
+      "over1000": 0
+     },
+     "461 Upton": {
+      "n": 17,
+      "meanBiasFt": -487,
+      "medianBiasFt": -410,
+      "maeFt": 487,
+      "rmseFt": 543,
+      "p50AbsFt": 410,
+      "p90AbsFt": 952,
+      "maxAbsFt": 978,
+      "over500": 5,
+      "over1000": 0
+     }
+    },
+    "byDatum": {
+     "ground": {
+      "n": 81,
+      "meanBiasFt": -282,
+      "medianBiasFt": -281,
+      "maeFt": 352,
+      "rmseFt": 442,
+      "p50AbsFt": 333,
+      "p90AbsFt": 538,
+      "maxAbsFt": 1363,
+      "over500": 14,
+      "over1000": 3
+     }
+    },
+    "byDatumCode": {
+     "GL": {
+      "n": 60,
+      "meanBiasFt": -251,
+      "medianBiasFt": -233,
+      "maeFt": 328,
+      "rmseFt": 413,
+      "p50AbsFt": 280,
+      "p90AbsFt": 535,
+      "maxAbsFt": 1363,
+      "over500": 11,
+      "over1000": 1
+     },
+     "GR": {
+      "n": 21,
+      "meanBiasFt": -371,
+      "medianBiasFt": -440,
+      "maeFt": 420,
+      "rmseFt": 518,
+      "p50AbsFt": 440,
+      "p90AbsFt": 587,
+      "maxAbsFt": 1288,
+      "over500": 3,
+      "over1000": 2
+     }
+    },
+    "byMatch": {
+     "exact": {
+      "n": 77,
+      "meanBiasFt": -278,
+      "medianBiasFt": -281,
+      "maeFt": 352,
+      "rmseFt": 445,
+      "p50AbsFt": 333,
+      "p90AbsFt": 587,
+      "maxAbsFt": 1363,
+      "over500": 13,
+      "over1000": 3
+     },
+     "interpretive": {
+      "n": 4,
+      "meanBiasFt": -361,
+      "medianBiasFt": -444,
+      "maeFt": 361,
+      "rmseFt": 380,
+      "p50AbsFt": 280,
+      "p90AbsFt": 505,
+      "maxAbsFt": 505,
+      "over500": 1,
+      "over1000": 0
+     }
+    },
+    "byDataset": {
+     "completions": {
+      "n": 76,
+      "meanBiasFt": -249,
+      "medianBiasFt": -281,
+      "maeFt": 324,
+      "rmseFt": 379,
+      "p50AbsFt": 306,
+      "p90AbsFt": 520,
+      "maxAbsFt": 978,
+      "over500": 11,
+      "over1000": 0
+     },
+     "wellbore": {
+      "n": 5,
+      "meanBiasFt": -784,
+      "medianBiasFt": -1185,
+      "maeFt": 784,
+      "rmseFt": 992,
+      "p50AbsFt": 1185,
+      "p90AbsFt": 1363,
+      "maxAbsFt": 1363,
+      "over500": 3,
+      "over1000": 3
+     }
+    },
+    "byProfile": {
+     "horizontal": {
+      "n": 71,
+      "meanBiasFt": -277,
+      "medianBiasFt": -306,
+      "maeFt": 327,
+      "rmseFt": 384,
+      "p50AbsFt": 306,
+      "p90AbsFt": 520,
+      "maxAbsFt": 978,
+      "over500": 11,
+      "over1000": 0
+     },
+     "vertical": {
+      "n": 6,
+      "meanBiasFt": -89,
+      "medianBiasFt": -148,
+      "maeFt": 448,
+      "rmseFt": 592,
+      "p50AbsFt": 333,
+      "p90AbsFt": 1288,
+      "maxAbsFt": 1288,
+      "over500": 1,
+      "over1000": 1
+     },
+     "unknown": {
+      "n": 4,
+      "meanBiasFt": -658,
+      "medianBiasFt": -1185,
+      "maeFt": 658,
+      "rmseFt": 903,
+      "p50AbsFt": 42,
+      "p90AbsFt": 1363,
+      "maxAbsFt": 1363,
+      "over500": 2,
+      "over1000": 2
+     }
+    },
+    "screened": {
+     "removed": 3,
+     "n": 78,
+     "meanBiasFt": -243,
+     "medianBiasFt": -280,
+     "maeFt": 316,
+     "rmseFt": 375,
+     "p50AbsFt": 284,
+     "p90AbsFt": 520,
+     "maxAbsFt": 978,
+     "over500": 11,
+     "over1000": 0
+    },
+    "declustered1km": {
+     "n": 43,
+     "meanBiasFt": -274,
+     "medianBiasFt": -233,
+     "maeFt": 353,
+     "rmseFt": 461,
+     "p50AbsFt": 284,
+     "p90AbsFt": 535,
+     "maxAbsFt": 1363,
+     "over500": 7,
+     "over1000": 3
+    },
+    "bootstrap": {
+     "medianAbsCi95": [
+      233,
+      391
+     ],
+     "medianBiasCi95": [
+      -391,
+      -186
+     ]
+    },
+    "outliers": [
+     {
+      "api10": "4217332619",
+      "county": "173 Glasscock",
+      "filedName": "WOLFCAMP C",
+      "depthFt": 7628,
+      "elevationFt": 2545,
+      "datum": "GL",
+      "mapFt": -6446,
+      "status": "interpolated",
+      "errorFt": -1363,
+      "conflictingFilings": false,
+      "dataset": "wellbore"
+     },
+     {
+      "api10": "4217332775",
+      "county": "173 Glasscock",
+      "filedName": "WOLFCAMP C",
+      "depthFt": 7850,
+      "elevationFt": 2602,
+      "datum": "GR",
+      "mapFt": -6536,
+      "status": "interpolated",
+      "errorFt": -1288,
+      "conflictingFilings": false,
+      "dataset": "wellbore"
+     },
+     {
+      "api10": "4217332790",
+      "county": "173 Glasscock",
+      "filedName": "WOLFCAMP C",
+      "depthFt": 8010,
+      "elevationFt": 2688,
+      "datum": "GR",
+      "mapFt": -6507,
+      "status": "interpolated",
+      "errorFt": -1185,
+      "conflictingFilings": false,
+      "dataset": "wellbore"
+     },
+     {
+      "api10": "4246141250",
+      "county": "461 Upton",
+      "filedName": "WOLFCAMP C",
+      "depthFt": 8807,
+      "elevationFt": 2763,
+      "datum": "GL",
+      "mapFt": -7022,
+      "status": "interpolated",
+      "errorFt": -978,
+      "conflictingFilings": true,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4246141206",
+      "county": "461 Upton",
+      "filedName": "WOLFCAMP C",
+      "depthFt": 8835,
+      "elevationFt": 2768,
+      "datum": "GL",
+      "mapFt": -7019,
+      "status": "interpolated",
+      "errorFt": -952,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4246141421",
+      "county": "461 Upton",
+      "filedName": "WOLFCAMP C",
+      "depthFt": 8868,
+      "elevationFt": 2834,
+      "datum": "GL",
+      "mapFt": -6873,
+      "status": "interpolated",
+      "errorFt": -839,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4246141512",
+      "county": "461 Upton",
+      "filedName": "WOLFCAMP C",
+      "depthFt": 9206,
+      "elevationFt": 2765,
+      "datum": "GL",
+      "mapFt": -7098,
+      "status": "interpolated",
+      "errorFt": -657,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4222739589",
+      "county": "227 Howard",
+      "filedName": "WOLFCAMP C",
+      "depthFt": 7213,
+      "elevationFt": 2519,
+      "datum": "GR",
+      "mapFt": -5281,
+      "status": "interpolated",
+      "errorFt": -587,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4246141515",
+      "county": "461 Upton",
+      "filedName": "WOLFCAMP C",
+      "depthFt": 9325,
+      "elevationFt": 2765,
+      "datum": "GL",
+      "mapFt": -7098,
+      "status": "interpolated",
+      "errorFt": -538,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4217339078",
+      "county": "173 Glasscock",
+      "filedName": "WFMP C",
+      "depthFt": 8628,
+      "elevationFt": 2570,
+      "datum": "GL",
+      "mapFt": -6593,
+      "status": "interpolated",
+      "errorFt": -535,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     }
+    ]
+   },
+   "excluded": {
+    "A: outside the map": 32,
+    "C: outside the map": 71,
+    "B: outside the map": 27,
+    "marked not encountered": 2,
+    "B: no spud date": 5,
+    "depth zero or missing": 1,
+    "C: no filed elevation": 3,
+    "A: no filed elevation": 2,
+    "B: no filed elevation": 1
+   }
+  },
+  "eia-midland-wolfcamp-d-structure-2020": {
+   "formation": "Wolfcamp D",
+   "basin": "Midland Basin",
+   "publishedOn": "2020-04-20",
+   "contourIntervalFt": 250,
+   "sets": {
+    "A": {
+     "interpolated": {
+      "n": 153,
+      "meanBiasFt": -14,
+      "medianBiasFt": 28,
+      "maeFt": 238,
+      "rmseFt": 443,
+      "p50AbsFt": 100,
+      "p90AbsFt": 610,
+      "maxAbsFt": 2872,
+      "over500": 21,
+      "over1000": 7
+     },
+     "extrapolated": {
+      "n": 40,
+      "meanBiasFt": 21,
+      "medianBiasFt": -3,
+      "maeFt": 151,
+      "rmseFt": 239,
+      "p50AbsFt": 66,
+      "p90AbsFt": 348,
+      "maxAbsFt": 940,
+      "over500": 1,
+      "over1000": 0
+     },
+     "conflictingFilingsWells": 1
+    },
+    "B": {
+     "interpolated": {
+      "n": 79,
+      "meanBiasFt": 74,
+      "medianBiasFt": 30,
+      "maeFt": 124,
+      "rmseFt": 237,
+      "p50AbsFt": 47,
+      "p90AbsFt": 288,
+      "maxAbsFt": 1240,
+      "over500": 3,
+      "over1000": 2
+     },
+     "extrapolated": {
+      "n": 19,
+      "meanBiasFt": 48,
+      "medianBiasFt": -3,
+      "maeFt": 99,
+      "rmseFt": 150,
+      "p50AbsFt": 35,
+      "p90AbsFt": 309,
+      "maxAbsFt": 348,
+      "over500": 0,
+      "over1000": 0
+     },
+     "conflictingFilingsWells": 0
+    },
+    "C": {
+     "interpolated": {
+      "n": 1292,
+      "meanBiasFt": 105,
+      "medianBiasFt": 69,
+      "maeFt": 279,
+      "rmseFt": 454,
+      "p50AbsFt": 156,
+      "p90AbsFt": 580,
+      "maxAbsFt": 4396,
+      "over500": 241,
+      "over1000": 39
+     },
+     "extrapolated": {
+      "n": 239,
+      "meanBiasFt": -199,
+      "medianBiasFt": -65,
+      "maeFt": 410,
+      "rmseFt": 794,
+      "p50AbsFt": 195,
+      "p90AbsFt": 1183,
+      "maxAbsFt": 5224,
+      "over500": 39,
+      "over1000": 26
+     },
+     "conflictingFilingsWells": 6
+    }
+   },
+   "A": {
+    "byCounty": {
+     "173 Glasscock": {
+      "n": 53,
+      "meanBiasFt": 35,
+      "medianBiasFt": 24,
+      "maeFt": 63,
+      "rmseFt": 104,
+      "p50AbsFt": 37,
+      "p90AbsFt": 169,
+      "maxAbsFt": 503,
+      "over500": 1,
+      "over1000": 0
+     },
+     "317 Martin": {
+      "n": 14,
+      "meanBiasFt": -14,
+      "medianBiasFt": -4,
+      "maeFt": 88,
+      "rmseFt": 108,
+      "p50AbsFt": 84,
+      "p90AbsFt": 152,
+      "maxAbsFt": 210,
+      "over500": 0,
+      "over1000": 0
+     },
+     "329 Midland": {
+      "n": 12,
+      "meanBiasFt": 6,
+      "medianBiasFt": 20,
+      "maeFt": 45,
+      "rmseFt": 52,
+      "p50AbsFt": 36,
+      "p90AbsFt": 75,
+      "maxAbsFt": 104,
+      "over500": 0,
+      "over1000": 0
+     },
+     "383 Reagan": {
+      "n": 37,
+      "meanBiasFt": 207,
+      "medianBiasFt": 251,
+      "maeFt": 255,
+      "rmseFt": 300,
+      "p50AbsFt": 251,
+      "p90AbsFt": 498,
+      "maxAbsFt": 644,
+      "over500": 3,
+      "over1000": 0
+     }
+    },
+    "byDatum": {
+     "ground": {
+      "n": 150,
+      "meanBiasFt": -7,
+      "medianBiasFt": 28,
+      "maeFt": 232,
+      "rmseFt": 441,
+      "p50AbsFt": 94,
+      "p90AbsFt": 576,
+      "maxAbsFt": 2872,
+      "over500": 19,
+      "over1000": 7
+     },
+     "rig": {
+      "n": 3,
+      "meanBiasFt": -346,
+      "medianBiasFt": -635,
+      "maeFt": 540,
+      "rmseFt": 568,
+      "p50AbsFt": 635,
+      "p90AbsFt": 693,
+      "maxAbsFt": 693,
+      "over500": 2,
+      "over1000": 0
+     }
+    },
+    "byDatumCode": {
+     "GL": {
+      "n": 97,
+      "meanBiasFt": -34,
+      "medianBiasFt": 28,
+      "maeFt": 215,
+      "rmseFt": 452,
+      "p50AbsFt": 100,
+      "p90AbsFt": 459,
+      "maxAbsFt": 2872,
+      "over500": 8,
+      "over1000": 5
+     },
+     "GR": {
+      "n": 53,
+      "meanBiasFt": 42,
+      "medianBiasFt": 28,
+      "maeFt": 262,
+      "rmseFt": 420,
+      "p50AbsFt": 93,
+      "p90AbsFt": 610,
+      "maxAbsFt": 1543,
+      "over500": 11,
+      "over1000": 2
+     },
+     "DF": {
+      "n": 2,
+      "meanBiasFt": -664,
+      "medianBiasFt": -693,
+      "maeFt": 664,
+      "rmseFt": 665,
+      "p50AbsFt": 635,
+      "p90AbsFt": 693,
+      "maxAbsFt": 693,
+      "over500": 2,
+      "over1000": 0
+     },
+     "RKB": {
+      "n": 1,
+      "meanBiasFt": 291,
+      "medianBiasFt": 291,
+      "maeFt": 291,
+      "rmseFt": 291,
+      "p50AbsFt": 291,
+      "p90AbsFt": 291,
+      "maxAbsFt": 291,
+      "over500": 0,
+      "over1000": 0
+     }
+    },
+    "byMatch": {
+     "interpretive": {
+      "n": 105,
+      "meanBiasFt": -58,
+      "medianBiasFt": 22,
+      "maeFt": 269,
+      "rmseFt": 502,
+      "p50AbsFt": 87,
+      "p90AbsFt": 644,
+      "maxAbsFt": 2872,
+      "over500": 19,
+      "over1000": 6
+     },
+     "exact": {
+      "n": 48,
+      "meanBiasFt": 82,
+      "medianBiasFt": 124,
+      "maeFt": 168,
+      "rmseFt": 274,
+      "p50AbsFt": 146,
+      "p90AbsFt": 299,
+      "maxAbsFt": 1450,
+      "over500": 2,
+      "over1000": 1
+     }
+    },
+    "byDataset": {
+     "completions": {
+      "n": 129,
+      "meanBiasFt": 14,
+      "medianBiasFt": 33,
+      "maeFt": 221,
+      "rmseFt": 392,
+      "p50AbsFt": 87,
+      "p90AbsFt": 610,
+      "maxAbsFt": 1642,
+      "over500": 16,
+      "over1000": 6
+     },
+     "wellbore": {
+      "n": 24,
+      "meanBiasFt": -164,
+      "medianBiasFt": -75,
+      "maeFt": 328,
+      "rmseFt": 654,
+      "p50AbsFt": 152,
+      "p90AbsFt": 637,
+      "maxAbsFt": 2872,
+      "over500": 5,
+      "over1000": 1
+     }
+    },
+    "byProfile": {
+     "horizontal": {
+      "n": 82,
+      "meanBiasFt": 29,
+      "medianBiasFt": 28,
+      "maeFt": 162,
+      "rmseFt": 388,
+      "p50AbsFt": 51,
+      "p90AbsFt": 299,
+      "maxAbsFt": 2872,
+      "over500": 5,
+      "over1000": 2
+     },
+     "vertical": {
+      "n": 55,
+      "meanBiasFt": 18,
+      "medianBiasFt": 39,
+      "maeFt": 277,
+      "rmseFt": 439,
+      "p50AbsFt": 103,
+      "p90AbsFt": 610,
+      "maxAbsFt": 1642,
+      "over500": 9,
+      "over1000": 3
+     },
+     "unknown": {
+      "n": 14,
+      "meanBiasFt": -293,
+      "medianBiasFt": -172,
+      "maeFt": 439,
+      "rmseFt": 580,
+      "p50AbsFt": 257,
+      "p90AbsFt": 693,
+      "maxAbsFt": 1505,
+      "over500": 6,
+      "over1000": 1
+     },
+     "directional": {
+      "n": 2,
+      "meanBiasFt": -711,
+      "medianBiasFt": -1543,
+      "maeFt": 832,
+      "rmseFt": 1094,
+      "p50AbsFt": 120,
+      "p90AbsFt": 1543,
+      "maxAbsFt": 1543,
+      "over500": 1,
+      "over1000": 1
+     }
+    },
+    "screened": {
+     "removed": 18,
+     "n": 135,
+     "meanBiasFt": 76,
+     "medianBiasFt": 36,
+     "maeFt": 132,
+     "rmseFt": 189,
+     "p50AbsFt": 78,
+     "p90AbsFt": 320,
+     "maxAbsFt": 542,
+     "over500": 3,
+     "over1000": 0
+    },
+    "declustered1km": {
+     "n": 110,
+     "meanBiasFt": -53,
+     "medianBiasFt": 26,
+     "maeFt": 289,
+     "rmseFt": 514,
+     "p50AbsFt": 124,
+     "p90AbsFt": 644,
+     "maxAbsFt": 2872,
+     "over500": 20,
+     "over1000": 7
+    },
+    "bootstrap": {
+     "medianAbsCi95": [
+      72,
+      148
+     ],
+     "medianBiasCi95": [
+      17,
+      47
+     ]
+    },
+    "outliers": [
+     {
+      "api10": "4215133120",
+      "county": "151 Fisher",
+      "filedName": "CLINE",
+      "depthFt": 4090,
+      "elevationFt": 2141,
+      "datum": "GL",
+      "mapFt": -4821,
+      "status": "interpolated",
+      "errorFt": -2872,
+      "conflictingFilings": false,
+      "dataset": "wellbore"
+     },
+     {
+      "api10": "4226300191",
+      "county": "263 Kent",
+      "filedName": "CLINE",
+      "depthFt": 5722,
+      "elevationFt": 2143,
+      "datum": "GL",
+      "mapFt": -5221,
+      "status": "interpolated",
+      "errorFt": -1642,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4226331485",
+      "county": "263 Kent",
+      "filedName": "CLINE",
+      "depthFt": 5707,
+      "elevationFt": 2061,
+      "datum": "GR",
+      "mapFt": -5189,
+      "status": "interpolated",
+      "errorFt": -1543,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4226300250",
+      "county": "263 Kent",
+      "filedName": "CLINE",
+      "depthFt": 5828,
+      "elevationFt": 2078,
+      "datum": "GL",
+      "mapFt": -5255,
+      "status": "interpolated",
+      "errorFt": -1505,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4244331226",
+      "county": "443 Terrell",
+      "filedName": "WOLFCAMP D",
+      "depthFt": 4742,
+      "elevationFt": 1984,
+      "datum": "GR",
+      "mapFt": -4208,
+      "status": "interpolated",
+      "errorFt": -1450,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4223536683",
+      "county": "235 Irion",
+      "filedName": "CLINE/PENN SHALE",
+      "depthFt": 6631,
+      "elevationFt": 2068,
+      "datum": "GL",
+      "mapFt": -3323,
+      "status": "interpolated",
+      "errorFt": 1240,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4235333704",
+      "county": "353 Nolan",
+      "filedName": "CLINE SHALE",
+      "depthFt": 5922,
+      "elevationFt": 2439,
+      "datum": "GL",
+      "mapFt": -4661,
+      "status": "interpolated",
+      "errorFt": -1178,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4241500603",
+      "county": "415 Scurry",
+      "filedName": "CLINE",
+      "depthFt": 6622,
+      "elevationFt": 2501,
+      "datum": "GR",
+      "mapFt": -4871,
+      "status": "interpolated",
+      "errorFt": -750,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4241504022",
+      "county": "415 Scurry",
+      "filedName": "CLINE",
+      "depthFt": 6537,
+      "elevationFt": 2413,
+      "datum": "DF",
+      "mapFt": -4817,
+      "status": "interpolated",
+      "errorFt": -693,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4208132066",
+      "county": "081 Coke",
+      "filedName": "CLIONE SHALE",
+      "depthFt": 5930,
+      "elevationFt": 2174,
+      "datum": "GL",
+      "mapFt": -4446,
+      "status": "interpolated",
+      "errorFt": -690,
+      "conflictingFilings": false,
+      "dataset": "wellbore"
+     }
+    ]
+   },
+   "excluded": {
+    "C: no filed elevation": 11,
+    "B: no spud date": 13,
+    "A: outside the map": 9,
+    "C: outside the map": 30,
+    "marked not encountered": 15,
+    "A: no filed elevation": 39,
+    "depth zero or missing": 1
+   }
+  },
+  "eia-midland-spraberry-upper-structure": {
+   "formation": "Spraberry Upper",
+   "basin": "Midland Basin",
+   "publishedOn": "2021-12-13",
+   "contourIntervalFt": 200,
+   "sets": {
+    "A": {
+     "interpolated": {
+      "n": 16071,
+      "meanBiasFt": 22,
+      "medianBiasFt": 24,
+      "maeFt": 129,
+      "rmseFt": 854,
+      "p50AbsFt": 37,
+      "p90AbsFt": 201,
+      "maxAbsFt": 68181,
+      "over500": 778,
+      "over1000": 285
+     },
+     "extrapolated": {
+      "n": 1780,
+      "meanBiasFt": -8,
+      "medianBiasFt": -2,
+      "maeFt": 161,
+      "rmseFt": 686,
+      "p50AbsFt": 58,
+      "p90AbsFt": 328,
+      "maxAbsFt": 25022,
+      "over500": 95,
+      "over1000": 32
+     },
+     "conflictingFilingsWells": 475
+    },
+    "B": {
+     "interpolated": {
+      "n": 10465,
+      "meanBiasFt": 19,
+      "medianBiasFt": 22,
+      "maeFt": 112,
+      "rmseFt": 889,
+      "p50AbsFt": 35,
+      "p90AbsFt": 160,
+      "maxAbsFt": 68181,
+      "over500": 348,
+      "over1000": 159
+     },
+     "extrapolated": {
+      "n": 1172,
+      "meanBiasFt": -5,
+      "medianBiasFt": -7,
+      "maeFt": 143,
+      "rmseFt": 347,
+      "p50AbsFt": 60,
+      "p90AbsFt": 319,
+      "maxAbsFt": 6259,
+      "over500": 51,
+      "over1000": 14
+     },
+     "conflictingFilingsWells": 349
+    },
+    "C": {
+     "interpolated": {
+      "n": 39962,
+      "meanBiasFt": 69,
+      "medianBiasFt": 21,
+      "maeFt": 169,
+      "rmseFt": 1208,
+      "p50AbsFt": 38,
+      "p90AbsFt": 423,
+      "maxAbsFt": 75425,
+      "over500": 3664,
+      "over1000": 1237
+     },
+     "extrapolated": {
+      "n": 5366,
+      "meanBiasFt": -6,
+      "medianBiasFt": -1,
+      "maeFt": 195,
+      "rmseFt": 443,
+      "p50AbsFt": 64,
+      "p90AbsFt": 517,
+      "maxAbsFt": 8512,
+      "over500": 555,
+      "over1000": 253
+     },
+     "conflictingFilingsWells": 496
+    }
+   },
+   "A": {
+    "byCounty": {
+     "115 Dawson": {
+      "n": 285,
+      "meanBiasFt": 32,
+      "medianBiasFt": 46,
+      "maeFt": 141,
+      "rmseFt": 323,
+      "p50AbsFt": 64,
+      "p90AbsFt": 256,
+      "maxAbsFt": 3008,
+      "over500": 9,
+      "over1000": 7
+     },
+     "135 Ector": {
+      "n": 69,
+      "meanBiasFt": 1,
+      "medianBiasFt": 97,
+      "maeFt": 181,
+      "rmseFt": 328,
+      "p50AbsFt": 111,
+      "p90AbsFt": 321,
+      "maxAbsFt": 1500,
+      "over500": 5,
+      "over1000": 3
+     },
+     "165 Gaines": {
+      "n": 12,
+      "meanBiasFt": -19,
+      "medianBiasFt": 30,
+      "maeFt": 353,
+      "rmseFt": 574,
+      "p50AbsFt": 65,
+      "p90AbsFt": 895,
+      "maxAbsFt": 1496,
+      "over500": 3,
+      "over1000": 1
+     },
+     "169 Garza": {
+      "n": 19,
+      "meanBiasFt": -755,
+      "medianBiasFt": -749,
+      "maeFt": 755,
+      "rmseFt": 765,
+      "p50AbsFt": 749,
+      "p90AbsFt": 908,
+      "maxAbsFt": 1126,
+      "over500": 19,
+      "over1000": 1
+     },
+     "173 Glasscock": {
+      "n": 1234,
+      "meanBiasFt": 40,
+      "medianBiasFt": 23,
+      "maeFt": 166,
+      "rmseFt": 824,
+      "p50AbsFt": 36,
+      "p90AbsFt": 351,
+      "maxAbsFt": 24384,
+      "over500": 64,
+      "over1000": 51
+     },
+     "227 Howard": {
+      "n": 1931,
+      "meanBiasFt": 17,
+      "medianBiasFt": 24,
+      "maeFt": 129,
+      "rmseFt": 779,
+      "p50AbsFt": 42,
+      "p90AbsFt": 166,
+      "maxAbsFt": 23317,
+      "over500": 103,
+      "over1000": 30
+     },
+     "235 Irion": {
+      "n": 311,
+      "meanBiasFt": 70,
+      "medianBiasFt": 18,
+      "maeFt": 125,
+      "rmseFt": 277,
+      "p50AbsFt": 47,
+      "p90AbsFt": 253,
+      "maxAbsFt": 2179,
+      "over500": 22,
+      "over1000": 4
+     },
+     "317 Martin": {
+      "n": 4007,
+      "meanBiasFt": -21,
+      "medianBiasFt": 22,
+      "maeFt": 107,
+      "rmseFt": 836,
+      "p50AbsFt": 31,
+      "p90AbsFt": 118,
+      "maxAbsFt": 24295,
+      "over500": 93,
+      "over1000": 62
+     },
+     "329 Midland": {
+      "n": 3792,
+      "meanBiasFt": 33,
+      "medianBiasFt": 20,
+      "maeFt": 105,
+      "rmseFt": 397,
+      "p50AbsFt": 35,
+      "p90AbsFt": 227,
+      "maxAbsFt": 17202,
+      "over500": 169,
+      "over1000": 41
+     },
+     "383 Reagan": {
+      "n": 1692,
+      "meanBiasFt": 10,
+      "medianBiasFt": 22,
+      "maeFt": 124,
+      "rmseFt": 871,
+      "p50AbsFt": 29,
+      "p90AbsFt": 181,
+      "maxAbsFt": 24017,
+      "over500": 79,
+      "over1000": 35
+     },
+     "445 Terry": {
+      "n": 22,
+      "meanBiasFt": -928,
+      "medianBiasFt": -761,
+      "maeFt": 928,
+      "rmseFt": 1015,
+      "p50AbsFt": 745,
+      "p90AbsFt": 1483,
+      "maxAbsFt": 1516,
+      "over500": 20,
+      "over1000": 7
+     },
+     "461 Upton": {
+      "n": 1895,
+      "meanBiasFt": 76,
+      "medianBiasFt": 30,
+      "maeFt": 181,
+      "rmseFt": 1607,
+      "p50AbsFt": 56,
+      "p90AbsFt": 331,
+      "maxAbsFt": 68181,
+      "over500": 149,
+      "over1000": 32
+     },
+     "003 Andrews": {
+      "n": 410,
+      "meanBiasFt": 84,
+      "medianBiasFt": 57,
+      "maeFt": 99,
+      "rmseFt": 181,
+      "p50AbsFt": 60,
+      "p90AbsFt": 192,
+      "maxAbsFt": 1141,
+      "over500": 12,
+      "over1000": 5
+     },
+     "033 Borden": {
+      "n": 369,
+      "meanBiasFt": 100,
+      "medianBiasFt": 49,
+      "maeFt": 157,
+      "rmseFt": 307,
+      "p50AbsFt": 66,
+      "p90AbsFt": 406,
+      "maxAbsFt": 2246,
+      "over500": 31,
+      "over1000": 6
+     }
+    },
+    "byDatum": {
+     "ground": {
+      "n": 13079,
+      "meanBiasFt": 27,
+      "medianBiasFt": 31,
+      "maeFt": 129,
+      "rmseFt": 620,
+      "p50AbsFt": 43,
+      "p90AbsFt": 218,
+      "maxAbsFt": 24295,
+      "over500": 692,
+      "over1000": 238
+     },
+     "rig": {
+      "n": 2986,
+      "meanBiasFt": 1,
+      "medianBiasFt": -1,
+      "maeFt": 126,
+      "rmseFt": 1497,
+      "p50AbsFt": 17,
+      "p90AbsFt": 96,
+      "maxAbsFt": 68181,
+      "over500": 85,
+      "over1000": 46
+     },
+     "unknown": {
+      "n": 6,
+      "meanBiasFt": -436,
+      "medianBiasFt": -24,
+      "maeFt": 436,
+      "rmseFt": 1039,
+      "p50AbsFt": 13,
+      "p90AbsFt": 2544,
+      "maxAbsFt": 2544,
+      "over500": 1,
+      "over1000": 1
+     }
+    },
+    "byDatumCode": {
+     "GL": {
+      "n": 10144,
+      "meanBiasFt": 36,
+      "medianBiasFt": 33,
+      "maeFt": 128,
+      "rmseFt": 642,
+      "p50AbsFt": 42,
+      "p90AbsFt": 203,
+      "maxAbsFt": 24295,
+      "over500": 528,
+      "over1000": 191
+     },
+     "GR": {
+      "n": 2935,
+      "meanBiasFt": -3,
+      "medianBiasFt": 23,
+      "maeFt": 135,
+      "rmseFt": 539,
+      "p50AbsFt": 47,
+      "p90AbsFt": 287,
+      "maxAbsFt": 24017,
+      "over500": 164,
+      "over1000": 47
+     },
+     "RKB": {
+      "n": 2906,
+      "meanBiasFt": 2,
+      "medianBiasFt": -1,
+      "maeFt": 122,
+      "rmseFt": 1514,
+      "p50AbsFt": 17,
+      "p90AbsFt": 93,
+      "maxAbsFt": 68181,
+      "over500": 73,
+      "over1000": 42
+     },
+     "KB": {
+      "n": 43,
+      "meanBiasFt": 1,
+      "medianBiasFt": 13,
+      "maeFt": 88,
+      "rmseFt": 253,
+      "p50AbsFt": 41,
+      "p90AbsFt": 79,
+      "maxAbsFt": 1483,
+      "over500": 2,
+      "over1000": 1
+     },
+     "DF": {
+      "n": 34,
+      "meanBiasFt": -30,
+      "medianBiasFt": 72,
+      "maeFt": 397,
+      "rmseFt": 812,
+      "p50AbsFt": 101,
+      "p90AbsFt": 858,
+      "maxAbsFt": 3446,
+      "over500": 9,
+      "over1000": 2
+     },
+     "unknown": {
+      "n": 6,
+      "meanBiasFt": -436,
+      "medianBiasFt": -24,
+      "maeFt": 436,
+      "rmseFt": 1039,
+      "p50AbsFt": 13,
+      "p90AbsFt": 2544,
+      "maxAbsFt": 2544,
+      "over500": 1,
+      "over1000": 1
+     },
+     "RT": {
+      "n": 3,
+      "meanBiasFt": -899,
+      "medianBiasFt": -8,
+      "maeFt": 908,
+      "rmseFt": 1560,
+      "p50AbsFt": 14,
+      "p90AbsFt": 2702,
+      "maxAbsFt": 2702,
+      "over500": 1,
+      "over1000": 1
+     }
+    },
+    "byMatch": {
+     "interpretive": {
+      "n": 14829,
+      "meanBiasFt": 24,
+      "medianBiasFt": 25,
+      "maeFt": 132,
+      "rmseFt": 886,
+      "p50AbsFt": 37,
+      "p90AbsFt": 204,
+      "maxAbsFt": 68181,
+      "over500": 749,
+      "over1000": 274
+     },
+     "exact": {
+      "n": 1242,
+      "meanBiasFt": 2,
+      "medianBiasFt": 12,
+      "maeFt": 88,
+      "rmseFt": 263,
+      "p50AbsFt": 35,
+      "p90AbsFt": 145,
+      "maxAbsFt": 4175,
+      "over500": 29,
+      "over1000": 11
+     }
+    },
+    "byDataset": {
+     "completions": {
+      "n": 15527,
+      "meanBiasFt": 20,
+      "medianBiasFt": 24,
+      "maeFt": 127,
+      "rmseFt": 866,
+      "p50AbsFt": 37,
+      "p90AbsFt": 197,
+      "maxAbsFt": 68181,
+      "over500": 715,
+      "over1000": 260
+     },
+     "wellbore": {
+      "n": 544,
+      "meanBiasFt": 76,
+      "medianBiasFt": 26,
+      "maeFt": 174,
+      "rmseFt": 407,
+      "p50AbsFt": 45,
+      "p90AbsFt": 624,
+      "maxAbsFt": 3008,
+      "over500": 63,
+      "over1000": 25
+     }
+    },
+    "byProfile": {
+     "horizontal": {
+      "n": 13897,
+      "meanBiasFt": 21,
+      "medianBiasFt": 24,
+      "maeFt": 119,
+      "rmseFt": 880,
+      "p50AbsFt": 36,
+      "p90AbsFt": 174,
+      "maxAbsFt": 68181,
+      "over500": 537,
+      "over1000": 193
+     },
+     "vertical": {
+      "n": 1883,
+      "meanBiasFt": 27,
+      "medianBiasFt": 21,
+      "maeFt": 178,
+      "rmseFt": 688,
+      "p50AbsFt": 41,
+      "p90AbsFt": 495,
+      "maxAbsFt": 24295,
+      "over500": 187,
+      "over1000": 79
+     },
+     "unknown": {
+      "n": 245,
+      "meanBiasFt": 66,
+      "medianBiasFt": 12,
+      "maeFt": 254,
+      "rmseFt": 535,
+      "p50AbsFt": 55,
+      "p90AbsFt": 842,
+      "maxAbsFt": 3446,
+      "over500": 45,
+      "over1000": 9
+     },
+     "directional": {
+      "n": 43,
+      "meanBiasFt": -119,
+      "medianBiasFt": 2,
+      "maeFt": 228,
+      "rmseFt": 458,
+      "p50AbsFt": 35,
+      "p90AbsFt": 872,
+      "maxAbsFt": 1516,
+      "over500": 7,
+      "over1000": 3
+     },
+     "sidetrack": {
+      "n": 3,
+      "meanBiasFt": -715,
+      "medianBiasFt": -722,
+      "maeFt": 744,
+      "rmseFt": 944,
+      "p50AbsFt": 722,
+      "p90AbsFt": 1465,
+      "maxAbsFt": 1465,
+      "over500": 2,
+      "over1000": 1
+     }
+    },
+    "screened": {
+     "removed": 1873,
+     "n": 14198,
+     "meanBiasFt": 25,
+     "medianBiasFt": 23,
+     "maeFt": 42,
+     "rmseFt": 55,
+     "p50AbsFt": 32,
+     "p90AbsFt": 94,
+     "maxAbsFt": 181,
+     "over500": 0,
+     "over1000": 0
+    },
+    "declustered1km": {
+     "n": 3740,
+     "meanBiasFt": 22,
+     "medianBiasFt": 21,
+     "maeFt": 126,
+     "rmseFt": 507,
+     "p50AbsFt": 37,
+     "p90AbsFt": 243,
+     "maxAbsFt": 24295,
+     "over500": 218,
+     "over1000": 74
+    },
+    "bootstrap": {
+     "medianAbsCi95": [
+      36,
+      38
+     ],
+     "medianBiasCi95": [
+      23,
+      24
+     ]
+    },
+    "outliers": [
+     {
+      "api10": "4246142979",
+      "county": "461 Upton",
+      "filedName": "SPRABERRY",
+      "depthFt": 75442.3,
+      "elevationFt": 2767,
+      "datum": "RKB",
+      "mapFt": -4495,
+      "status": "interpolated",
+      "errorFt": 68181,
+      "conflictingFilings": true,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4217338892",
+      "county": "173 Glasscock",
+      "filedName": "SPRABERRY",
+      "depthFt": 6777,
+      "elevationFt": 27100,
+      "datum": "RKB",
+      "mapFt": -4061,
+      "status": "interpolated",
+      "errorFt": -24384,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4231734301",
+      "county": "317 Martin",
+      "filedName": "SPRAYBERRY",
+      "depthFt": 7410,
+      "elevationFt": 27019,
+      "datum": "GL",
+      "mapFt": -4686,
+      "status": "interpolated",
+      "errorFt": -24295,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4238338443",
+      "county": "383 Reagan",
+      "filedName": "SPRABERRY",
+      "depthFt": 6011,
+      "elevationFt": 26680,
+      "datum": "GR",
+      "mapFt": -3348,
+      "status": "interpolated",
+      "errorFt": -24017,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4231745692",
+      "county": "317 Martin",
+      "filedName": "SPRABERRY",
+      "depthFt": 7377,
+      "elevationFt": 26217,
+      "datum": "RKB",
+      "mapFt": -4647,
+      "status": "interpolated",
+      "errorFt": -23487,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4238341587",
+      "county": "383 Reagan",
+      "filedName": "SPRABERRY",
+      "depthFt": 6496,
+      "elevationFt": 26009,
+      "datum": "GL",
+      "mapFt": -3840,
+      "status": "interpolated",
+      "errorFt": -23353,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4222741007",
+      "county": "227 Howard",
+      "filedName": "SPRABERRY",
+      "depthFt": 6488,
+      "elevationFt": 25965,
+      "datum": "GL",
+      "mapFt": -3840,
+      "status": "interpolated",
+      "errorFt": -23317,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4231745689",
+      "county": "317 Martin",
+      "filedName": "SPRABERRY",
+      "depthFt": 7349,
+      "elevationFt": 25988,
+      "datum": "RKB",
+      "mapFt": -4646,
+      "status": "interpolated",
+      "errorFt": -23285,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4222741435",
+      "county": "227 Howard",
+      "filedName": "SPRABERRY",
+      "depthFt": 5137,
+      "elevationFt": 24909,
+      "datum": "GL",
+      "mapFt": -2639,
+      "status": "interpolated",
+      "errorFt": -22411,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4231742491",
+      "county": "317 Martin",
+      "filedName": "SPRABERRY",
+      "depthFt": 8338,
+      "elevationFt": 21835,
+      "datum": "GL",
+      "mapFt": -5288,
+      "status": "interpolated",
+      "errorFt": -18785,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     }
+    ]
+   },
+   "excluded": {
+    "depth zero or missing": 5825,
+    "marked not encountered": 405,
+    "A: no filed elevation": 327,
+    "B: no filed elevation": 142,
+    "A: outside the map": 45,
+    "B: outside the map": 32,
+    "C: outside the map": 122,
+    "C: no filed elevation": 633,
+    "B: no spud date": 124,
+    "C: no location": 2
+   }
+  },
+  "eia-midland-spraberry-middle-structure": {
+   "formation": "Spraberry Middle",
+   "basin": "Midland Basin",
+   "publishedOn": "2021-12-13",
+   "contourIntervalFt": 200,
+   "sets": {
+    "A": {
+     "interpolated": {
+      "n": 250,
+      "meanBiasFt": -59,
+      "medianBiasFt": 29,
+      "maeFt": 197,
+      "rmseFt": 1450,
+      "p50AbsFt": 51,
+      "p90AbsFt": 255,
+      "maxAbsFt": 22445,
+      "over500": 5,
+      "over1000": 3
+     },
+     "extrapolated": {
+      "n": 70,
+      "meanBiasFt": 1,
+      "medianBiasFt": -9,
+      "maeFt": 88,
+      "rmseFt": 118,
+      "p50AbsFt": 68,
+      "p90AbsFt": 196,
+      "maxAbsFt": 322,
+      "over500": 0,
+      "over1000": 0
+     },
+     "conflictingFilingsWells": 2
+    },
+    "B": {
+     "interpolated": {
+      "n": 195,
+      "meanBiasFt": -95,
+      "medianBiasFt": 20,
+      "maeFt": 168,
+      "rmseFt": 1609,
+      "p50AbsFt": 36,
+      "p90AbsFt": 129,
+      "maxAbsFt": 22445,
+      "over500": 1,
+      "over1000": 1
+     },
+     "extrapolated": {
+      "n": 55,
+      "meanBiasFt": 11,
+      "medianBiasFt": 16,
+      "maeFt": 90,
+      "rmseFt": 124,
+      "p50AbsFt": 68,
+      "p90AbsFt": 254,
+      "maxAbsFt": 322,
+      "over500": 0,
+      "over1000": 0
+     },
+     "conflictingFilingsWells": 2
+    },
+    "C": {
+     "interpolated": {
+      "n": 590,
+      "meanBiasFt": 148,
+      "medianBiasFt": 160,
+      "maeFt": 194,
+      "rmseFt": 281,
+      "p50AbsFt": 184,
+      "p90AbsFt": 373,
+      "maxAbsFt": 2963,
+      "over500": 16,
+      "over1000": 2
+     },
+     "extrapolated": {
+      "n": 24,
+      "meanBiasFt": -45,
+      "medianBiasFt": -11,
+      "maeFt": 285,
+      "rmseFt": 419,
+      "p50AbsFt": 169,
+      "p90AbsFt": 564,
+      "maxAbsFt": 1328,
+      "over500": 4,
+      "over1000": 1
+     },
+     "conflictingFilingsWells": 0
+    }
+   },
+   "A": {
+    "byCounty": {
+     "173 Glasscock": {
+      "n": 16,
+      "meanBiasFt": 3,
+      "medianBiasFt": -9,
+      "maeFt": 26,
+      "rmseFt": 45,
+      "p50AbsFt": 15,
+      "p90AbsFt": 55,
+      "maxAbsFt": 154,
+      "over500": 0,
+      "over1000": 0
+     },
+     "317 Martin": {
+      "n": 113,
+      "meanBiasFt": 26,
+      "medianBiasFt": 22,
+      "maeFt": 67,
+      "rmseFt": 101,
+      "p50AbsFt": 44,
+      "p90AbsFt": 185,
+      "maxAbsFt": 325,
+      "over500": 0,
+      "over1000": 0
+     },
+     "329 Midland": {
+      "n": 65,
+      "meanBiasFt": -14,
+      "medianBiasFt": 48,
+      "maeFt": 94,
+      "rmseFt": 284,
+      "p50AbsFt": 52,
+      "p90AbsFt": 142,
+      "maxAbsFt": 2208,
+      "over500": 1,
+      "over1000": 1
+     },
+     "383 Reagan": {
+      "n": 15,
+      "meanBiasFt": -167,
+      "medianBiasFt": 26,
+      "maeFt": 299,
+      "rmseFt": 907,
+      "p50AbsFt": 28,
+      "p90AbsFt": 267,
+      "maxAbsFt": 3490,
+      "over500": 1,
+      "over1000": 1
+     },
+     "461 Upton": {
+      "n": 13,
+      "meanBiasFt": 341,
+      "medianBiasFt": 308,
+      "maeFt": 341,
+      "rmseFt": 360,
+      "p50AbsFt": 308,
+      "p90AbsFt": 511,
+      "maxAbsFt": 519,
+      "over500": 2,
+      "over1000": 0
+     }
+    },
+    "byDatum": {
+     "ground": {
+      "n": 249,
+      "meanBiasFt": -45,
+      "medianBiasFt": 33,
+      "maeFt": 184,
+      "rmseFt": 1435,
+      "p50AbsFt": 51,
+      "p90AbsFt": 255,
+      "maxAbsFt": 22445,
+      "over500": 4,
+      "over1000": 2
+     },
+     "rig": {
+      "n": 1,
+      "meanBiasFt": -3490,
+      "medianBiasFt": -3490,
+      "maeFt": 3490,
+      "rmseFt": 3490,
+      "p50AbsFt": 3490,
+      "p90AbsFt": 3490,
+      "maxAbsFt": 3490,
+      "over500": 1,
+      "over1000": 1
+     }
+    },
+    "byDatumCode": {
+     "GL": {
+      "n": 188,
+      "meanBiasFt": -95,
+      "medianBiasFt": 10,
+      "maeFt": 204,
+      "rmseFt": 1649,
+      "p50AbsFt": 37,
+      "p90AbsFt": 240,
+      "maxAbsFt": 22445,
+      "over500": 4,
+      "over1000": 2
+     },
+     "GR": {
+      "n": 61,
+      "meanBiasFt": 108,
+      "medianBiasFt": 60,
+      "maeFt": 123,
+      "rmseFt": 167,
+      "p50AbsFt": 78,
+      "p90AbsFt": 318,
+      "maxAbsFt": 453,
+      "over500": 0,
+      "over1000": 0
+     },
+     "DF": {
+      "n": 1,
+      "meanBiasFt": -3490,
+      "medianBiasFt": -3490,
+      "maeFt": 3490,
+      "rmseFt": 3490,
+      "p50AbsFt": 3490,
+      "p90AbsFt": 3490,
+      "maxAbsFt": 3490,
+      "over500": 1,
+      "over1000": 1
+     }
+    },
+    "byMatch": {
+     "exact": {
+      "n": 249,
+      "meanBiasFt": -61,
+      "medianBiasFt": 29,
+      "maeFt": 197,
+      "rmseFt": 1452,
+      "p50AbsFt": 51,
+      "p90AbsFt": 255,
+      "maxAbsFt": 22445,
+      "over500": 5,
+      "over1000": 3
+     },
+     "interpretive": {
+      "n": 1,
+      "meanBiasFt": 361,
+      "medianBiasFt": 361,
+      "maeFt": 361,
+      "rmseFt": 361,
+      "p50AbsFt": 361,
+      "p90AbsFt": 361,
+      "maxAbsFt": 361,
+      "over500": 0,
+      "over1000": 0
+     }
+    },
+    "byDataset": {
+     "completions": {
+      "n": 240,
+      "meanBiasFt": -57,
+      "medianBiasFt": 25,
+      "maeFt": 192,
+      "rmseFt": 1472,
+      "p50AbsFt": 49,
+      "p90AbsFt": 255,
+      "maxAbsFt": 22445,
+      "over500": 4,
+      "over1000": 2
+     },
+     "wellbore": {
+      "n": 10,
+      "meanBiasFt": -121,
+      "medianBiasFt": 81,
+      "maeFt": 320,
+      "rmseFt": 709,
+      "p50AbsFt": 90,
+      "p90AbsFt": 240,
+      "maxAbsFt": 2208,
+      "over500": 1,
+      "over1000": 1
+     }
+    },
+    "byProfile": {
+     "horizontal": {
+      "n": 215,
+      "meanBiasFt": -80,
+      "medianBiasFt": 20,
+      "maeFt": 166,
+      "rmseFt": 1533,
+      "p50AbsFt": 43,
+      "p90AbsFt": 154,
+      "maxAbsFt": 22445,
+      "over500": 1,
+      "over1000": 1
+     },
+     "vertical": {
+      "n": 29,
+      "meanBiasFt": 171,
+      "medianBiasFt": 267,
+      "maeFt": 324,
+      "rmseFt": 504,
+      "p50AbsFt": 295,
+      "p90AbsFt": 511,
+      "maxAbsFt": 2208,
+      "over500": 3,
+      "over1000": 1
+     },
+     "unknown": {
+      "n": 6,
+      "meanBiasFt": -443,
+      "medianBiasFt": 138,
+      "maeFt": 720,
+      "rmseFt": 1434,
+      "p50AbsFt": 192,
+      "p90AbsFt": 3490,
+      "maxAbsFt": 3490,
+      "over500": 1,
+      "over1000": 1
+     }
+    },
+    "screened": {
+     "removed": 32,
+     "n": 218,
+     "meanBiasFt": 31,
+     "medianBiasFt": 24,
+     "maeFt": 54,
+     "rmseFt": 74,
+     "p50AbsFt": 43,
+     "p90AbsFt": 129,
+     "maxAbsFt": 248,
+     "over500": 0,
+     "over1000": 0
+    },
+    "declustered1km": {
+     "n": 100,
+     "meanBiasFt": -184,
+     "medianBiasFt": 53,
+     "maeFt": 409,
+     "rmseFt": 2290,
+     "p50AbsFt": 71,
+     "p90AbsFt": 399,
+     "maxAbsFt": 22445,
+     "over500": 5,
+     "over1000": 3
+    },
+    "bootstrap": {
+     "medianAbsCi95": [
+      44,
+      55
+     ],
+     "medianBiasCi95": [
+      20,
+      48
+     ]
+    },
+    "outliers": [
+     {
+      "api10": "4222741435",
+      "county": "227 Howard",
+      "filedName": "MIDDLE SPRABERRY",
+      "depthFt": 5407,
+      "elevationFt": 24909,
+      "datum": "GL",
+      "mapFt": -2943,
+      "status": "interpolated",
+      "errorFt": -22445,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4238310617",
+      "county": "383 Reagan",
+      "filedName": "MIDDLE SPRAYBERRY",
+      "depthFt": 6327,
+      "elevationFt": 6120,
+      "datum": "DF",
+      "mapFt": -3697,
+      "status": "interpolated",
+      "errorFt": -3490,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4232936319",
+      "county": "329 Midland",
+      "filedName": "MIDDLE SPRABERRY",
+      "depthFt": 6000,
+      "elevationFt": 2917,
+      "datum": "GL",
+      "mapFt": -5291,
+      "status": "interpolated",
+      "errorFt": -2208,
+      "conflictingFilings": false,
+      "dataset": "wellbore"
+     },
+     {
+      "api10": "4246134265",
+      "county": "461 Upton",
+      "filedName": "MIDDLE SPRABERRY",
+      "depthFt": 7872,
+      "elevationFt": 2740,
+      "datum": "GL",
+      "mapFt": -4613,
+      "status": "interpolated",
+      "errorFt": 519,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4246134271",
+      "county": "461 Upton",
+      "filedName": "MIDDLE SPRABERRY",
+      "depthFt": 7830,
+      "elevationFt": 2741,
+      "datum": "GL",
+      "mapFt": -4578,
+      "status": "interpolated",
+      "errorFt": 511,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4246134069",
+      "county": "461 Upton",
+      "filedName": "MID SPRABERRY",
+      "depthFt": 7553,
+      "elevationFt": 2679,
+      "datum": "GR",
+      "mapFt": -4421,
+      "status": "interpolated",
+      "errorFt": 453,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4203331556",
+      "county": "033 Borden",
+      "filedName": "MIDDLE SPRABERRY",
+      "depthFt": 6890,
+      "elevationFt": 2588,
+      "datum": "GR",
+      "mapFt": -3851,
+      "status": "interpolated",
+      "errorFt": 451,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4246134064",
+      "county": "461 Upton",
+      "filedName": "MIDDLE SPRABERRY",
+      "depthFt": 7524,
+      "elevationFt": 2679,
+      "datum": "GL",
+      "mapFt": -4406,
+      "status": "interpolated",
+      "errorFt": 439,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4203300650",
+      "county": "033 Borden",
+      "filedName": "MIDDLE SPRABERRY",
+      "depthFt": 7079,
+      "elevationFt": 2665,
+      "datum": "GR",
+      "mapFt": -4005,
+      "status": "interpolated",
+      "errorFt": 409,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4246134074",
+      "county": "461 Upton",
+      "filedName": "MIDDLE SPRABERRY",
+      "depthFt": 7376,
+      "elevationFt": 2657,
+      "datum": "GL",
+      "mapFt": -4319,
+      "status": "interpolated",
+      "errorFt": 400,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     }
+    ]
+   },
+   "excluded": {
+    "C: no filed elevation": 14,
+    "B: no spud date": 4,
+    "C: outside the map": 40,
+    "A: outside the map": 3,
+    "B: outside the map": 1,
+    "marked not encountered": 6
+   }
+  },
+  "eia-midland-spraberry-lower-structure": {
+   "formation": "Spraberry Lower",
+   "basin": "Midland Basin",
+   "publishedOn": "2021-03-05",
+   "contourIntervalFt": 250,
+   "sets": {
+    "A": {
+     "interpolated": {
+      "n": 1606,
+      "meanBiasFt": 48,
+      "medianBiasFt": 37,
+      "maeFt": 137,
+      "rmseFt": 614,
+      "p50AbsFt": 53,
+      "p90AbsFt": 360,
+      "maxAbsFt": 22388,
+      "over500": 34,
+      "over1000": 9
+     },
+     "extrapolated": {
+      "n": 247,
+      "meanBiasFt": 36,
+      "medianBiasFt": 7,
+      "maeFt": 217,
+      "rmseFt": 387,
+      "p50AbsFt": 140,
+      "p90AbsFt": 415,
+      "maxAbsFt": 3218,
+      "over500": 15,
+      "over1000": 9
+     },
+     "conflictingFilingsWells": 20
+    },
+    "B": {
+     "interpolated": {
+      "n": 539,
+      "meanBiasFt": 61,
+      "medianBiasFt": 50,
+      "maeFt": 180,
+      "rmseFt": 1001,
+      "p50AbsFt": 55,
+      "p90AbsFt": 435,
+      "maxAbsFt": 22388,
+      "over500": 15,
+      "over1000": 3
+     },
+     "extrapolated": {
+      "n": 84,
+      "meanBiasFt": 110,
+      "medianBiasFt": 41,
+      "maeFt": 221,
+      "rmseFt": 263,
+      "p50AbsFt": 205,
+      "p90AbsFt": 402,
+      "maxAbsFt": 526,
+      "over500": 1,
+      "over1000": 0
+     },
+     "conflictingFilingsWells": 15
+    },
+    "C": {
+     "interpolated": {
+      "n": 11501,
+      "meanBiasFt": 29,
+      "medianBiasFt": 20,
+      "maeFt": 124,
+      "rmseFt": 744,
+      "p50AbsFt": 59,
+      "p90AbsFt": 236,
+      "maxAbsFt": 74255,
+      "over500": 309,
+      "over1000": 74
+     },
+     "extrapolated": {
+      "n": 1766,
+      "meanBiasFt": -36,
+      "medianBiasFt": -3,
+      "maeFt": 186,
+      "rmseFt": 314,
+      "p50AbsFt": 127,
+      "p90AbsFt": 376,
+      "maxAbsFt": 4663,
+      "over500": 93,
+      "over1000": 31
+     },
+     "conflictingFilingsWells": 48
+    }
+   },
+   "A": {
+    "byCounty": {
+     "115 Dawson": {
+      "n": 18,
+      "meanBiasFt": 97,
+      "medianBiasFt": 34,
+      "maeFt": 146,
+      "rmseFt": 279,
+      "p50AbsFt": 42,
+      "p90AbsFt": 360,
+      "maxAbsFt": 1036,
+      "over500": 1,
+      "over1000": 1
+     },
+     "173 Glasscock": {
+      "n": 162,
+      "meanBiasFt": 53,
+      "medianBiasFt": 37,
+      "maeFt": 104,
+      "rmseFt": 260,
+      "p50AbsFt": 44,
+      "p90AbsFt": 270,
+      "maxAbsFt": 2661,
+      "over500": 7,
+      "over1000": 1
+     },
+     "227 Howard": {
+      "n": 189,
+      "meanBiasFt": -48,
+      "medianBiasFt": 44,
+      "maeFt": 198,
+      "rmseFt": 1634,
+      "p50AbsFt": 47,
+      "p90AbsFt": 118,
+      "maxAbsFt": 22388,
+      "over500": 4,
+      "over1000": 1
+     },
+     "235 Irion": {
+      "n": 18,
+      "meanBiasFt": -25,
+      "medianBiasFt": 6,
+      "maeFt": 150,
+      "rmseFt": 266,
+      "p50AbsFt": 45,
+      "p90AbsFt": 566,
+      "maxAbsFt": 801,
+      "over500": 2,
+      "over1000": 0
+     },
+     "317 Martin": {
+      "n": 446,
+      "meanBiasFt": 91,
+      "medianBiasFt": 37,
+      "maeFt": 139,
+      "rmseFt": 318,
+      "p50AbsFt": 41,
+      "p90AbsFt": 434,
+      "maxAbsFt": 4115,
+      "over500": 8,
+      "over1000": 3
+     },
+     "329 Midland": {
+      "n": 320,
+      "meanBiasFt": 77,
+      "medianBiasFt": 47,
+      "maeFt": 116,
+      "rmseFt": 216,
+      "p50AbsFt": 63,
+      "p90AbsFt": 285,
+      "maxAbsFt": 2263,
+      "over500": 4,
+      "over1000": 2
+     },
+     "383 Reagan": {
+      "n": 185,
+      "meanBiasFt": 8,
+      "medianBiasFt": 27,
+      "maeFt": 120,
+      "rmseFt": 295,
+      "p50AbsFt": 61,
+      "p90AbsFt": 276,
+      "maxAbsFt": 3446,
+      "over500": 2,
+      "over1000": 1
+     },
+     "461 Upton": {
+      "n": 200,
+      "meanBiasFt": -9,
+      "medianBiasFt": -3,
+      "maeFt": 125,
+      "rmseFt": 172,
+      "p50AbsFt": 107,
+      "p90AbsFt": 261,
+      "maxAbsFt": 951,
+      "over500": 3,
+      "over1000": 0
+     },
+     "033 Borden": {
+      "n": 36,
+      "meanBiasFt": 214,
+      "medianBiasFt": 31,
+      "maeFt": 238,
+      "rmseFt": 333,
+      "p50AbsFt": 62,
+      "p90AbsFt": 496,
+      "maxAbsFt": 818,
+      "over500": 3,
+      "over1000": 0
+     },
+     "003 Andrews": {
+      "n": 20,
+      "meanBiasFt": 85,
+      "medianBiasFt": -17,
+      "maeFt": 157,
+      "rmseFt": 224,
+      "p50AbsFt": 46,
+      "p90AbsFt": 388,
+      "maxAbsFt": 410,
+      "over500": 0,
+      "over1000": 0
+     }
+    },
+    "byDatum": {
+     "ground": {
+      "n": 1568,
+      "meanBiasFt": 48,
+      "medianBiasFt": 37,
+      "maeFt": 134,
+      "rmseFt": 614,
+      "p50AbsFt": 52,
+      "p90AbsFt": 358,
+      "maxAbsFt": 22388,
+      "over500": 30,
+      "over1000": 8
+     },
+     "rig": {
+      "n": 30,
+      "meanBiasFt": 77,
+      "medianBiasFt": 107,
+      "maeFt": 337,
+      "rmseFt": 700,
+      "p50AbsFt": 186,
+      "p90AbsFt": 543,
+      "maxAbsFt": 3446,
+      "over500": 4,
+      "over1000": 1
+     },
+     "unknown": {
+      "n": 8,
+      "meanBiasFt": -25,
+      "medianBiasFt": -41,
+      "maeFt": 34,
+      "rmseFt": 38,
+      "p50AbsFt": 38,
+      "p90AbsFt": 55,
+      "maxAbsFt": 55,
+      "over500": 0,
+      "over1000": 0
+     }
+    },
+    "byDatumCode": {
+     "GL": {
+      "n": 1312,
+      "meanBiasFt": 39,
+      "medianBiasFt": 35,
+      "maeFt": 131,
+      "rmseFt": 665,
+      "p50AbsFt": 50,
+      "p90AbsFt": 322,
+      "maxAbsFt": 22388,
+      "over500": 25,
+      "over1000": 8
+     },
+     "GR": {
+      "n": 256,
+      "meanBiasFt": 92,
+      "medianBiasFt": 49,
+      "maeFt": 146,
+      "rmseFt": 212,
+      "p50AbsFt": 79,
+      "p90AbsFt": 444,
+      "maxAbsFt": 566,
+      "over500": 5,
+      "over1000": 0
+     },
+     "RKB": {
+      "n": 21,
+      "meanBiasFt": 216,
+      "medianBiasFt": 259,
+      "maeFt": 240,
+      "rmseFt": 312,
+      "p50AbsFt": 259,
+      "p90AbsFt": 447,
+      "maxAbsFt": 818,
+      "over500": 2,
+      "over1000": 0
+     },
+     "unknown": {
+      "n": 8,
+      "meanBiasFt": -25,
+      "medianBiasFt": -41,
+      "maeFt": 34,
+      "rmseFt": 38,
+      "p50AbsFt": 38,
+      "p90AbsFt": 55,
+      "maxAbsFt": 55,
+      "over500": 0,
+      "over1000": 0
+     },
+     "KB": {
+      "n": 5,
+      "meanBiasFt": 100,
+      "medianBiasFt": 48,
+      "maeFt": 165,
+      "rmseFt": 207,
+      "p50AbsFt": 162,
+      "p90AbsFt": 324,
+      "maxAbsFt": 324,
+      "over500": 0,
+      "over1000": 0
+     },
+     "DF": {
+      "n": 4,
+      "meanBiasFt": -679,
+      "medianBiasFt": -36,
+      "maeFt": 1062,
+      "rmseFt": 1763,
+      "p50AbsFt": 36,
+      "p90AbsFt": 3446,
+      "maxAbsFt": 3446,
+      "over500": 2,
+      "over1000": 1
+     }
+    },
+    "byMatch": {
+     "exact": {
+      "n": 1599,
+      "meanBiasFt": 47,
+      "medianBiasFt": 36,
+      "maeFt": 136,
+      "rmseFt": 615,
+      "p50AbsFt": 53,
+      "p90AbsFt": 358,
+      "maxAbsFt": 22388,
+      "over500": 34,
+      "over1000": 9
+     },
+     "interpretive": {
+      "n": 7,
+      "meanBiasFt": 326,
+      "medianBiasFt": 344,
+      "maeFt": 327,
+      "rmseFt": 359,
+      "p50AbsFt": 344,
+      "p90AbsFt": 481,
+      "maxAbsFt": 481,
+      "over500": 0,
+      "over1000": 0
+     }
+    },
+    "byDataset": {
+     "completions": {
+      "n": 1445,
+      "meanBiasFt": 48,
+      "medianBiasFt": 38,
+      "maeFt": 141,
+      "rmseFt": 646,
+      "p50AbsFt": 53,
+      "p90AbsFt": 368,
+      "maxAbsFt": 22388,
+      "over500": 32,
+      "over1000": 9
+     },
+     "wellbore": {
+      "n": 161,
+      "meanBiasFt": 47,
+      "medianBiasFt": 24,
+      "maeFt": 99,
+      "rmseFt": 154,
+      "p50AbsFt": 48,
+      "p90AbsFt": 248,
+      "maxAbsFt": 699,
+      "over500": 2,
+      "over1000": 0
+     }
+    },
+    "byProfile": {
+     "vertical": {
+      "n": 846,
+      "meanBiasFt": 31,
+      "medianBiasFt": 24,
+      "maeFt": 106,
+      "rmseFt": 230,
+      "p50AbsFt": 49,
+      "p90AbsFt": 229,
+      "maxAbsFt": 4115,
+      "over500": 14,
+      "over1000": 5
+     },
+     "horizontal": {
+      "n": 673,
+      "meanBiasFt": 72,
+      "medianBiasFt": 49,
+      "maeFt": 171,
+      "rmseFt": 900,
+      "p50AbsFt": 55,
+      "p90AbsFt": 430,
+      "maxAbsFt": 22388,
+      "over500": 17,
+      "over1000": 3
+     },
+     "unknown": {
+      "n": 84,
+      "meanBiasFt": 31,
+      "medianBiasFt": 19,
+      "maeFt": 183,
+      "rmseFt": 432,
+      "p50AbsFt": 79,
+      "p90AbsFt": 437,
+      "maxAbsFt": 3446,
+      "over500": 3,
+      "over1000": 1
+     },
+     "directional": {
+      "n": 3,
+      "meanBiasFt": 132,
+      "medianBiasFt": 145,
+      "maeFt": 136,
+      "rmseFt": 171,
+      "p50AbsFt": 145,
+      "p90AbsFt": 257,
+      "maxAbsFt": 257,
+      "over500": 0,
+      "over1000": 0
+     }
+    },
+    "screened": {
+     "removed": 271,
+     "n": 1335,
+     "meanBiasFt": 32,
+     "medianBiasFt": 31,
+     "maeFt": 58,
+     "rmseFt": 78,
+     "p50AbsFt": 42,
+     "p90AbsFt": 140,
+     "maxAbsFt": 255,
+     "over500": 0,
+     "over1000": 0
+    },
+    "declustered1km": {
+     "n": 1013,
+     "meanBiasFt": 25,
+     "medianBiasFt": 27,
+     "maeFt": 144,
+     "rmseFt": 750,
+     "p50AbsFt": 52,
+     "p90AbsFt": 327,
+     "maxAbsFt": 22388,
+     "over500": 22,
+     "over1000": 7
+    },
+    "bootstrap": {
+     "medianAbsCi95": [
+      49,
+      56
+     ],
+     "medianBiasCi95": [
+      33,
+      41
+     ]
+    },
+    "outliers": [
+     {
+      "api10": "4222741435",
+      "county": "227 Howard",
+      "filedName": "LOWER SPRABERRY",
+      "depthFt": 5649,
+      "elevationFt": 24909,
+      "datum": "GL",
+      "mapFt": -3128,
+      "status": "interpolated",
+      "errorFt": -22388,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4231736160",
+      "county": "317 Martin",
+      "filedName": "LOWER SPRABERRY",
+      "depthFt": 7224,
+      "elevationFt": 6728,
+      "datum": "GL",
+      "mapFt": -4611,
+      "status": "interpolated",
+      "errorFt": -4115,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4238310617",
+      "county": "383 Reagan",
+      "filedName": "LOWER SPRAYBERRRY",
+      "depthFt": 6669,
+      "elevationFt": 6120,
+      "datum": "DF",
+      "mapFt": -3995,
+      "status": "interpolated",
+      "errorFt": -3446,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4231743668",
+      "county": "317 Martin",
+      "filedName": "LOWER SPRABERRY",
+      "depthFt": 4910,
+      "elevationFt": 2733,
+      "datum": "GL",
+      "mapFt": -5149,
+      "status": "interpolated",
+      "errorFt": -2972,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4217338570",
+      "county": "173 Glasscock",
+      "filedName": "LOWER SPRABERRY",
+      "depthFt": 4754,
+      "elevationFt": 2592,
+      "datum": "GL",
+      "mapFt": -4823,
+      "status": "interpolated",
+      "errorFt": -2661,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4232936319",
+      "county": "329 Midland",
+      "filedName": "LOWER SPRABERRY",
+      "depthFt": 6100,
+      "elevationFt": 2917,
+      "datum": "GL",
+      "mapFt": -5446,
+      "status": "interpolated",
+      "errorFt": -2263,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4232934237",
+      "county": "329 Midland",
+      "filedName": "TOP LOWER SPRABERRY",
+      "depthFt": 9103,
+      "elevationFt": 2732,
+      "datum": "GL",
+      "mapFt": -5195,
+      "status": "interpolated",
+      "errorFt": 1176,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4211532880",
+      "county": "115 Dawson",
+      "filedName": "LOWER SPRABERRY",
+      "depthFt": 8402,
+      "elevationFt": 2838,
+      "datum": "GL",
+      "mapFt": -4528,
+      "status": "interpolated",
+      "errorFt": 1036,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4231735031",
+      "county": "317 Martin",
+      "filedName": "LOWER SPRABERRY",
+      "depthFt": 7828,
+      "elevationFt": 3736,
+      "datum": "GL",
+      "mapFt": -5103,
+      "status": "interpolated",
+      "errorFt": -1011,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4232934284",
+      "county": "329 Midland",
+      "filedName": "LOWER SPRABERRY",
+      "depthFt": 6870,
+      "elevationFt": 2689,
+      "datum": "GL",
+      "mapFt": -5139,
+      "status": "interpolated",
+      "errorFt": -958,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     }
+    ]
+   },
+   "excluded": {
+    "marked not encountered": 161,
+    "C: no filed elevation": 111,
+    "B: no spud date": 45,
+    "A: outside the map": 7,
+    "C: outside the map": 118,
+    "A: no filed elevation": 16,
+    "depth zero or missing": 7,
+    "B: no filed elevation": 3,
+    "B: outside the map": 1
+   }
+  },
+  "eia-delaware-wolfcamp-a-structure": {
+   "formation": "Wolfcamp A",
+   "basin": "Delaware Basin",
+   "publishedOn": "2018-09-04",
+   "contourIntervalFt": 500,
+   "sets": {
+    "A": {
+     "interpolated": {
+      "n": 7981,
+      "meanBiasFt": 36,
+      "medianBiasFt": 30,
+      "maeFt": 214,
+      "rmseFt": 1931,
+      "p50AbsFt": 61,
+      "p90AbsFt": 397,
+      "maxAbsFt": 130073,
+      "over500": 634,
+      "over1000": 198
+     },
+     "extrapolated": {
+      "n": 1021,
+      "meanBiasFt": -250,
+      "medianBiasFt": -40,
+      "maeFt": 470,
+      "rmseFt": 1058,
+      "p50AbsFt": 133,
+      "p90AbsFt": 1302,
+      "maxAbsFt": 10231,
+      "over500": 195,
+      "over1000": 118
+     },
+     "conflictingFilingsWells": 343
+    },
+    "B": {
+     "interpolated": {
+      "n": 4835,
+      "meanBiasFt": 50,
+      "medianBiasFt": 32,
+      "maeFt": 229,
+      "rmseFt": 2426,
+      "p50AbsFt": 65,
+      "p90AbsFt": 393,
+      "maxAbsFt": 130073,
+      "over500": 370,
+      "over1000": 94
+     },
+     "extrapolated": {
+      "n": 656,
+      "meanBiasFt": -274,
+      "medianBiasFt": -49,
+      "maeFt": 484,
+      "rmseFt": 1124,
+      "p50AbsFt": 123,
+      "p90AbsFt": 1550,
+      "maxAbsFt": 10231,
+      "over500": 117,
+      "over1000": 76
+     },
+     "conflictingFilingsWells": 298
+    },
+    "C": {
+     "interpolated": {
+      "n": 3782,
+      "meanBiasFt": 21,
+      "medianBiasFt": 29,
+      "maeFt": 229,
+      "rmseFt": 672,
+      "p50AbsFt": 60,
+      "p90AbsFt": 477,
+      "maxAbsFt": 10979,
+      "over500": 370,
+      "over1000": 212
+     },
+     "extrapolated": {
+      "n": 476,
+      "meanBiasFt": -540,
+      "medianBiasFt": -87,
+      "maeFt": 1151,
+      "rmseFt": 3320,
+      "p50AbsFt": 298,
+      "p90AbsFt": 3234,
+      "maxAbsFt": 62553,
+      "over500": 205,
+      "over1000": 167
+     },
+     "conflictingFilingsWells": 59
+    }
+   },
+   "A": {
+    "byCounty": {
+     "109 Culberson": {
+      "n": 967,
+      "meanBiasFt": 41,
+      "medianBiasFt": 25,
+      "maeFt": 115,
+      "rmseFt": 351,
+      "p50AbsFt": 44,
+      "p90AbsFt": 209,
+      "maxAbsFt": 4857,
+      "over500": 26,
+      "over1000": 15
+     },
+     "301 Loving": {
+      "n": 2171,
+      "meanBiasFt": -49,
+      "medianBiasFt": 8,
+      "maeFt": 147,
+      "rmseFt": 825,
+      "p50AbsFt": 46,
+      "p90AbsFt": 205,
+      "maxAbsFt": 22296,
+      "over500": 135,
+      "over1000": 41
+     },
+     "371 Pecos": {
+      "n": 189,
+      "meanBiasFt": 378,
+      "medianBiasFt": 317,
+      "maeFt": 492,
+      "rmseFt": 758,
+      "p50AbsFt": 357,
+      "p90AbsFt": 972,
+      "maxAbsFt": 2989,
+      "over500": 75,
+      "over1000": 17
+     },
+     "389 Reeves": {
+      "n": 3874,
+      "meanBiasFt": 90,
+      "medianBiasFt": 40,
+      "maeFt": 230,
+      "rmseFt": 2660,
+      "p50AbsFt": 65,
+      "p90AbsFt": 401,
+      "maxAbsFt": 130073,
+      "over500": 288,
+      "over1000": 70
+     },
+     "475 Ward": {
+      "n": 573,
+      "meanBiasFt": -28,
+      "medianBiasFt": 65,
+      "maeFt": 271,
+      "rmseFt": 572,
+      "p50AbsFt": 119,
+      "p90AbsFt": 553,
+      "maxAbsFt": 4506,
+      "over500": 65,
+      "over1000": 27
+     },
+     "495 Winkler": {
+      "n": 207,
+      "meanBiasFt": -265,
+      "medianBiasFt": 115,
+      "maeFt": 689,
+      "rmseFt": 1481,
+      "p50AbsFt": 218,
+      "p90AbsFt": 2536,
+      "maxAbsFt": 10659,
+      "over500": 45,
+      "over1000": 28
+     }
+    },
+    "byDatum": {
+     "ground": {
+      "n": 7727,
+      "meanBiasFt": 37,
+      "medianBiasFt": 32,
+      "maeFt": 215,
+      "rmseFt": 1960,
+      "p50AbsFt": 62,
+      "p90AbsFt": 393,
+      "maxAbsFt": 130073,
+      "over500": 608,
+      "over1000": 189
+     },
+     "rig": {
+      "n": 252,
+      "meanBiasFt": 0,
+      "medianBiasFt": -16,
+      "maeFt": 210,
+      "rmseFt": 600,
+      "p50AbsFt": 36,
+      "p90AbsFt": 501,
+      "maxAbsFt": 4605,
+      "over500": 26,
+      "over1000": 9
+     },
+     "unknown": {
+      "n": 2,
+      "meanBiasFt": 38,
+      "medianBiasFt": 21,
+      "maeFt": 38,
+      "rmseFt": 42,
+      "p50AbsFt": 21,
+      "p90AbsFt": 55,
+      "maxAbsFt": 55,
+      "over500": 0,
+      "over1000": 0
+     }
+    },
+    "byDatumCode": {
+     "GL": {
+      "n": 5780,
+      "meanBiasFt": 50,
+      "medianBiasFt": 30,
+      "maeFt": 226,
+      "rmseFt": 2249,
+      "p50AbsFt": 59,
+      "p90AbsFt": 406,
+      "maxAbsFt": 130073,
+      "over500": 472,
+      "over1000": 126
+     },
+     "GR": {
+      "n": 1947,
+      "meanBiasFt": -1,
+      "medianBiasFt": 42,
+      "maeFt": 182,
+      "rmseFt": 477,
+      "p50AbsFt": 74,
+      "p90AbsFt": 327,
+      "maxAbsFt": 6109,
+      "over500": 136,
+      "over1000": 63
+     },
+     "RKB": {
+      "n": 154,
+      "meanBiasFt": 4,
+      "medianBiasFt": -21,
+      "maeFt": 324,
+      "rmseFt": 766,
+      "p50AbsFt": 74,
+      "p90AbsFt": 637,
+      "maxAbsFt": 4605,
+      "over500": 26,
+      "over1000": 9
+     },
+     "KB": {
+      "n": 93,
+      "meanBiasFt": -9,
+      "medianBiasFt": -9,
+      "maeFt": 20,
+      "rmseFt": 26,
+      "p50AbsFt": 17,
+      "p90AbsFt": 37,
+      "maxAbsFt": 96,
+      "over500": 0,
+      "over1000": 0
+     },
+     "DF": {
+      "n": 4,
+      "meanBiasFt": 65,
+      "medianBiasFt": 12,
+      "maeFt": 238,
+      "rmseFt": 273,
+      "p50AbsFt": 290,
+      "p90AbsFt": 347,
+      "maxAbsFt": 347,
+      "over500": 0,
+      "over1000": 0
+     },
+     "unknown": {
+      "n": 2,
+      "meanBiasFt": 38,
+      "medianBiasFt": 21,
+      "maeFt": 38,
+      "rmseFt": 42,
+      "p50AbsFt": 21,
+      "p90AbsFt": 55,
+      "maxAbsFt": 55,
+      "over500": 0,
+      "over1000": 0
+     },
+     "RT": {
+      "n": 1,
+      "meanBiasFt": -87,
+      "medianBiasFt": -87,
+      "maeFt": 87,
+      "rmseFt": 87,
+      "p50AbsFt": 87,
+      "p90AbsFt": 87,
+      "maxAbsFt": 87,
+      "over500": 0,
+      "over1000": 0
+     }
+    },
+    "byMatch": {
+     "interpretive": {
+      "n": 7836,
+      "meanBiasFt": 34,
+      "medianBiasFt": 29,
+      "maeFt": 215,
+      "rmseFt": 1949,
+      "p50AbsFt": 61,
+      "p90AbsFt": 404,
+      "maxAbsFt": 130073,
+      "over500": 630,
+      "over1000": 198
+     },
+     "exact": {
+      "n": 145,
+      "meanBiasFt": 117,
+      "medianBiasFt": 102,
+      "maeFt": 160,
+      "rmseFt": 210,
+      "p50AbsFt": 134,
+      "p90AbsFt": 328,
+      "maxAbsFt": 734,
+      "over500": 4,
+      "over1000": 0
+     }
+    },
+    "byDataset": {
+     "completions": {
+      "n": 5653,
+      "meanBiasFt": 36,
+      "medianBiasFt": 32,
+      "maeFt": 235,
+      "rmseFt": 2275,
+      "p50AbsFt": 64,
+      "p90AbsFt": 408,
+      "maxAbsFt": 130073,
+      "over500": 458,
+      "over1000": 140
+     },
+     "wellbore": {
+      "n": 2328,
+      "meanBiasFt": 34,
+      "medianBiasFt": 27,
+      "maeFt": 164,
+      "rmseFt": 471,
+      "p50AbsFt": 54,
+      "p90AbsFt": 375,
+      "maxAbsFt": 9055,
+      "over500": 176,
+      "over1000": 58
+     }
+    },
+    "byProfile": {
+     "horizontal": {
+      "n": 5579,
+      "meanBiasFt": 45,
+      "medianBiasFt": 32,
+      "maeFt": 225,
+      "rmseFt": 2283,
+      "p50AbsFt": 64,
+      "p90AbsFt": 386,
+      "maxAbsFt": 130073,
+      "over500": 422,
+      "over1000": 108
+     },
+     "unknown": {
+      "n": 2273,
+      "meanBiasFt": 34,
+      "medianBiasFt": 25,
+      "maeFt": 162,
+      "rmseFt": 445,
+      "p50AbsFt": 53,
+      "p90AbsFt": 375,
+      "maxAbsFt": 7817,
+      "over500": 171,
+      "over1000": 55
+     },
+     "vertical": {
+      "n": 118,
+      "meanBiasFt": -256,
+      "medianBiasFt": 35,
+      "maeFt": 647,
+      "rmseFt": 1320,
+      "p50AbsFt": 80,
+      "p90AbsFt": 2042,
+      "maxAbsFt": 6109,
+      "over500": 35,
+      "over1000": 29
+     },
+     "directional": {
+      "n": 10,
+      "meanBiasFt": -1180,
+      "medianBiasFt": -1901,
+      "maeFt": 1238,
+      "rmseFt": 1565,
+      "p50AbsFt": 1897,
+      "p90AbsFt": 2090,
+      "maxAbsFt": 2253,
+      "over500": 6,
+      "over1000": 6
+     },
+     "sidetrack": {
+      "n": 1,
+      "meanBiasFt": -47,
+      "medianBiasFt": -47,
+      "maeFt": 47,
+      "rmseFt": 47,
+      "p50AbsFt": 47,
+      "p90AbsFt": 47,
+      "maxAbsFt": 47,
+      "over500": 0,
+      "over1000": 0
+     }
+    },
+    "screened": {
+     "removed": 980,
+     "n": 7001,
+     "meanBiasFt": 39,
+     "medianBiasFt": 29,
+     "maeFt": 71,
+     "rmseFt": 96,
+     "p50AbsFt": 51,
+     "p90AbsFt": 165,
+     "maxAbsFt": 319,
+     "over500": 0,
+     "over1000": 0
+    },
+    "declustered1km": {
+     "n": 2414,
+     "meanBiasFt": -14,
+     "medianBiasFt": 33,
+     "maeFt": 212,
+     "rmseFt": 866,
+     "p50AbsFt": 63,
+     "p90AbsFt": 379,
+     "maxAbsFt": 23330,
+     "over500": 185,
+     "over1000": 83
+    },
+    "bootstrap": {
+     "medianAbsCi95": [
+      59,
+      63
+     ],
+     "medianBiasCi95": [
+      28,
+      32
+     ]
+    },
+    "outliers": [
+     {
+      "api10": "4238939277",
+      "county": "389 Reeves",
+      "filedName": "WOLFCAMP",
+      "depthFt": 140453,
+      "elevationFt": 2868,
+      "datum": "GL",
+      "mapFt": -7512,
+      "status": "interpolated",
+      "errorFt": 130073,
+      "conflictingFilings": true,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4238941648",
+      "county": "389 Reeves",
+      "filedName": "WOLFCAMP",
+      "depthFt": 98290,
+      "elevationFt": 2893,
+      "datum": "GL",
+      "mapFt": -6960,
+      "status": "interpolated",
+      "errorFt": 88437,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4238941832",
+      "county": "389 Reeves",
+      "filedName": "WOLFCAMP",
+      "depthFt": 9285,
+      "elevationFt": 31878,
+      "datum": "GL",
+      "mapFt": -6103,
+      "status": "interpolated",
+      "errorFt": -28696,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4238937563",
+      "county": "389 Reeves",
+      "filedName": "WOLFCAMP",
+      "depthFt": 10148,
+      "elevationFt": 28887,
+      "datum": "GL",
+      "mapFt": -7211,
+      "status": "interpolated",
+      "errorFt": -25950,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4238938694",
+      "county": "389 Reeves",
+      "filedName": "WOLFCAMP",
+      "depthFt": 10387,
+      "elevationFt": 26003,
+      "datum": "GL",
+      "mapFt": -7714,
+      "status": "interpolated",
+      "errorFt": -23330,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4230137450",
+      "county": "301 Loving",
+      "filedName": "WOLFCAMP",
+      "depthFt": 9575,
+      "elevationFt": 23252,
+      "datum": "GL",
+      "mapFt": -8619,
+      "status": "interpolated",
+      "errorFt": -22296,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4230135232",
+      "county": "301 Loving",
+      "filedName": "WOLFCAMP",
+      "depthFt": 11593,
+      "elevationFt": 22856,
+      "datum": "GL",
+      "mapFt": -8671,
+      "status": "interpolated",
+      "errorFt": -19934,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4230133227",
+      "county": "301 Loving",
+      "filedName": "WOLFCAMP",
+      "depthFt": 11386,
+      "elevationFt": 21769,
+      "datum": "GL",
+      "mapFt": -8676,
+      "status": "interpolated",
+      "errorFt": -19059,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4249535059",
+      "county": "495 Winkler",
+      "filedName": "WOLFCAMP",
+      "depthFt": 1192.51,
+      "elevationFt": 2953,
+      "datum": "GL",
+      "mapFt": -8898,
+      "status": "interpolated",
+      "errorFt": -10659,
+      "conflictingFilings": true,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4238937038",
+      "county": "389 Reeves",
+      "filedName": "WOLFCAMP",
+      "depthFt": 385,
+      "elevationFt": 2788,
+      "datum": "GL",
+      "mapFt": -6652,
+      "status": "interpolated",
+      "errorFt": -9055,
+      "conflictingFilings": true,
+      "dataset": "wellbore"
+     }
+    ]
+   },
+   "excluded": {
+    "A: outside the map": 19013,
+    "C: outside the map": 38455,
+    "depth zero or missing": 21233,
+    "marked not encountered": 467,
+    "A: no filed elevation": 728,
+    "B: no filed elevation": 324,
+    "B: outside the map": 10651,
+    "C: no filed elevation": 454,
+    "B: no spud date": 7398,
+    "base pick": 7,
+    "C: no location": 3,
+    "A: no location": 3,
+    "B: no location": 3
+   }
+  },
+  "eia-delaware-wolfcamp-b-structure": {
+   "formation": "Wolfcamp B",
+   "basin": "Delaware Basin",
+   "publishedOn": "2018-11-29",
+   "contourIntervalFt": 500,
+   "sets": {
+    "A": {
+     "interpolated": {
+      "n": 145,
+      "meanBiasFt": -3,
+      "medianBiasFt": -6,
+      "maeFt": 130,
+      "rmseFt": 192,
+      "p50AbsFt": 85,
+      "p90AbsFt": 323,
+      "maxAbsFt": 1000,
+      "over500": 1,
+      "over1000": 1
+     },
+     "extrapolated": {
+      "n": 12,
+      "meanBiasFt": -183,
+      "medianBiasFt": -48,
+      "maeFt": 229,
+      "rmseFt": 531,
+      "p50AbsFt": 52,
+      "p90AbsFt": 229,
+      "maxAbsFt": 1797,
+      "over500": 1,
+      "over1000": 1
+     },
+     "conflictingFilingsWells": 0
+    },
+    "B": {
+     "interpolated": {
+      "n": 123,
+      "meanBiasFt": 10,
+      "medianBiasFt": 2,
+      "maeFt": 123,
+      "rmseFt": 189,
+      "p50AbsFt": 83,
+      "p90AbsFt": 304,
+      "maxAbsFt": 1000,
+      "over500": 1,
+      "over1000": 1
+     },
+     "extrapolated": {
+      "n": 11,
+      "meanBiasFt": -180,
+      "medianBiasFt": -15,
+      "maeFt": 230,
+      "rmseFt": 551,
+      "p50AbsFt": 52,
+      "p90AbsFt": 229,
+      "maxAbsFt": 1797,
+      "over500": 1,
+      "over1000": 1
+     },
+     "conflictingFilingsWells": 0
+    },
+    "C": {
+     "interpolated": {
+      "n": 13,
+      "meanBiasFt": -182,
+      "medianBiasFt": -214,
+      "maeFt": 268,
+      "rmseFt": 292,
+      "p50AbsFt": 245,
+      "p90AbsFt": 432,
+      "maxAbsFt": 446,
+      "over500": 0,
+      "over1000": 0
+     },
+     "extrapolated": {
+      "n": 1,
+      "meanBiasFt": -785,
+      "medianBiasFt": -785,
+      "maeFt": 785,
+      "rmseFt": 785,
+      "p50AbsFt": 785,
+      "p90AbsFt": 785,
+      "maxAbsFt": 785,
+      "over500": 1,
+      "over1000": 0
+     },
+     "conflictingFilingsWells": 0
+    }
+   },
+   "A": {
+    "byCounty": {
+     "109 Culberson": {
+      "n": 15,
+      "meanBiasFt": 219,
+      "medianBiasFt": 211,
+      "maeFt": 225,
+      "rmseFt": 251,
+      "p50AbsFt": 211,
+      "p90AbsFt": 378,
+      "maxAbsFt": 482,
+      "over500": 0,
+      "over1000": 0
+     },
+     "389 Reeves": {
+      "n": 77,
+      "meanBiasFt": -27,
+      "medianBiasFt": -15,
+      "maeFt": 81,
+      "rmseFt": 149,
+      "p50AbsFt": 51,
+      "p90AbsFt": 147,
+      "maxAbsFt": 1000,
+      "over500": 1,
+      "over1000": 1
+     },
+     "475 Ward": {
+      "n": 30,
+      "meanBiasFt": -31,
+      "medianBiasFt": 13,
+      "maeFt": 142,
+      "rmseFt": 188,
+      "p50AbsFt": 89,
+      "p90AbsFt": 282,
+      "maxAbsFt": 464,
+      "over500": 0,
+      "over1000": 0
+     },
+     "495 Winkler": {
+      "n": 14,
+      "meanBiasFt": 90,
+      "medianBiasFt": -27,
+      "maeFt": 204,
+      "rmseFt": 252,
+      "p50AbsFt": 132,
+      "p90AbsFt": 431,
+      "maxAbsFt": 456,
+      "over500": 0,
+      "over1000": 0
+     }
+    },
+    "byDatum": {
+     "ground": {
+      "n": 143,
+      "meanBiasFt": -3,
+      "medianBiasFt": -6,
+      "maeFt": 130,
+      "rmseFt": 193,
+      "p50AbsFt": 85,
+      "p90AbsFt": 323,
+      "maxAbsFt": 1000,
+      "over500": 1,
+      "over1000": 1
+     },
+     "rig": {
+      "n": 2,
+      "meanBiasFt": 44,
+      "medianBiasFt": -53,
+      "maeFt": 96,
+      "rmseFt": 106,
+      "p50AbsFt": 53,
+      "p90AbsFt": 140,
+      "maxAbsFt": 140,
+      "over500": 0,
+      "over1000": 0
+     }
+    },
+    "byDatumCode": {
+     "GL": {
+      "n": 130,
+      "meanBiasFt": -4,
+      "medianBiasFt": -2,
+      "maeFt": 127,
+      "rmseFt": 194,
+      "p50AbsFt": 83,
+      "p90AbsFt": 313,
+      "maxAbsFt": 1000,
+      "over500": 1,
+      "over1000": 1
+     },
+     "GR": {
+      "n": 13,
+      "meanBiasFt": 3,
+      "medianBiasFt": -85,
+      "maeFt": 155,
+      "rmseFt": 183,
+      "p50AbsFt": 115,
+      "p90AbsFt": 323,
+      "maxAbsFt": 378,
+      "over500": 0,
+      "over1000": 0
+     },
+     "RKB": {
+      "n": 2,
+      "meanBiasFt": 44,
+      "medianBiasFt": -53,
+      "maeFt": 96,
+      "rmseFt": 106,
+      "p50AbsFt": 53,
+      "p90AbsFt": 140,
+      "maxAbsFt": 140,
+      "over500": 0,
+      "over1000": 0
+     }
+    },
+    "byMatch": {
+     "exact": {
+      "n": 140,
+      "meanBiasFt": 7,
+      "medianBiasFt": -2,
+      "maeFt": 120,
+      "rmseFt": 181,
+      "p50AbsFt": 84,
+      "p90AbsFt": 282,
+      "maxAbsFt": 1000,
+      "over500": 1,
+      "over1000": 1
+     },
+     "interpretive": {
+      "n": 5,
+      "meanBiasFt": -269,
+      "medianBiasFt": -422,
+      "maeFt": 382,
+      "rmseFt": 387,
+      "p50AbsFt": 422,
+      "p90AbsFt": 446,
+      "maxAbsFt": 446,
+      "over500": 0,
+      "over1000": 0
+     }
+    },
+    "byDataset": {
+     "completions": {
+      "n": 129,
+      "meanBiasFt": 11,
+      "medianBiasFt": 2,
+      "maeFt": 122,
+      "rmseFt": 186,
+      "p50AbsFt": 83,
+      "p90AbsFt": 304,
+      "maxAbsFt": 1000,
+      "over500": 1,
+      "over1000": 1
+     },
+     "wellbore": {
+      "n": 16,
+      "meanBiasFt": -117,
+      "medianBiasFt": -113,
+      "maeFt": 193,
+      "rmseFt": 237,
+      "p50AbsFt": 117,
+      "p90AbsFt": 432,
+      "maxAbsFt": 446,
+      "over500": 0,
+      "over1000": 0
+     }
+    },
+    "byProfile": {
+     "horizontal": {
+      "n": 128,
+      "meanBiasFt": 7,
+      "medianBiasFt": 2,
+      "maeFt": 127,
+      "rmseFt": 192,
+      "p50AbsFt": 84,
+      "p90AbsFt": 323,
+      "maxAbsFt": 1000,
+      "over500": 1,
+      "over1000": 1
+     },
+     "unknown": {
+      "n": 13,
+      "meanBiasFt": -93,
+      "medianBiasFt": -99,
+      "maeFt": 171,
+      "rmseFt": 213,
+      "p50AbsFt": 117,
+      "p90AbsFt": 422,
+      "maxAbsFt": 446,
+      "over500": 0,
+      "over1000": 0
+     },
+     "vertical": {
+      "n": 4,
+      "meanBiasFt": -14,
+      "medianBiasFt": -48,
+      "maeFt": 64,
+      "rmseFt": 71,
+      "p50AbsFt": 48,
+      "p90AbsFt": 100,
+      "maxAbsFt": 100,
+      "over500": 0,
+      "over1000": 0
+     }
+    },
+    "screened": {
+     "removed": 4,
+     "n": 141,
+     "meanBiasFt": 1,
+     "medianBiasFt": -6,
+     "maeFt": 116,
+     "rmseFt": 162,
+     "p50AbsFt": 84,
+     "p90AbsFt": 282,
+     "maxAbsFt": 447,
+     "over500": 0,
+     "over1000": 0
+    },
+    "declustered1km": {
+     "n": 86,
+     "meanBiasFt": -29,
+     "medianBiasFt": -16,
+     "maeFt": 137,
+     "rmseFt": 202,
+     "p50AbsFt": 93,
+     "p90AbsFt": 313,
+     "maxAbsFt": 1000,
+     "over500": 1,
+     "over1000": 1
+    },
+    "bootstrap": {
+     "medianAbsCi95": [
+      69,
+      105
+     ],
+     "medianBiasCi95": [
+      -19,
+      13
+     ]
+    },
+    "outliers": [
+     {
+      "api10": "4238941935",
+      "county": "389 Reeves",
+      "filedName": "WOLFCAMP B",
+      "depthFt": 10444,
+      "elevationFt": 3731,
+      "datum": "GL",
+      "mapFt": -7713,
+      "status": "interpolated",
+      "errorFt": -1000,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4210934179",
+      "county": "109 Culberson",
+      "filedName": "WOLFCAMP B",
+      "depthFt": 8885,
+      "elevationFt": 3470,
+      "datum": "GL",
+      "mapFt": -4933,
+      "status": "interpolated",
+      "errorFt": 482,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4247538329",
+      "county": "475 Ward",
+      "filedName": "WOLFCAMP B",
+      "depthFt": 10930,
+      "elevationFt": 3090,
+      "datum": "GL",
+      "mapFt": -8304,
+      "status": "interpolated",
+      "errorFt": -464,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4249534934",
+      "county": "495 Winkler",
+      "filedName": "WOLFCAMP B",
+      "depthFt": 11868,
+      "elevationFt": 2273,
+      "datum": "GL",
+      "mapFt": -9139,
+      "status": "interpolated",
+      "errorFt": 456,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4247538507",
+      "county": "475 Ward",
+      "filedName": "WOLFCAMP B",
+      "depthFt": 10925,
+      "elevationFt": 3090,
+      "datum": "GL",
+      "mapFt": -8282,
+      "status": "interpolated",
+      "errorFt": -447,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4230132048",
+      "county": "301 Loving",
+      "filedName": "WOLFCAMP_SH_B",
+      "depthFt": 10978,
+      "elevationFt": 2732,
+      "datum": "GL",
+      "mapFt": -8692,
+      "status": "interpolated",
+      "errorFt": -446,
+      "conflictingFilings": false,
+      "dataset": "wellbore"
+     },
+     {
+      "api10": "4230132053",
+      "county": "301 Loving",
+      "filedName": "WOLFCAMP_SH_B",
+      "depthFt": 10991,
+      "elevationFt": 2731,
+      "datum": "GL",
+      "mapFt": -8692,
+      "status": "interpolated",
+      "errorFt": -432,
+      "conflictingFilings": false,
+      "dataset": "wellbore"
+     },
+     {
+      "api10": "4249535079",
+      "county": "495 Winkler",
+      "filedName": "WOLFCAMP B",
+      "depthFt": 12441,
+      "elevationFt": 2883,
+      "datum": "GL",
+      "mapFt": -9127,
+      "status": "interpolated",
+      "errorFt": 431,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4230132046",
+      "county": "301 Loving",
+      "filedName": "WOLFCAMP BETA",
+      "depthFt": 11004,
+      "elevationFt": 2736,
+      "datum": "GL",
+      "mapFt": -8690,
+      "status": "interpolated",
+      "errorFt": -422,
+      "conflictingFilings": false,
+      "dataset": "wellbore"
+     },
+     {
+      "api10": "4249535077",
+      "county": "495 Winkler",
+      "filedName": "WOLFCAMP B",
+      "depthFt": 12423,
+      "elevationFt": 2882,
+      "datum": "GL",
+      "mapFt": -9128,
+      "status": "interpolated",
+      "errorFt": 413,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     }
+    ]
+   },
+   "excluded": {
+    "A: outside the map": 308,
+    "C: outside the map": 390,
+    "B: no spud date": 33,
+    "B: outside the map": 270,
+    "marked not encountered": 7,
+    "depth zero or missing": 3,
+    "A: no filed elevation": 23,
+    "C: no filed elevation": 5,
+    "B: no filed elevation": 20
+   }
+  },
+  "eia-delaware-bonespring_avalon-structure": {
+   "formation": "Avalon (Bone Spring)",
+   "basin": "Delaware Basin",
+   "publishedOn": "2019-03-25",
+   "contourIntervalFt": 500,
+   "sets": {
+    "A": {
+     "interpolated": {
+      "n": 581,
+      "meanBiasFt": 104,
+      "medianBiasFt": 36,
+      "maeFt": 271,
+      "rmseFt": 2792,
+      "p50AbsFt": 69,
+      "p90AbsFt": 306,
+      "maxAbsFt": 60682,
+      "over500": 24,
+      "over1000": 4
+     },
+     "extrapolated": {
+      "n": 64,
+      "meanBiasFt": -124,
+      "medianBiasFt": -86,
+      "maeFt": 197,
+      "rmseFt": 401,
+      "p50AbsFt": 90,
+      "p90AbsFt": 497,
+      "maxAbsFt": 2604,
+      "over500": 6,
+      "over1000": 1
+     },
+     "conflictingFilingsWells": 9
+    },
+    "B": {
+     "interpolated": {
+      "n": 374,
+      "meanBiasFt": -26,
+      "medianBiasFt": 49,
+      "maeFt": 209,
+      "rmseFt": 1498,
+      "p50AbsFt": 84,
+      "p90AbsFt": 332,
+      "maxAbsFt": 28625,
+      "over500": 20,
+      "over1000": 2
+     },
+     "extrapolated": {
+      "n": 36,
+      "meanBiasFt": -186,
+      "medianBiasFt": -74,
+      "maeFt": 248,
+      "rmseFt": 508,
+      "p50AbsFt": 102,
+      "p90AbsFt": 546,
+      "maxAbsFt": 2604,
+      "over500": 5,
+      "over1000": 1
+     },
+     "conflictingFilingsWells": 6
+    },
+    "C": {
+     "interpolated": {
+      "n": 327,
+      "meanBiasFt": 129,
+      "medianBiasFt": 46,
+      "maeFt": 192,
+      "rmseFt": 391,
+      "p50AbsFt": 86,
+      "p90AbsFt": 448,
+      "maxAbsFt": 3387,
+      "over500": 17,
+      "over1000": 7
+     },
+     "extrapolated": {
+      "n": 34,
+      "meanBiasFt": 16,
+      "medianBiasFt": -50,
+      "maeFt": 182,
+      "rmseFt": 244,
+      "p50AbsFt": 116,
+      "p90AbsFt": 479,
+      "maxAbsFt": 617,
+      "over500": 2,
+      "over1000": 0
+     },
+     "conflictingFilingsWells": 4
+    }
+   },
+   "A": {
+    "byCounty": {
+     "109 Culberson": {
+      "n": 213,
+      "meanBiasFt": 72,
+      "medianBiasFt": 48,
+      "maeFt": 98,
+      "rmseFt": 172,
+      "p50AbsFt": 59,
+      "p90AbsFt": 161,
+      "maxAbsFt": 939,
+      "over500": 9,
+      "over1000": 0
+     },
+     "301 Loving": {
+      "n": 133,
+      "meanBiasFt": 13,
+      "medianBiasFt": -5,
+      "maeFt": 108,
+      "rmseFt": 158,
+      "p50AbsFt": 87,
+      "p90AbsFt": 200,
+      "maxAbsFt": 889,
+      "over500": 2,
+      "over1000": 0
+     },
+     "371 Pecos": {
+      "n": 13,
+      "meanBiasFt": 93,
+      "medianBiasFt": 70,
+      "maeFt": 93,
+      "rmseFt": 113,
+      "p50AbsFt": 70,
+      "p90AbsFt": 142,
+      "maxAbsFt": 296,
+      "over500": 0,
+      "over1000": 0
+     },
+     "389 Reeves": {
+      "n": 181,
+      "meanBiasFt": 252,
+      "medianBiasFt": 49,
+      "maeFt": 611,
+      "rmseFt": 4992,
+      "p50AbsFt": 64,
+      "p90AbsFt": 306,
+      "maxAbsFt": 60682,
+      "over500": 6,
+      "over1000": 3
+     },
+     "475 Ward": {
+      "n": 36,
+      "meanBiasFt": -98,
+      "medianBiasFt": 45,
+      "maeFt": 279,
+      "rmseFt": 487,
+      "p50AbsFt": 150,
+      "p90AbsFt": 595,
+      "maxAbsFt": 2352,
+      "over500": 7,
+      "over1000": 1
+     }
+    },
+    "byDatum": {
+     "ground": {
+      "n": 578,
+      "meanBiasFt": 104,
+      "medianBiasFt": 37,
+      "maeFt": 272,
+      "rmseFt": 2799,
+      "p50AbsFt": 69,
+      "p90AbsFt": 320,
+      "maxAbsFt": 60682,
+      "over500": 24,
+      "over1000": 4
+     },
+     "rig": {
+      "n": 3,
+      "meanBiasFt": 19,
+      "medianBiasFt": 22,
+      "maeFt": 19,
+      "rmseFt": 20,
+      "p50AbsFt": 22,
+      "p90AbsFt": 23,
+      "maxAbsFt": 23,
+      "over500": 0,
+      "over1000": 0
+     }
+    },
+    "byDatumCode": {
+     "GL": {
+      "n": 354,
+      "meanBiasFt": 144,
+      "medianBiasFt": 22,
+      "maeFt": 379,
+      "rmseFt": 3574,
+      "p50AbsFt": 71,
+      "p90AbsFt": 322,
+      "maxAbsFt": 60682,
+      "over500": 14,
+      "over1000": 4
+     },
+     "GR": {
+      "n": 224,
+      "meanBiasFt": 42,
+      "medianBiasFt": 44,
+      "maeFt": 103,
+      "rmseFt": 175,
+      "p50AbsFt": 64,
+      "p90AbsFt": 194,
+      "maxAbsFt": 939,
+      "over500": 10,
+      "over1000": 0
+     },
+     "KB": {
+      "n": 2,
+      "meanBiasFt": 18,
+      "medianBiasFt": 13,
+      "maeFt": 18,
+      "rmseFt": 18,
+      "p50AbsFt": 13,
+      "p90AbsFt": 23,
+      "maxAbsFt": 23,
+      "over500": 0,
+      "over1000": 0
+     },
+     "RKB": {
+      "n": 1,
+      "meanBiasFt": 22,
+      "medianBiasFt": 22,
+      "maeFt": 22,
+      "rmseFt": 22,
+      "p50AbsFt": 22,
+      "p90AbsFt": 22,
+      "maxAbsFt": 22,
+      "over500": 0,
+      "over1000": 0
+     }
+    },
+    "byMatch": {
+     "exact": {
+      "n": 479,
+      "meanBiasFt": 111,
+      "medianBiasFt": 36,
+      "maeFt": 298,
+      "rmseFt": 3073,
+      "p50AbsFt": 68,
+      "p90AbsFt": 245,
+      "maxAbsFt": 60682,
+      "over500": 20,
+      "over1000": 4
+     },
+     "interpretive": {
+      "n": 102,
+      "meanBiasFt": 73,
+      "medianBiasFt": 37,
+      "maeFt": 143,
+      "rmseFt": 225,
+      "p50AbsFt": 88,
+      "p90AbsFt": 427,
+      "maxAbsFt": 939,
+      "over500": 4,
+      "over1000": 0
+     }
+    },
+    "byDataset": {
+     "completions": {
+      "n": 423,
+      "meanBiasFt": 122,
+      "medianBiasFt": 39,
+      "maeFt": 340,
+      "rmseFt": 3270,
+      "p50AbsFt": 75,
+      "p90AbsFt": 332,
+      "maxAbsFt": 60682,
+      "over500": 23,
+      "over1000": 3
+     },
+     "wellbore": {
+      "n": 158,
+      "meanBiasFt": 55,
+      "medianBiasFt": 31,
+      "maeFt": 84,
+      "rmseFt": 164,
+      "p50AbsFt": 47,
+      "p90AbsFt": 142,
+      "maxAbsFt": 1522,
+      "over500": 1,
+      "over1000": 1
+     }
+    },
+    "byProfile": {
+     "horizontal": {
+      "n": 440,
+      "meanBiasFt": 122,
+      "medianBiasFt": 43,
+      "maeFt": 331,
+      "rmseFt": 3207,
+      "p50AbsFt": 81,
+      "p90AbsFt": 326,
+      "maxAbsFt": 60682,
+      "over500": 23,
+      "over1000": 3
+     },
+     "unknown": {
+      "n": 127,
+      "meanBiasFt": 35,
+      "medianBiasFt": 13,
+      "maeFt": 69,
+      "rmseFt": 108,
+      "p50AbsFt": 43,
+      "p90AbsFt": 126,
+      "maxAbsFt": 429,
+      "over500": 0,
+      "over1000": 0
+     },
+     "vertical": {
+      "n": 14,
+      "meanBiasFt": 177,
+      "medianBiasFt": 30,
+      "maeFt": 198,
+      "rmseFt": 435,
+      "p50AbsFt": 35,
+      "p90AbsFt": 432,
+      "maxAbsFt": 1522,
+      "over500": 1,
+      "over1000": 1
+     }
+    },
+    "screened": {
+     "removed": 45,
+     "n": 536,
+     "meanBiasFt": 39,
+     "medianBiasFt": 32,
+     "maeFt": 79,
+     "rmseFt": 106,
+     "p50AbsFt": 63,
+     "p90AbsFt": 155,
+     "maxAbsFt": 353,
+     "over500": 0,
+     "over1000": 0
+    },
+    "declustered1km": {
+     "n": 209,
+     "meanBiasFt": 214,
+     "medianBiasFt": 37,
+     "maeFt": 550,
+     "rmseFt": 4646,
+     "p50AbsFt": 73,
+     "p90AbsFt": 326,
+     "maxAbsFt": 60682,
+     "over500": 8,
+     "over1000": 3
+    },
+    "bootstrap": {
+     "medianAbsCi95": [
+      63,
+      77
+     ],
+     "medianBiasCi95": [
+      24,
+      44
+     ]
+    },
+    "outliers": [
+     {
+      "api10": "4238933220",
+      "county": "389 Reeves",
+      "filedName": "AVALON",
+      "depthFt": 67181,
+      "elevationFt": 2877,
+      "datum": "GL",
+      "mapFt": -3622,
+      "status": "interpolated",
+      "errorFt": 60682,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4238941832",
+      "county": "389 Reeves",
+      "filedName": "AVALON",
+      "depthFt": 6401,
+      "elevationFt": 31878,
+      "datum": "GL",
+      "mapFt": -3148,
+      "status": "interpolated",
+      "errorFt": -28625,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4247538156",
+      "county": "475 Ward",
+      "filedName": "AVALON",
+      "depthFt": 5923,
+      "elevationFt": 2612,
+      "datum": "GL",
+      "mapFt": -5663,
+      "status": "interpolated",
+      "errorFt": -2352,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4238933187",
+      "county": "389 Reeves",
+      "filedName": "AVALON",
+      "depthFt": 9701,
+      "elevationFt": 2709,
+      "datum": "GL",
+      "mapFt": -5470,
+      "status": "interpolated",
+      "errorFt": 1522,
+      "conflictingFilings": false,
+      "dataset": "wellbore"
+     },
+     {
+      "api10": "4238941935",
+      "county": "389 Reeves",
+      "filedName": "AVALON",
+      "depthFt": 7480,
+      "elevationFt": 3731,
+      "datum": "GL",
+      "mapFt": -4731,
+      "status": "interpolated",
+      "errorFt": -982,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4238933503",
+      "county": "389 Reeves",
+      "filedName": "AVALON",
+      "depthFt": 8354,
+      "elevationFt": 2682,
+      "datum": "GL",
+      "mapFt": -4711,
+      "status": "interpolated",
+      "errorFt": 961,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4210934175",
+      "county": "109 Culberson",
+      "filedName": "AVALON UPPER",
+      "depthFt": 4386,
+      "elevationFt": 3467,
+      "datum": "GR",
+      "mapFt": -1858,
+      "status": "interpolated",
+      "errorFt": -939,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4230134972",
+      "county": "301 Loving",
+      "filedName": "AVALON",
+      "depthFt": 9998,
+      "elevationFt": 3156,
+      "datum": "GL",
+      "mapFt": -5953,
+      "status": "interpolated",
+      "errorFt": 889,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4210934329",
+      "county": "109 Culberson",
+      "filedName": "AVALON UPPER",
+      "depthFt": 5893,
+      "elevationFt": 3646,
+      "datum": "GL",
+      "mapFt": -1416,
+      "status": "interpolated",
+      "errorFt": 831,
+      "conflictingFilings": true,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4247537925",
+      "county": "475 Ward",
+      "filedName": "AVALON",
+      "depthFt": 9308,
+      "elevationFt": 2830,
+      "datum": "GR",
+      "mapFt": -5764,
+      "status": "interpolated",
+      "errorFt": 714,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     }
+    ]
+   },
+   "excluded": {
+    "marked not encountered": 10,
+    "B: no spud date": 144,
+    "C: no filed elevation": 9,
+    "A: no filed elevation": 45,
+    "B: no filed elevation": 32,
+    "depth zero or missing": 6,
+    "C: outside the map": 3
+   }
+  },
+  "eia-delaware-firstbonespring-structure": {
+   "formation": "First Bone Spring",
+   "basin": "Delaware Basin",
+   "publishedOn": "2019-03-25",
+   "contourIntervalFt": 500,
+   "sets": {
+    "A": {
+     "interpolated": {
+      "n": 1902,
+      "meanBiasFt": 542,
+      "medianBiasFt": 535,
+      "maeFt": 583,
+      "rmseFt": 683,
+      "p50AbsFt": 537,
+      "p90AbsFt": 941,
+      "maxAbsFt": 7038,
+      "over500": 1141,
+      "over1000": 139
+     },
+     "extrapolated": {
+      "n": 314,
+      "meanBiasFt": 354,
+      "medianBiasFt": 475,
+      "maeFt": 624,
+      "rmseFt": 1528,
+      "p50AbsFt": 499,
+      "p90AbsFt": 1071,
+      "maxAbsFt": 22619,
+      "over500": 157,
+      "over1000": 48
+     },
+     "conflictingFilingsWells": 28
+    },
+    "B": {
+     "interpolated": {
+      "n": 1703,
+      "meanBiasFt": 548,
+      "medianBiasFt": 537,
+      "maeFt": 585,
+      "rmseFt": 686,
+      "p50AbsFt": 539,
+      "p90AbsFt": 955,
+      "maxAbsFt": 7038,
+      "over500": 1041,
+      "over1000": 124
+     },
+     "extrapolated": {
+      "n": 269,
+      "meanBiasFt": 350,
+      "medianBiasFt": 455,
+      "maeFt": 622,
+      "rmseFt": 1621,
+      "p50AbsFt": 472,
+      "p90AbsFt": 1064,
+      "maxAbsFt": 22619,
+      "over500": 128,
+      "over1000": 41
+     },
+     "conflictingFilingsWells": 27
+    },
+    "C": {
+     "interpolated": {
+      "n": 361,
+      "meanBiasFt": 556,
+      "medianBiasFt": 646,
+      "maeFt": 623,
+      "rmseFt": 693,
+      "p50AbsFt": 646,
+      "p90AbsFt": 915,
+      "maxAbsFt": 2533,
+      "over500": 248,
+      "over1000": 21
+     },
+     "extrapolated": {
+      "n": 99,
+      "meanBiasFt": 485,
+      "medianBiasFt": 624,
+      "maeFt": 603,
+      "rmseFt": 722,
+      "p50AbsFt": 627,
+      "p90AbsFt": 1052,
+      "maxAbsFt": 2377,
+      "over500": 58,
+      "over1000": 10
+     },
+     "conflictingFilingsWells": 2
+    }
+   },
+   "A": {
+    "byCounty": {
+     "109 Culberson": {
+      "n": 297,
+      "meanBiasFt": 470,
+      "medianBiasFt": 451,
+      "maeFt": 471,
+      "rmseFt": 539,
+      "p50AbsFt": 451,
+      "p90AbsFt": 556,
+      "maxAbsFt": 3493,
+      "over500": 68,
+      "over1000": 2
+     },
+     "301 Loving": {
+      "n": 563,
+      "meanBiasFt": 595,
+      "medianBiasFt": 586,
+      "maeFt": 641,
+      "rmseFt": 716,
+      "p50AbsFt": 587,
+      "p90AbsFt": 999,
+      "maxAbsFt": 4522,
+      "over500": 430,
+      "over1000": 55
+     },
+     "371 Pecos": {
+      "n": 38,
+      "meanBiasFt": 623,
+      "medianBiasFt": 369,
+      "maeFt": 628,
+      "rmseFt": 772,
+      "p50AbsFt": 369,
+      "p90AbsFt": 1241,
+      "maxAbsFt": 1249,
+      "over500": 19,
+      "over1000": 12
+     },
+     "389 Reeves": {
+      "n": 745,
+      "meanBiasFt": 508,
+      "medianBiasFt": 535,
+      "maeFt": 568,
+      "rmseFt": 683,
+      "p50AbsFt": 537,
+      "p90AbsFt": 779,
+      "maxAbsFt": 7038,
+      "over500": 452,
+      "over1000": 36
+     },
+     "475 Ward": {
+      "n": 213,
+      "meanBiasFt": 511,
+      "medianBiasFt": 682,
+      "maeFt": 537,
+      "rmseFt": 659,
+      "p50AbsFt": 682,
+      "p90AbsFt": 931,
+      "maxAbsFt": 2533,
+      "over500": 127,
+      "over1000": 7
+     },
+     "495 Winkler": {
+      "n": 46,
+      "meanBiasFt": 981,
+      "medianBiasFt": 1009,
+      "maeFt": 1009,
+      "rmseFt": 1032,
+      "p50AbsFt": 1009,
+      "p90AbsFt": 1284,
+      "maxAbsFt": 1348,
+      "over500": 45,
+      "over1000": 27
+     }
+    },
+    "byDatum": {
+     "ground": {
+      "n": 1886,
+      "meanBiasFt": 542,
+      "medianBiasFt": 535,
+      "maeFt": 583,
+      "rmseFt": 683,
+      "p50AbsFt": 537,
+      "p90AbsFt": 948,
+      "maxAbsFt": 7038,
+      "over500": 1134,
+      "over1000": 139
+     },
+     "rig": {
+      "n": 16,
+      "meanBiasFt": 530,
+      "medianBiasFt": 440,
+      "maeFt": 535,
+      "rmseFt": 596,
+      "p50AbsFt": 440,
+      "p90AbsFt": 866,
+      "maxAbsFt": 897,
+      "over500": 7,
+      "over1000": 0
+     }
+    },
+    "byDatumCode": {
+     "GL": {
+      "n": 1257,
+      "meanBiasFt": 538,
+      "medianBiasFt": 533,
+      "maeFt": 591,
+      "rmseFt": 710,
+      "p50AbsFt": 535,
+      "p90AbsFt": 969,
+      "maxAbsFt": 7038,
+      "over500": 746,
+      "over1000": 98
+     },
+     "GR": {
+      "n": 629,
+      "meanBiasFt": 550,
+      "medianBiasFt": 537,
+      "maeFt": 567,
+      "rmseFt": 627,
+      "p50AbsFt": 537,
+      "p90AbsFt": 853,
+      "maxAbsFt": 3036,
+      "over500": 388,
+      "over1000": 41
+     },
+     "RKB": {
+      "n": 13,
+      "meanBiasFt": 551,
+      "medianBiasFt": 601,
+      "maeFt": 557,
+      "rmseFt": 626,
+      "p50AbsFt": 601,
+      "p90AbsFt": 866,
+      "maxAbsFt": 897,
+      "over500": 7,
+      "over1000": 0
+     },
+     "KB": {
+      "n": 2,
+      "meanBiasFt": 422,
+      "medianBiasFt": 404,
+      "maeFt": 422,
+      "rmseFt": 422,
+      "p50AbsFt": 404,
+      "p90AbsFt": 440,
+      "maxAbsFt": 440,
+      "over500": 0,
+      "over1000": 0
+     },
+     "DF": {
+      "n": 1,
+      "meanBiasFt": 470,
+      "medianBiasFt": 470,
+      "maeFt": 470,
+      "rmseFt": 470,
+      "p50AbsFt": 470,
+      "p90AbsFt": 470,
+      "maxAbsFt": 470,
+      "over500": 0,
+      "over1000": 0
+     }
+    },
+    "byMatch": {
+     "exact": {
+      "n": 1753,
+      "meanBiasFt": 539,
+      "medianBiasFt": 534,
+      "maeFt": 582,
+      "rmseFt": 685,
+      "p50AbsFt": 535,
+      "p90AbsFt": 921,
+      "maxAbsFt": 7038,
+      "over500": 1047,
+      "over1000": 123
+     },
+     "interpretive": {
+      "n": 149,
+      "meanBiasFt": 572,
+      "medianBiasFt": 619,
+      "maeFt": 588,
+      "rmseFt": 650,
+      "p50AbsFt": 619,
+      "p90AbsFt": 1005,
+      "maxAbsFt": 1189,
+      "over500": 94,
+      "over1000": 16
+     }
+    },
+    "byDataset": {
+     "completions": {
+      "n": 1776,
+      "meanBiasFt": 548,
+      "medianBiasFt": 538,
+      "maeFt": 586,
+      "rmseFt": 687,
+      "p50AbsFt": 540,
+      "p90AbsFt": 958,
+      "maxAbsFt": 7038,
+      "over500": 1086,
+      "over1000": 133
+     },
+     "wellbore": {
+      "n": 126,
+      "meanBiasFt": 463,
+      "medianBiasFt": 476,
+      "maeFt": 534,
+      "rmseFt": 621,
+      "p50AbsFt": 478,
+      "p90AbsFt": 766,
+      "maxAbsFt": 2533,
+      "over500": 55,
+      "over1000": 6
+     }
+    },
+    "byProfile": {
+     "horizontal": {
+      "n": 1775,
+      "meanBiasFt": 548,
+      "medianBiasFt": 538,
+      "maeFt": 586,
+      "rmseFt": 685,
+      "p50AbsFt": 540,
+      "p90AbsFt": 955,
+      "maxAbsFt": 7038,
+      "over500": 1085,
+      "over1000": 131
+     },
+     "unknown": {
+      "n": 104,
+      "meanBiasFt": 461,
+      "medianBiasFt": 476,
+      "maeFt": 546,
+      "rmseFt": 644,
+      "p50AbsFt": 478,
+      "p90AbsFt": 797,
+      "maxAbsFt": 2533,
+      "over500": 45,
+      "over1000": 6
+     },
+     "vertical": {
+      "n": 23,
+      "meanBiasFt": 465,
+      "medianBiasFt": 447,
+      "maeFt": 533,
+      "rmseFt": 649,
+      "p50AbsFt": 447,
+      "p90AbsFt": 917,
+      "maxAbsFt": 1489,
+      "over500": 11,
+      "over1000": 2
+     }
+    },
+    "screened": {
+     "removed": 106,
+     "n": 1796,
+     "meanBiasFt": 558,
+     "medianBiasFt": 537,
+     "maeFt": 559,
+     "rmseFt": 604,
+     "p50AbsFt": 537,
+     "p90AbsFt": 877,
+     "maxAbsFt": 1146,
+     "over500": 1087,
+     "over1000": 88
+    },
+    "declustered1km": {
+     "n": 564,
+     "meanBiasFt": 522,
+     "medianBiasFt": 539,
+     "maeFt": 563,
+     "rmseFt": 631,
+     "p50AbsFt": 545,
+     "p90AbsFt": 946,
+     "maxAbsFt": 2097,
+     "over500": 338,
+     "over1000": 42
+    },
+    "bootstrap": {
+     "medianAbsCi95": [
+      527,
+      547
+     ],
+     "medianBiasCi95": [
+      526,
+      546
+     ]
+    },
+    "outliers": [
+     {
+      "api10": "4238942029",
+      "county": "389 Reeves",
+      "filedName": "FIRST BONE SPRING_SAND",
+      "depthFt": 892,
+      "elevationFt": 2615,
+      "datum": "GL",
+      "mapFt": -5315,
+      "status": "interpolated",
+      "errorFt": -7038,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4238941463",
+      "county": "389 Reeves",
+      "filedName": "1ST BONE SPRING SANDSTONE",
+      "depthFt": 7234.2,
+      "elevationFt": 8801,
+      "datum": "GL",
+      "mapFt": -3724,
+      "status": "interpolated",
+      "errorFt": -5291,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4230136287",
+      "county": "301 Loving",
+      "filedName": "1ST BONE SPRING",
+      "depthFt": 4668,
+      "elevationFt": 3062,
+      "datum": "GL",
+      "mapFt": -6128,
+      "status": "interpolated",
+      "errorFt": -4522,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4210934485",
+      "county": "109 Culberson",
+      "filedName": "1ST BONE SPRING",
+      "depthFt": 6673,
+      "elevationFt": 337,
+      "datum": "GL",
+      "mapFt": -2843,
+      "status": "interpolated",
+      "errorFt": 3493,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4210934427",
+      "county": "109 Culberson",
+      "filedName": "1ST BONE SPRING",
+      "depthFt": 6760,
+      "elevationFt": 353,
+      "datum": "GL",
+      "mapFt": -3072,
+      "status": "interpolated",
+      "errorFt": 3335,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4230135854",
+      "county": "301 Loving",
+      "filedName": "1ST BONE SPRING",
+      "depthFt": 10034,
+      "elevationFt": 7013,
+      "datum": "GR",
+      "mapFt": -6057,
+      "status": "interpolated",
+      "errorFt": -3036,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4230136844",
+      "county": "301 Loving",
+      "filedName": "1ST BONE SPRING",
+      "depthFt": 9080,
+      "elevationFt": 1025,
+      "datum": "GR",
+      "mapFt": -5502,
+      "status": "interpolated",
+      "errorFt": 2553,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4247535623",
+      "county": "475 Ward",
+      "filedName": "1ST BONE SPRING",
+      "depthFt": 10958,
+      "elevationFt": 2624,
+      "datum": "GL",
+      "mapFt": -5801,
+      "status": "interpolated",
+      "errorFt": 2533,
+      "conflictingFilings": false,
+      "dataset": "wellbore"
+     },
+     {
+      "api10": "4230136905",
+      "county": "301 Loving",
+      "filedName": "1 BS",
+      "depthFt": 8337,
+      "elevationFt": 1,
+      "datum": "GL",
+      "mapFt": -5822,
+      "status": "interpolated",
+      "errorFt": 2514,
+      "conflictingFilings": true,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4238940910",
+      "county": "389 Reeves",
+      "filedName": "1ST BONE SPRING",
+      "depthFt": 7707,
+      "elevationFt": 1500,
+      "datum": "GR",
+      "mapFt": -3945,
+      "status": "interpolated",
+      "errorFt": 2262,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     }
+    ]
+   },
+   "excluded": {
+    "A: no filed elevation": 19,
+    "B: no filed elevation": 14,
+    "C: no filed elevation": 11,
+    "B: no spud date": 129,
+    "C: outside the map": 18,
+    "marked not encountered": 11,
+    "A: outside the map": 8,
+    "B: outside the map": 4,
+    "depth zero or missing": 11
+   }
+  },
+  "eia-delaware-secondbonespring-structure": {
+   "formation": "Second Bone Spring",
+   "basin": "Delaware Basin",
+   "publishedOn": "2019-03-25",
+   "contourIntervalFt": 500,
+   "sets": {
+    "A": {
+     "interpolated": {
+      "n": 3167,
+      "meanBiasFt": 224,
+      "medianBiasFt": 194,
+      "maeFt": 283,
+      "rmseFt": 1520,
+      "p50AbsFt": 206,
+      "p90AbsFt": 505,
+      "maxAbsFt": 79946,
+      "over500": 330,
+      "over1000": 30
+     },
+     "extrapolated": {
+      "n": 568,
+      "meanBiasFt": 94,
+      "medianBiasFt": 114,
+      "maeFt": 286,
+      "rmseFt": 919,
+      "p50AbsFt": 184,
+      "p90AbsFt": 516,
+      "maxAbsFt": 19905,
+      "over500": 63,
+      "over1000": 10
+     },
+     "conflictingFilingsWells": 59
+    },
+    "B": {
+     "interpolated": {
+      "n": 2927,
+      "meanBiasFt": 225,
+      "medianBiasFt": 185,
+      "maeFt": 284,
+      "rmseFt": 1578,
+      "p50AbsFt": 197,
+      "p90AbsFt": 507,
+      "maxAbsFt": 79946,
+      "over500": 308,
+      "over1000": 28
+     },
+     "extrapolated": {
+      "n": 527,
+      "meanBiasFt": 92,
+      "medianBiasFt": 106,
+      "maeFt": 282,
+      "rmseFt": 942,
+      "p50AbsFt": 179,
+      "p90AbsFt": 513,
+      "maxAbsFt": 19905,
+      "over500": 55,
+      "over1000": 9
+     },
+     "conflictingFilingsWells": 57
+    },
+    "C": {
+     "interpolated": {
+      "n": 438,
+      "meanBiasFt": 310,
+      "medianBiasFt": 348,
+      "maeFt": 409,
+      "rmseFt": 629,
+      "p50AbsFt": 354,
+      "p90AbsFt": 596,
+      "maxAbsFt": 8664,
+      "over500": 106,
+      "over1000": 11
+     },
+     "extrapolated": {
+      "n": 104,
+      "meanBiasFt": 224,
+      "medianBiasFt": 224,
+      "maeFt": 307,
+      "rmseFt": 382,
+      "p50AbsFt": 250,
+      "p90AbsFt": 662,
+      "maxAbsFt": 1319,
+      "over500": 16,
+      "over1000": 1
+     },
+     "conflictingFilingsWells": 4
+    }
+   },
+   "A": {
+    "byCounty": {
+     "109 Culberson": {
+      "n": 337,
+      "meanBiasFt": 264,
+      "medianBiasFt": 252,
+      "maeFt": 283,
+      "rmseFt": 386,
+      "p50AbsFt": 254,
+      "p90AbsFt": 449,
+      "maxAbsFt": 3342,
+      "over500": 16,
+      "over1000": 2
+     },
+     "301 Loving": {
+      "n": 1195,
+      "meanBiasFt": 130,
+      "medianBiasFt": 49,
+      "maeFt": 188,
+      "rmseFt": 315,
+      "p50AbsFt": 107,
+      "p90AbsFt": 413,
+      "maxAbsFt": 3737,
+      "over500": 79,
+      "over1000": 10
+     },
+     "371 Pecos": {
+      "n": 42,
+      "meanBiasFt": 327,
+      "medianBiasFt": 314,
+      "maeFt": 341,
+      "rmseFt": 456,
+      "p50AbsFt": 314,
+      "p90AbsFt": 802,
+      "maxAbsFt": 933,
+      "over500": 10,
+      "over1000": 0
+     },
+     "389 Reeves": {
+      "n": 1339,
+      "meanBiasFt": 282,
+      "medianBiasFt": 266,
+      "maeFt": 352,
+      "rmseFt": 2301,
+      "p50AbsFt": 274,
+      "p90AbsFt": 522,
+      "maxAbsFt": 79946,
+      "over500": 174,
+      "over1000": 10
+     },
+     "475 Ward": {
+      "n": 194,
+      "meanBiasFt": 241,
+      "medianBiasFt": 295,
+      "maeFt": 310,
+      "rmseFt": 367,
+      "p50AbsFt": 300,
+      "p90AbsFt": 503,
+      "maxAbsFt": 1307,
+      "over500": 20,
+      "over1000": 3
+     },
+     "495 Winkler": {
+      "n": 60,
+      "meanBiasFt": 475,
+      "medianBiasFt": 503,
+      "maeFt": 490,
+      "rmseFt": 612,
+      "p50AbsFt": 503,
+      "p90AbsFt": 946,
+      "maxAbsFt": 1196,
+      "over500": 31,
+      "over1000": 5
+     }
+    },
+    "byDatum": {
+     "ground": {
+      "n": 3147,
+      "meanBiasFt": 224,
+      "medianBiasFt": 194,
+      "maeFt": 283,
+      "rmseFt": 1524,
+      "p50AbsFt": 205,
+      "p90AbsFt": 504,
+      "maxAbsFt": 79946,
+      "over500": 326,
+      "over1000": 30
+     },
+     "rig": {
+      "n": 20,
+      "meanBiasFt": 278,
+      "medianBiasFt": 227,
+      "maeFt": 304,
+      "rmseFt": 380,
+      "p50AbsFt": 227,
+      "p90AbsFt": 711,
+      "maxAbsFt": 766,
+      "over500": 4,
+      "over1000": 0
+     }
+    },
+    "byDatumCode": {
+     "GL": {
+      "n": 2379,
+      "meanBiasFt": 217,
+      "medianBiasFt": 158,
+      "maeFt": 286,
+      "rmseFt": 1741,
+      "p50AbsFt": 171,
+      "p90AbsFt": 511,
+      "maxAbsFt": 79946,
+      "over500": 264,
+      "over1000": 24
+     },
+     "GR": {
+      "n": 768,
+      "meanBiasFt": 246,
+      "medianBiasFt": 263,
+      "maeFt": 271,
+      "rmseFt": 362,
+      "p50AbsFt": 263,
+      "p90AbsFt": 465,
+      "maxAbsFt": 3737,
+      "over500": 62,
+      "over1000": 6
+     },
+     "RKB": {
+      "n": 16,
+      "meanBiasFt": 320,
+      "medianBiasFt": 227,
+      "maeFt": 329,
+      "rmseFt": 407,
+      "p50AbsFt": 227,
+      "p90AbsFt": 720,
+      "maxAbsFt": 766,
+      "over500": 4,
+      "over1000": 0
+     },
+     "KB": {
+      "n": 3,
+      "meanBiasFt": 201,
+      "medianBiasFt": 226,
+      "maeFt": 217,
+      "rmseFt": 266,
+      "p50AbsFt": 226,
+      "p90AbsFt": 401,
+      "maxAbsFt": 401,
+      "over500": 0,
+      "over1000": 0
+     },
+     "DF": {
+      "n": 1,
+      "meanBiasFt": -170,
+      "medianBiasFt": -170,
+      "maeFt": 170,
+      "rmseFt": 170,
+      "p50AbsFt": 170,
+      "p90AbsFt": 170,
+      "maxAbsFt": 170,
+      "over500": 0,
+      "over1000": 0
+     }
+    },
+    "byMatch": {
+     "exact": {
+      "n": 2952,
+      "meanBiasFt": 234,
+      "medianBiasFt": 210,
+      "maeFt": 293,
+      "rmseFt": 1573,
+      "p50AbsFt": 221,
+      "p90AbsFt": 510,
+      "maxAbsFt": 79946,
+      "over500": 323,
+      "over1000": 30
+     },
+     "interpretive": {
+      "n": 215,
+      "meanBiasFt": 92,
+      "medianBiasFt": 31,
+      "maeFt": 139,
+      "rmseFt": 196,
+      "p50AbsFt": 86,
+      "p90AbsFt": 347,
+      "maxAbsFt": 821,
+      "over500": 7,
+      "over1000": 0
+     }
+    },
+    "byDataset": {
+     "completions": {
+      "n": 3036,
+      "meanBiasFt": 224,
+      "medianBiasFt": 186,
+      "maeFt": 283,
+      "rmseFt": 1551,
+      "p50AbsFt": 200,
+      "p90AbsFt": 506,
+      "maxAbsFt": 79946,
+      "over500": 319,
+      "over1000": 29
+     },
+     "wellbore": {
+      "n": 131,
+      "meanBiasFt": 230,
+      "medianBiasFt": 257,
+      "maeFt": 276,
+      "rmseFt": 330,
+      "p50AbsFt": 261,
+      "p90AbsFt": 459,
+      "maxAbsFt": 1203,
+      "over500": 11,
+      "over1000": 1
+     }
+    },
+    "byProfile": {
+     "horizontal": {
+      "n": 3024,
+      "meanBiasFt": 223,
+      "medianBiasFt": 185,
+      "maeFt": 282,
+      "rmseFt": 1553,
+      "p50AbsFt": 198,
+      "p90AbsFt": 504,
+      "maxAbsFt": 79946,
+      "over500": 312,
+      "over1000": 29
+     },
+     "unknown": {
+      "n": 104,
+      "meanBiasFt": 248,
+      "medianBiasFt": 261,
+      "maeFt": 288,
+      "rmseFt": 342,
+      "p50AbsFt": 266,
+      "p90AbsFt": 461,
+      "maxAbsFt": 1203,
+      "over500": 9,
+      "over1000": 1
+     },
+     "vertical": {
+      "n": 39,
+      "meanBiasFt": 268,
+      "medianBiasFt": 337,
+      "maeFt": 334,
+      "rmseFt": 383,
+      "p50AbsFt": 338,
+      "p90AbsFt": 588,
+      "maxAbsFt": 681,
+      "over500": 9,
+      "over1000": 0
+     }
+    },
+    "screened": {
+     "removed": 34,
+     "n": 3133,
+     "meanBiasFt": 205,
+     "medianBiasFt": 194,
+     "maeFt": 236,
+     "rmseFt": 304,
+     "p50AbsFt": 201,
+     "p90AbsFt": 491,
+     "maxAbsFt": 952,
+     "over500": 296,
+     "over1000": 0
+    },
+    "declustered1km": {
+     "n": 855,
+     "meanBiasFt": 201,
+     "medianBiasFt": 205,
+     "maeFt": 243,
+     "rmseFt": 313,
+     "p50AbsFt": 214,
+     "p90AbsFt": 479,
+     "maxAbsFt": 1429,
+     "over500": 73,
+     "over1000": 5
+    },
+    "bootstrap": {
+     "medianAbsCi95": [
+      193,
+      220
+     ],
+     "medianBiasCi95": [
+      179,
+      209
+     ]
+    },
+    "outliers": [
+     {
+      "api10": "4238941525",
+      "county": "389 Reeves",
+      "filedName": "2ND BONE  SPRING",
+      "depthFt": 88199,
+      "elevationFt": 2852,
+      "datum": "GL",
+      "mapFt": -5401,
+      "status": "interpolated",
+      "errorFt": 79946,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4238941325",
+      "county": "389 Reeves",
+      "filedName": "2ND BONE SPRING SANDSTONE",
+      "depthFt": 8842,
+      "elevationFt": 25923,
+      "datum": "GL",
+      "mapFt": -5440,
+      "status": "interpolated",
+      "errorFt": -22521,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4238941463",
+      "county": "389 Reeves",
+      "filedName": "2ND BONE SPRING SANDSTONE",
+      "depthFt": 8062.22,
+      "elevationFt": 8801,
+      "datum": "GL",
+      "mapFt": -4540,
+      "status": "interpolated",
+      "errorFt": -5279,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4230135854",
+      "county": "301 Loving",
+      "filedName": "2ND BONE SPRING",
+      "depthFt": 10466,
+      "elevationFt": 7013,
+      "datum": "GR",
+      "mapFt": -7190,
+      "status": "interpolated",
+      "errorFt": -3737,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4210934485",
+      "county": "109 Culberson",
+      "filedName": "2ND BONE SPRING",
+      "depthFt": 7201,
+      "elevationFt": 337,
+      "datum": "GL",
+      "mapFt": -3522,
+      "status": "interpolated",
+      "errorFt": 3342,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4210934427",
+      "county": "109 Culberson",
+      "filedName": "2ND BONE SPRING",
+      "depthFt": 7334,
+      "elevationFt": 353,
+      "datum": "GL",
+      "mapFt": -3847,
+      "status": "interpolated",
+      "errorFt": 3134,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4230136905",
+      "county": "301 Loving",
+      "filedName": "2ND BS",
+      "depthFt": 9776,
+      "elevationFt": 1,
+      "datum": "GL",
+      "mapFt": -6790,
+      "status": "interpolated",
+      "errorFt": 2985,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4238942245",
+      "county": "389 Reeves",
+      "filedName": "SECOND BONE SPRING SAND",
+      "depthFt": 9483.73,
+      "elevationFt": 604,
+      "datum": "GL",
+      "mapFt": -6454,
+      "status": "interpolated",
+      "errorFt": 2425,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4230136844",
+      "county": "301 Loving",
+      "filedName": "2ND BONE SPRING",
+      "depthFt": 9647,
+      "elevationFt": 1025,
+      "datum": "GR",
+      "mapFt": -6453,
+      "status": "interpolated",
+      "errorFt": 2169,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4230131794",
+      "county": "301 Loving",
+      "filedName": "BONE SPRING 2",
+      "depthFt": 7594,
+      "elevationFt": 2826,
+      "datum": "GL",
+      "mapFt": -6847,
+      "status": "interpolated",
+      "errorFt": -2079,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     }
+    ]
+   },
+   "excluded": {
+    "C: no filed elevation": 19,
+    "A: no filed elevation": 90,
+    "B: no filed elevation": 74,
+    "depth zero or missing": 83,
+    "marked not encountered": 22,
+    "B: no spud date": 122,
+    "C: outside the map": 7,
+    "A: no location": 2,
+    "B: no location": 2
+   }
+  },
+  "eia-delaware-thirdbonespring-structure": {
+   "formation": "Third Bone Spring",
+   "basin": "Delaware Basin",
+   "publishedOn": "2019-03-25",
+   "contourIntervalFt": 500,
+   "sets": {
+    "A": {
+     "interpolated": {
+      "n": 3194,
+      "meanBiasFt": 339,
+      "medianBiasFt": 387,
+      "maeFt": 436,
+      "rmseFt": 925,
+      "p50AbsFt": 403,
+      "p90AbsFt": 813,
+      "maxAbsFt": 28278,
+      "over500": 1356,
+      "over1000": 81
+     },
+     "extrapolated": {
+      "n": 531,
+      "meanBiasFt": 228,
+      "medianBiasFt": 209,
+      "maeFt": 400,
+      "rmseFt": 531,
+      "p50AbsFt": 320,
+      "p90AbsFt": 813,
+      "maxAbsFt": 2769,
+      "over500": 176,
+      "over1000": 31
+     },
+     "conflictingFilingsWells": 109
+    },
+    "B": {
+     "interpolated": {
+      "n": 2864,
+      "meanBiasFt": 318,
+      "medianBiasFt": 336,
+      "maeFt": 419,
+      "rmseFt": 950,
+      "p50AbsFt": 356,
+      "p90AbsFt": 801,
+      "maxAbsFt": 28278,
+      "over500": 1128,
+      "over1000": 73
+     },
+     "extrapolated": {
+      "n": 472,
+      "meanBiasFt": 216,
+      "medianBiasFt": 200,
+      "maeFt": 400,
+      "rmseFt": 536,
+      "p50AbsFt": 319,
+      "p90AbsFt": 804,
+      "maxAbsFt": 2769,
+      "over500": 156,
+      "over1000": 30
+     },
+     "conflictingFilingsWells": 107
+    },
+    "C": {
+     "interpolated": {
+      "n": 830,
+      "meanBiasFt": 605,
+      "medianBiasFt": 640,
+      "maeFt": 641,
+      "rmseFt": 746,
+      "p50AbsFt": 641,
+      "p90AbsFt": 817,
+      "maxAbsFt": 9644,
+      "over500": 694,
+      "over1000": 21
+     },
+     "extrapolated": {
+      "n": 145,
+      "meanBiasFt": 579,
+      "medianBiasFt": 586,
+      "maeFt": 606,
+      "rmseFt": 666,
+      "p50AbsFt": 586,
+      "p90AbsFt": 981,
+      "maxAbsFt": 1392,
+      "over500": 108,
+      "over1000": 14
+     },
+     "conflictingFilingsWells": 9
+    }
+   },
+   "A": {
+    "byCounty": {
+     "109 Culberson": {
+      "n": 302,
+      "meanBiasFt": 555,
+      "medianBiasFt": 743,
+      "maeFt": 618,
+      "rmseFt": 718,
+      "p50AbsFt": 743,
+      "p90AbsFt": 891,
+      "maxAbsFt": 3024,
+      "over500": 217,
+      "over1000": 6
+     },
+     "301 Loving": {
+      "n": 1070,
+      "meanBiasFt": 203,
+      "medianBiasFt": 89,
+      "maeFt": 328,
+      "rmseFt": 818,
+      "p50AbsFt": 111,
+      "p90AbsFt": 761,
+      "maxAbsFt": 19897,
+      "over500": 302,
+      "over1000": 32
+     },
+     "371 Pecos": {
+      "n": 33,
+      "meanBiasFt": 635,
+      "medianBiasFt": 730,
+      "maeFt": 724,
+      "rmseFt": 833,
+      "p50AbsFt": 732,
+      "p90AbsFt": 1261,
+      "maxAbsFt": 1392,
+      "over500": 25,
+      "over1000": 8
+     },
+     "389 Reeves": {
+      "n": 1282,
+      "meanBiasFt": 365,
+      "medianBiasFt": 462,
+      "maeFt": 474,
+      "rmseFt": 1148,
+      "p50AbsFt": 464,
+      "p90AbsFt": 752,
+      "maxAbsFt": 28278,
+      "over500": 581,
+      "over1000": 20
+     },
+     "475 Ward": {
+      "n": 375,
+      "meanBiasFt": 429,
+      "medianBiasFt": 473,
+      "maeFt": 447,
+      "rmseFt": 538,
+      "p50AbsFt": 474,
+      "p90AbsFt": 853,
+      "maxAbsFt": 1050,
+      "over500": 176,
+      "over1000": 9
+     },
+     "495 Winkler": {
+      "n": 132,
+      "meanBiasFt": 357,
+      "medianBiasFt": 244,
+      "maeFt": 427,
+      "rmseFt": 563,
+      "p50AbsFt": 259,
+      "p90AbsFt": 813,
+      "maxAbsFt": 2274,
+      "over500": 55,
+      "over1000": 6
+     }
+    },
+    "byDatum": {
+     "ground": {
+      "n": 3172,
+      "meanBiasFt": 339,
+      "medianBiasFt": 387,
+      "maeFt": 437,
+      "rmseFt": 927,
+      "p50AbsFt": 403,
+      "p90AbsFt": 814,
+      "maxAbsFt": 28278,
+      "over500": 1348,
+      "over1000": 80
+     },
+     "rig": {
+      "n": 22,
+      "meanBiasFt": 294,
+      "medianBiasFt": 157,
+      "maeFt": 406,
+      "rmseFt": 508,
+      "p50AbsFt": 339,
+      "p90AbsFt": 791,
+      "maxAbsFt": 1025,
+      "over500": 8,
+      "over1000": 1
+     }
+    },
+    "byDatumCode": {
+     "GL": {
+      "n": 2425,
+      "meanBiasFt": 304,
+      "medianBiasFt": 334,
+      "maeFt": 419,
+      "rmseFt": 1006,
+      "p50AbsFt": 356,
+      "p90AbsFt": 781,
+      "maxAbsFt": 28278,
+      "over500": 948,
+      "over1000": 67
+     },
+     "GR": {
+      "n": 747,
+      "meanBiasFt": 454,
+      "medianBiasFt": 548,
+      "maeFt": 494,
+      "rmseFt": 607,
+      "p50AbsFt": 550,
+      "p90AbsFt": 846,
+      "maxAbsFt": 3324,
+      "over500": 400,
+      "over1000": 13
+     },
+     "RKB": {
+      "n": 18,
+      "meanBiasFt": 251,
+      "medianBiasFt": 138,
+      "maeFt": 339,
+      "rmseFt": 439,
+      "p50AbsFt": 175,
+      "p90AbsFt": 789,
+      "maxAbsFt": 791,
+      "over500": 5,
+      "over1000": 0
+     },
+     "KB": {
+      "n": 3,
+      "meanBiasFt": 799,
+      "medianBiasFt": 794,
+      "maeFt": 799,
+      "rmseFt": 820,
+      "p50AbsFt": 794,
+      "p90AbsFt": 1025,
+      "maxAbsFt": 1025,
+      "over500": 3,
+      "over1000": 1
+     },
+     "DF": {
+      "n": 1,
+      "meanBiasFt": -435,
+      "medianBiasFt": -435,
+      "maeFt": 435,
+      "rmseFt": 435,
+      "p50AbsFt": 435,
+      "p90AbsFt": 435,
+      "maxAbsFt": 435,
+      "over500": 0,
+      "over1000": 0
+     }
+    },
+    "byMatch": {
+     "exact": {
+      "n": 3053,
+      "meanBiasFt": 346,
+      "medianBiasFt": 408,
+      "maeFt": 447,
+      "rmseFt": 944,
+      "p50AbsFt": 423,
+      "p90AbsFt": 818,
+      "maxAbsFt": 28278,
+      "over500": 1333,
+      "over1000": 81
+     },
+     "interpretive": {
+      "n": 141,
+      "meanBiasFt": 175,
+      "medianBiasFt": 67,
+      "maeFt": 196,
+      "rmseFt": 313,
+      "p50AbsFt": 81,
+      "p90AbsFt": 663,
+      "maxAbsFt": 906,
+      "over500": 23,
+      "over1000": 0
+     }
+    },
+    "byDataset": {
+     "completions": {
+      "n": 3053,
+      "meanBiasFt": 326,
+      "medianBiasFt": 361,
+      "maeFt": 426,
+      "rmseFt": 934,
+      "p50AbsFt": 385,
+      "p90AbsFt": 799,
+      "maxAbsFt": 28278,
+      "over500": 1243,
+      "over1000": 78
+     },
+     "wellbore": {
+      "n": 141,
+      "meanBiasFt": 615,
+      "medianBiasFt": 703,
+      "maeFt": 652,
+      "rmseFt": 708,
+      "p50AbsFt": 712,
+      "p90AbsFt": 908,
+      "maxAbsFt": 1246,
+      "over500": 113,
+      "over1000": 3
+     }
+    },
+    "byProfile": {
+     "horizontal": {
+      "n": 3032,
+      "meanBiasFt": 325,
+      "medianBiasFt": 355,
+      "maeFt": 426,
+      "rmseFt": 937,
+      "p50AbsFt": 379,
+      "p90AbsFt": 804,
+      "maxAbsFt": 28278,
+      "over500": 1230,
+      "over1000": 77
+     },
+     "unknown": {
+      "n": 108,
+      "meanBiasFt": 591,
+      "medianBiasFt": 689,
+      "maeFt": 629,
+      "rmseFt": 691,
+      "p50AbsFt": 690,
+      "p90AbsFt": 898,
+      "maxAbsFt": 1246,
+      "over500": 83,
+      "over1000": 3
+     },
+     "vertical": {
+      "n": 53,
+      "meanBiasFt": 592,
+      "medianBiasFt": 628,
+      "maeFt": 606,
+      "rmseFt": 630,
+      "p50AbsFt": 628,
+      "p90AbsFt": 723,
+      "maxAbsFt": 1167,
+      "over500": 42,
+      "over1000": 1
+     },
+     "directional": {
+      "n": 1,
+      "meanBiasFt": 622,
+      "medianBiasFt": 622,
+      "maeFt": 622,
+      "rmseFt": 622,
+      "p50AbsFt": 622,
+      "p90AbsFt": 622,
+      "maxAbsFt": 622,
+      "over500": 1,
+      "over1000": 0
+     }
+    },
+    "screened": {
+     "removed": 17,
+     "n": 3177,
+     "meanBiasFt": 369,
+     "medianBiasFt": 388,
+     "maeFt": 403,
+     "rmseFt": 512,
+     "p50AbsFt": 401,
+     "p90AbsFt": 807,
+     "maxAbsFt": 1886,
+     "over500": 1339,
+     "over1000": 64
+    },
+    "declustered1km": {
+     "n": 962,
+     "meanBiasFt": 312,
+     "medianBiasFt": 399,
+     "maeFt": 463,
+     "rmseFt": 1233,
+     "p50AbsFt": 416,
+     "p90AbsFt": 801,
+     "maxAbsFt": 28278,
+     "over500": 428,
+     "over1000": 21
+    },
+    "bootstrap": {
+     "medianAbsCi95": [
+      377,
+      427
+     ],
+     "medianBiasCi95": [
+      350,
+      413
+     ]
+    },
+    "outliers": [
+     {
+      "api10": "4238941832",
+      "county": "389 Reeves",
+      "filedName": "3RD BONE SPRING",
+      "depthFt": 8714,
+      "elevationFt": 31878,
+      "datum": "GL",
+      "mapFt": -5114,
+      "status": "interpolated",
+      "errorFt": -28278,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4238941325",
+      "county": "389 Reeves",
+      "filedName": "3RD BONE SPRING SANDSTONE",
+      "depthFt": 9414,
+      "elevationFt": 25923,
+      "datum": "GL",
+      "mapFt": -6224,
+      "status": "interpolated",
+      "errorFt": -22733,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4230135232",
+      "county": "301 Loving",
+      "filedName": "BONE SPRING 3",
+      "depthFt": 10647,
+      "elevationFt": 22856,
+      "datum": "GL",
+      "mapFt": -7688,
+      "status": "interpolated",
+      "errorFt": -19897,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4230137081",
+      "county": "301 Loving",
+      "filedName": "BONE SPRING 3",
+      "depthFt": 11444,
+      "elevationFt": 12863,
+      "datum": "GL",
+      "mapFt": -7934,
+      "status": "interpolated",
+      "errorFt": -9353,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4238941463",
+      "county": "389 Reeves",
+      "filedName": "3RD BONE SPRING SANDSTONE",
+      "depthFt": 8782.19,
+      "elevationFt": 8801,
+      "datum": "GL",
+      "mapFt": -5317,
+      "status": "interpolated",
+      "errorFt": -5336,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4230135854",
+      "county": "301 Loving",
+      "filedName": "3RD BONE SPRING",
+      "depthFt": 11625,
+      "elevationFt": 7013,
+      "datum": "GR",
+      "mapFt": -7936,
+      "status": "interpolated",
+      "errorFt": -3324,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4210934427",
+      "county": "109 Culberson",
+      "filedName": "3RD BONE SPRING",
+      "depthFt": 7929,
+      "elevationFt": 353,
+      "datum": "GL",
+      "mapFt": -4552,
+      "status": "interpolated",
+      "errorFt": 3024,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4210934485",
+      "county": "109 Culberson",
+      "filedName": "3RD BONE SPRING",
+      "depthFt": 7456,
+      "elevationFt": 337,
+      "datum": "GL",
+      "mapFt": -4293,
+      "status": "interpolated",
+      "errorFt": 2826,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4230131794",
+      "county": "301 Loving",
+      "filedName": "BONE SPRING 3",
+      "depthFt": 7992,
+      "elevationFt": 2826,
+      "datum": "GL",
+      "mapFt": -7962,
+      "status": "interpolated",
+      "errorFt": -2796,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4230131788",
+      "county": "301 Loving",
+      "filedName": "BONE SPRING 3",
+      "depthFt": 7898.51,
+      "elevationFt": 2788,
+      "datum": "GR",
+      "mapFt": -7802,
+      "status": "interpolated",
+      "errorFt": -2692,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     }
+    ]
+   },
+   "excluded": {
+    "marked not encountered": 27,
+    "A: no filed elevation": 102,
+    "B: no filed elevation": 75,
+    "depth zero or missing": 257,
+    "C: no filed elevation": 30,
+    "B: no spud date": 137,
+    "A: no location": 2,
+    "B: no location": 2,
+    "C: outside the map": 3,
+    "A: outside the map": 10,
+    "B: outside the map": 10
+   }
+  },
+  "eia-delaware-delaware-mountain-group-structure": {
+   "formation": "Delaware (Delaware Mountain Group)",
+   "basin": "Delaware Basin",
+   "publishedOn": "2019-10-29",
+   "contourIntervalFt": 200,
+   "sets": {
+    "A": {
+     "interpolated": {
+      "n": 8591,
+      "meanBiasFt": -14,
+      "medianBiasFt": 44,
+      "maeFt": 177,
+      "rmseFt": 3143,
+      "p50AbsFt": 50,
+      "p90AbsFt": 149,
+      "maxAbsFt": 282823,
+      "over500": 331,
+      "over1000": 251
+     },
+     "extrapolated": {
+      "n": 1595,
+      "meanBiasFt": -35,
+      "medianBiasFt": 4,
+      "maeFt": 206,
+      "rmseFt": 752,
+      "p50AbsFt": 57,
+      "p90AbsFt": 334,
+      "maxAbsFt": 19011,
+      "over500": 95,
+      "over1000": 57
+     },
+     "conflictingFilingsWells": 142
+    },
+    "B": {
+     "interpolated": {
+      "n": 5400,
+      "meanBiasFt": 16,
+      "medianBiasFt": 46,
+      "maeFt": 140,
+      "rmseFt": 836,
+      "p50AbsFt": 51,
+      "p90AbsFt": 141,
+      "maxAbsFt": 28625,
+      "over500": 167,
+      "over1000": 138
+     },
+     "extrapolated": {
+      "n": 1056,
+      "meanBiasFt": -3,
+      "medianBiasFt": 13,
+      "maeFt": 173,
+      "rmseFt": 516,
+      "p50AbsFt": 55,
+      "p90AbsFt": 265,
+      "maxAbsFt": 4797,
+      "over500": 45,
+      "over1000": 32
+     },
+     "conflictingFilingsWells": 125
+    },
+    "C": {
+     "interpolated": {
+      "n": 7266,
+      "meanBiasFt": 17,
+      "medianBiasFt": 37,
+      "maeFt": 154,
+      "rmseFt": 655,
+      "p50AbsFt": 46,
+      "p90AbsFt": 187,
+      "maxAbsFt": 40945,
+      "over500": 423,
+      "over1000": 297
+     },
+     "extrapolated": {
+      "n": 1264,
+      "meanBiasFt": -56,
+      "medianBiasFt": -4,
+      "maeFt": 189,
+      "rmseFt": 515,
+      "p50AbsFt": 63,
+      "p90AbsFt": 390,
+      "maxAbsFt": 6949,
+      "over500": 80,
+      "over1000": 37
+     },
+     "conflictingFilingsWells": 77
+    }
+   },
+   "A": {
+    "byCounty": {
+     "109 Culberson": {
+      "n": 1020,
+      "meanBiasFt": 103,
+      "medianBiasFt": 70,
+      "maeFt": 185,
+      "rmseFt": 1334,
+      "p50AbsFt": 72,
+      "p90AbsFt": 152,
+      "maxAbsFt": 28539,
+      "over500": 20,
+      "over1000": 18
+     },
+     "301 Loving": {
+      "n": 2925,
+      "meanBiasFt": 16,
+      "medianBiasFt": 36,
+      "maeFt": 103,
+      "rmseFt": 526,
+      "p50AbsFt": 40,
+      "p90AbsFt": 112,
+      "maxAbsFt": 19902,
+      "over500": 72,
+      "over1000": 59
+     },
+     "371 Pecos": {
+      "n": 163,
+      "meanBiasFt": 114,
+      "medianBiasFt": 74,
+      "maeFt": 167,
+      "rmseFt": 359,
+      "p50AbsFt": 102,
+      "p90AbsFt": 248,
+      "maxAbsFt": 2819,
+      "over500": 6,
+      "over1000": 4
+     },
+     "389 Reeves": {
+      "n": 3487,
+      "meanBiasFt": -76,
+      "medianBiasFt": 47,
+      "maeFt": 238,
+      "rmseFt": 4849,
+      "p50AbsFt": 52,
+      "p90AbsFt": 147,
+      "maxAbsFt": 282823,
+      "over500": 167,
+      "over1000": 137
+     },
+     "475 Ward": {
+      "n": 808,
+      "meanBiasFt": -5,
+      "medianBiasFt": 38,
+      "maeFt": 145,
+      "rmseFt": 418,
+      "p50AbsFt": 50,
+      "p90AbsFt": 229,
+      "maxAbsFt": 3815,
+      "over500": 46,
+      "over1000": 19
+     },
+     "495 Winkler": {
+      "n": 188,
+      "meanBiasFt": -102,
+      "medianBiasFt": 39,
+      "maeFt": 288,
+      "rmseFt": 700,
+      "p50AbsFt": 76,
+      "p90AbsFt": 652,
+      "maxAbsFt": 2660,
+      "over500": 20,
+      "over1000": 14
+     }
+    },
+    "byDatum": {
+     "ground": {
+      "n": 8300,
+      "meanBiasFt": -17,
+      "medianBiasFt": 45,
+      "maeFt": 179,
+      "rmseFt": 3197,
+      "p50AbsFt": 51,
+      "p90AbsFt": 151,
+      "maxAbsFt": 282823,
+      "over500": 324,
+      "over1000": 245
+     },
+     "rig": {
+      "n": 273,
+      "meanBiasFt": 76,
+      "medianBiasFt": 13,
+      "maeFt": 109,
+      "rmseFt": 444,
+      "p50AbsFt": 28,
+      "p90AbsFt": 111,
+      "maxAbsFt": 4175,
+      "over500": 7,
+      "over1000": 6
+     },
+     "unknown": {
+      "n": 18,
+      "meanBiasFt": 29,
+      "medianBiasFt": 18,
+      "maeFt": 36,
+      "rmseFt": 46,
+      "p50AbsFt": 25,
+      "p90AbsFt": 85,
+      "maxAbsFt": 104,
+      "over500": 0,
+      "over1000": 0
+     }
+    },
+    "byDatumCode": {
+     "GL": {
+      "n": 6057,
+      "meanBiasFt": -41,
+      "medianBiasFt": 44,
+      "maeFt": 200,
+      "rmseFt": 3735,
+      "p50AbsFt": 50,
+      "p90AbsFt": 160,
+      "maxAbsFt": 282823,
+      "over500": 250,
+      "over1000": 186
+     },
+     "GR": {
+      "n": 2243,
+      "meanBiasFt": 49,
+      "medianBiasFt": 50,
+      "maeFt": 122,
+      "rmseFt": 384,
+      "p50AbsFt": 55,
+      "p90AbsFt": 138,
+      "maxAbsFt": 4414,
+      "over500": 74,
+      "over1000": 59
+     },
+     "RKB": {
+      "n": 169,
+      "meanBiasFt": 46,
+      "medianBiasFt": 12,
+      "maeFt": 75,
+      "rmseFt": 303,
+      "p50AbsFt": 28,
+      "p90AbsFt": 111,
+      "maxAbsFt": 2819,
+      "over500": 2,
+      "over1000": 2
+     },
+     "KB": {
+      "n": 95,
+      "meanBiasFt": 144,
+      "medianBiasFt": 22,
+      "maeFt": 169,
+      "rmseFt": 632,
+      "p50AbsFt": 32,
+      "p90AbsFt": 168,
+      "maxAbsFt": 4175,
+      "over500": 5,
+      "over1000": 4
+     },
+     "unknown": {
+      "n": 18,
+      "meanBiasFt": 29,
+      "medianBiasFt": 18,
+      "maeFt": 36,
+      "rmseFt": 46,
+      "p50AbsFt": 25,
+      "p90AbsFt": 85,
+      "maxAbsFt": 104,
+      "over500": 0,
+      "over1000": 0
+     },
+     "DF": {
+      "n": 9,
+      "meanBiasFt": -95,
+      "medianBiasFt": -14,
+      "maeFt": 101,
+      "rmseFt": 189,
+      "p50AbsFt": 18,
+      "p90AbsFt": 492,
+      "maxAbsFt": 492,
+      "over500": 0,
+      "over1000": 0
+     }
+    },
+    "byMatch": {
+     "exact": {
+      "n": 8501,
+      "meanBiasFt": -14,
+      "medianBiasFt": 44,
+      "maeFt": 176,
+      "rmseFt": 3159,
+      "p50AbsFt": 50,
+      "p90AbsFt": 148,
+      "maxAbsFt": 282823,
+      "over500": 326,
+      "over1000": 249
+     },
+     "interpretive": {
+      "n": 90,
+      "meanBiasFt": 25,
+      "medianBiasFt": 52,
+      "maeFt": 192,
+      "rmseFt": 516,
+      "p50AbsFt": 57,
+      "p90AbsFt": 329,
+      "maxAbsFt": 3745,
+      "over500": 5,
+      "over1000": 2
+     }
+    },
+    "byDataset": {
+     "completions": {
+      "n": 6864,
+      "meanBiasFt": -27,
+      "medianBiasFt": 45,
+      "maeFt": 185,
+      "rmseFt": 3500,
+      "p50AbsFt": 51,
+      "p90AbsFt": 148,
+      "maxAbsFt": 282823,
+      "over500": 241,
+      "over1000": 194
+     },
+     "wellbore": {
+      "n": 1727,
+      "meanBiasFt": 39,
+      "medianBiasFt": 39,
+      "maeFt": 143,
+      "rmseFt": 682,
+      "p50AbsFt": 45,
+      "p90AbsFt": 157,
+      "maxAbsFt": 23439,
+      "over500": 90,
+      "over1000": 57
+     }
+    },
+    "byProfile": {
+     "horizontal": {
+      "n": 6236,
+      "meanBiasFt": 20,
+      "medianBiasFt": 47,
+      "maeFt": 139,
+      "rmseFt": 711,
+      "p50AbsFt": 52,
+      "p90AbsFt": 148,
+      "maxAbsFt": 28625,
+      "over500": 203,
+      "over1000": 161
+     },
+     "unknown": {
+      "n": 1670,
+      "meanBiasFt": 39,
+      "medianBiasFt": 39,
+      "maeFt": 146,
+      "rmseFt": 693,
+      "p50AbsFt": 46,
+      "p90AbsFt": 155,
+      "maxAbsFt": 23439,
+      "over500": 89,
+      "over1000": 57
+     },
+     "vertical": {
+      "n": 581,
+      "meanBiasFt": -532,
+      "medianBiasFt": 31,
+      "maeFt": 690,
+      "rmseFt": 11802,
+      "p50AbsFt": 45,
+      "p90AbsFt": 199,
+      "maxAbsFt": 282823,
+      "over500": 39,
+      "over1000": 33
+     },
+     "directional": {
+      "n": 103,
+      "meanBiasFt": 23,
+      "medianBiasFt": 25,
+      "maeFt": 38,
+      "rmseFt": 47,
+      "p50AbsFt": 32,
+      "p90AbsFt": 72,
+      "maxAbsFt": 140,
+      "over500": 0,
+      "over1000": 0
+     },
+     "sidetrack": {
+      "n": 1,
+      "meanBiasFt": 66,
+      "medianBiasFt": 66,
+      "maeFt": 66,
+      "rmseFt": 66,
+      "p50AbsFt": 66,
+      "p90AbsFt": 66,
+      "maxAbsFt": 66,
+      "over500": 0,
+      "over1000": 0
+     }
+    },
+    "screened": {
+     "removed": 726,
+     "n": 7865,
+     "meanBiasFt": 47,
+     "medianBiasFt": 44,
+     "maeFt": 53,
+     "rmseFt": 65,
+     "p50AbsFt": 46,
+     "p90AbsFt": 106,
+     "maxAbsFt": 191,
+     "over500": 0,
+     "over1000": 0
+    },
+    "declustered1km": {
+     "n": 2369,
+     "meanBiasFt": -15,
+     "medianBiasFt": 40,
+     "maeFt": 158,
+     "rmseFt": 865,
+     "p50AbsFt": 48,
+     "p90AbsFt": 173,
+     "maxAbsFt": 28539,
+     "over500": 111,
+     "over1000": 82
+    },
+    "bootstrap": {
+     "medianAbsCi95": [
+      49,
+      51
+     ],
+     "medianBiasCi95": [
+      43,
+      45
+     ]
+    },
+    "outliers": [
+     {
+      "api10": "4238938558",
+      "county": "389 Reeves",
+      "filedName": "DELAWARE",
+      "depthFt": 2550,
+      "elevationFt": 285508,
+      "datum": "GL",
+      "mapFt": 135,
+      "status": "interpolated",
+      "errorFt": -282823,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4238941832",
+      "county": "389 Reeves",
+      "filedName": "BELL CANYON",
+      "depthFt": 2809,
+      "elevationFt": 31878,
+      "datum": "GL",
+      "mapFt": 444,
+      "status": "interpolated",
+      "errorFt": -28625,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4210933818",
+      "county": "109 Culberson",
+      "filedName": "DELAWARE",
+      "depthFt": 2402,
+      "elevationFt": 31822,
+      "datum": "GL",
+      "mapFt": 881,
+      "status": "interpolated",
+      "errorFt": -28539,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4210933234",
+      "county": "109 Culberson",
+      "filedName": "DELAWARE",
+      "depthFt": 25999,
+      "elevationFt": 2970,
+      "datum": "GL",
+      "mapFt": 410,
+      "status": "interpolated",
+      "errorFt": 23439,
+      "conflictingFilings": true,
+      "dataset": "wellbore"
+     },
+     {
+      "api10": "4238938694",
+      "county": "389 Reeves",
+      "filedName": "DELAWARE",
+      "depthFt": 4660,
+      "elevationFt": 26003,
+      "datum": "GL",
+      "mapFt": -2026,
+      "status": "interpolated",
+      "errorFt": -23369,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4230135232",
+      "county": "301 Loving",
+      "filedName": "DELAWARE",
+      "depthFt": 4978,
+      "elevationFt": 22856,
+      "datum": "GL",
+      "mapFt": -2024,
+      "status": "interpolated",
+      "errorFt": -19902,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4210934412",
+      "county": "109 Culberson",
+      "filedName": "DELAWARE",
+      "depthFt": 20239,
+      "elevationFt": 3370,
+      "datum": "GL",
+      "mapFt": 1461,
+      "status": "interpolated",
+      "errorFt": 18330,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4230137081",
+      "county": "301 Loving",
+      "filedName": "DELAWARE",
+      "depthFt": 5109,
+      "elevationFt": 12863,
+      "datum": "GL",
+      "mapFt": -2133,
+      "status": "interpolated",
+      "errorFt": -9887,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4238941463",
+      "county": "389 Reeves",
+      "filedName": "BELL CANYON",
+      "depthFt": 2677.7,
+      "elevationFt": 8801,
+      "datum": "GL",
+      "mapFt": 431,
+      "status": "interpolated",
+      "errorFt": -5692,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4238940500",
+      "county": "389 Reeves",
+      "filedName": "DELAWARE",
+      "depthFt": 52.5,
+      "elevationFt": 2789,
+      "datum": "GL",
+      "mapFt": -2290,
+      "status": "interpolated",
+      "errorFt": -5027,
+      "conflictingFilings": true,
+      "dataset": "completions"
+     }
+    ]
+   },
+   "excluded": {
+    "A: outside the map": 38,
+    "C: outside the map": 27,
+    "depth zero or missing": 19268,
+    "A: no filed elevation": 307,
+    "C: no filed elevation": 293,
+    "marked not encountered": 127,
+    "B: no filed elevation": 187,
+    "B: no spud date": 1861,
+    "C: no location": 2,
+    "A: no location": 2,
+    "B: no location": 2,
+    "B: outside the map": 18
+   }
+  },
+  "eia-permian-wolfcamp-structure-2017": {
+   "formation": "Wolfcamp (top of formation)",
+   "basin": "Permian Basin (all sub-basins)",
+   "publishedOn": "2017-12-19",
+   "contourIntervalFt": 400,
+   "sets": {
+    "A": {
+     "interpolated": {
+      "n": 22920,
+      "meanBiasFt": 62,
+      "medianBiasFt": 31,
+      "maeFt": 183,
+      "rmseFt": 1426,
+      "p50AbsFt": 54,
+      "p90AbsFt": 339,
+      "maxAbsFt": 130126,
+      "over500": 1548,
+      "over1000": 601
+     },
+     "extrapolated": {
+      "n": 4714,
+      "meanBiasFt": -16,
+      "medianBiasFt": -35,
+      "maeFt": 243,
+      "rmseFt": 1420,
+      "p50AbsFt": 119,
+      "p90AbsFt": 527,
+      "maxAbsFt": 89443,
+      "over500": 521,
+      "over1000": 131
+     },
+     "conflictingFilingsWells": 546
+    },
+    "B": {
+     "interpolated": {
+      "n": 13206,
+      "meanBiasFt": 62,
+      "medianBiasFt": 29,
+      "maeFt": 179,
+      "rmseFt": 1703,
+      "p50AbsFt": 50,
+      "p90AbsFt": 296,
+      "maxAbsFt": 130126,
+      "over500": 764,
+      "over1000": 287
+     },
+     "extrapolated": {
+      "n": 2759,
+      "meanBiasFt": -28,
+      "medianBiasFt": -45,
+      "maeFt": 246,
+      "rmseFt": 1813,
+      "p50AbsFt": 116,
+      "p90AbsFt": 505,
+      "maxAbsFt": 89443,
+      "over500": 279,
+      "over1000": 66
+     },
+     "conflictingFilingsWells": 464
+    },
+    "C": {
+     "interpolated": {
+      "n": 28727,
+      "meanBiasFt": 95,
+      "medianBiasFt": 32,
+      "maeFt": 214,
+      "rmseFt": 1140,
+      "p50AbsFt": 74,
+      "p90AbsFt": 516,
+      "maxAbsFt": 84581,
+      "over500": 2954,
+      "over1000": 1189
+     },
+     "extrapolated": {
+      "n": 8805,
+      "meanBiasFt": 11,
+      "medianBiasFt": -33,
+      "maeFt": 294,
+      "rmseFt": 811,
+      "p50AbsFt": 137,
+      "p90AbsFt": 710,
+      "maxAbsFt": 50076,
+      "over500": 1579,
+      "over1000": 514
+     },
+     "conflictingFilingsWells": 351
+    }
+   },
+   "A": {
+    "byCounty": {
+     "103 Crane": {
+      "n": 288,
+      "meanBiasFt": -86,
+      "medianBiasFt": -81,
+      "maeFt": 190,
+      "rmseFt": 296,
+      "p50AbsFt": 152,
+      "p90AbsFt": 393,
+      "maxAbsFt": 2973,
+      "over500": 14,
+      "over1000": 2
+     },
+     "105 Crockett": {
+      "n": 244,
+      "meanBiasFt": 132,
+      "medianBiasFt": 58,
+      "maeFt": 212,
+      "rmseFt": 352,
+      "p50AbsFt": 78,
+      "p90AbsFt": 710,
+      "maxAbsFt": 1581,
+      "over500": 33,
+      "over1000": 6
+     },
+     "109 Culberson": {
+      "n": 1026,
+      "meanBiasFt": 28,
+      "medianBiasFt": 32,
+      "maeFt": 145,
+      "rmseFt": 481,
+      "p50AbsFt": 47,
+      "p90AbsFt": 193,
+      "maxAbsFt": 4894,
+      "over500": 51,
+      "over1000": 33
+     },
+     "115 Dawson": {
+      "n": 72,
+      "meanBiasFt": 31,
+      "medianBiasFt": 26,
+      "maeFt": 120,
+      "rmseFt": 241,
+      "p50AbsFt": 48,
+      "p90AbsFt": 200,
+      "maxAbsFt": 1253,
+      "over500": 3,
+      "over1000": 1
+     },
+     "135 Ector": {
+      "n": 217,
+      "meanBiasFt": -121,
+      "medianBiasFt": 31,
+      "maeFt": 320,
+      "rmseFt": 569,
+      "p50AbsFt": 154,
+      "p90AbsFt": 852,
+      "maxAbsFt": 4508,
+      "over500": 40,
+      "over1000": 16
+     },
+     "165 Gaines": {
+      "n": 35,
+      "meanBiasFt": -115,
+      "medianBiasFt": -21,
+      "maeFt": 325,
+      "rmseFt": 542,
+      "p50AbsFt": 127,
+      "p90AbsFt": 1255,
+      "maxAbsFt": 1296,
+      "over500": 6,
+      "over1000": 6
+     },
+     "173 Glasscock": {
+      "n": 1282,
+      "meanBiasFt": 51,
+      "medianBiasFt": 28,
+      "maeFt": 169,
+      "rmseFt": 815,
+      "p50AbsFt": 38,
+      "p90AbsFt": 304,
+      "maxAbsFt": 24414,
+      "over500": 82,
+      "over1000": 38
+     },
+     "227 Howard": {
+      "n": 1942,
+      "meanBiasFt": 36,
+      "medianBiasFt": 6,
+      "maeFt": 146,
+      "rmseFt": 1684,
+      "p50AbsFt": 52,
+      "p90AbsFt": 209,
+      "maxAbsFt": 73154,
+      "over500": 65,
+      "over1000": 31
+     },
+     "235 Irion": {
+      "n": 1194,
+      "meanBiasFt": 58,
+      "medianBiasFt": 26,
+      "maeFt": 116,
+      "rmseFt": 243,
+      "p50AbsFt": 42,
+      "p90AbsFt": 305,
+      "maxAbsFt": 1915,
+      "over500": 73,
+      "over1000": 10
+     },
+     "301 Loving": {
+      "n": 2277,
+      "meanBiasFt": -45,
+      "medianBiasFt": 10,
+      "maeFt": 152,
+      "rmseFt": 872,
+      "p50AbsFt": 41,
+      "p90AbsFt": 206,
+      "maxAbsFt": 22281,
+      "over500": 121,
+      "over1000": 47
+     },
+     "317 Martin": {
+      "n": 2761,
+      "meanBiasFt": 1,
+      "medianBiasFt": 23,
+      "maeFt": 102,
+      "rmseFt": 622,
+      "p50AbsFt": 40,
+      "p90AbsFt": 139,
+      "maxAbsFt": 25608,
+      "over500": 62,
+      "over1000": 26
+     },
+     "329 Midland": {
+      "n": 2042,
+      "meanBiasFt": 48,
+      "medianBiasFt": 36,
+      "maeFt": 135,
+      "rmseFt": 723,
+      "p50AbsFt": 51,
+      "p90AbsFt": 271,
+      "maxAbsFt": 25049,
+      "over500": 61,
+      "over1000": 14
+     },
+     "371 Pecos": {
+      "n": 241,
+      "meanBiasFt": 584,
+      "medianBiasFt": 327,
+      "maeFt": 729,
+      "rmseFt": 1225,
+      "p50AbsFt": 397,
+      "p90AbsFt": 1688,
+      "maxAbsFt": 6843,
+      "over500": 99,
+      "over1000": 60
+     },
+     "383 Reagan": {
+      "n": 1372,
+      "meanBiasFt": 102,
+      "medianBiasFt": 34,
+      "maeFt": 172,
+      "rmseFt": 745,
+      "p50AbsFt": 48,
+      "p90AbsFt": 343,
+      "maxAbsFt": 23856,
+      "over500": 103,
+      "over1000": 39
+     },
+     "389 Reeves": {
+      "n": 4046,
+      "meanBiasFt": 139,
+      "medianBiasFt": 52,
+      "maeFt": 262,
+      "rmseFt": 2613,
+      "p50AbsFt": 69,
+      "p90AbsFt": 478,
+      "maxAbsFt": 130126,
+      "over500": 384,
+      "over1000": 153
+     },
+     "413 Schleicher": {
+      "n": 32,
+      "meanBiasFt": 239,
+      "medianBiasFt": 66,
+      "maeFt": 364,
+      "rmseFt": 556,
+      "p50AbsFt": 155,
+      "p90AbsFt": 883,
+      "maxAbsFt": 2019,
+      "over500": 9,
+      "over1000": 1
+     },
+     "431 Sterling": {
+      "n": 365,
+      "meanBiasFt": 196,
+      "medianBiasFt": 41,
+      "maeFt": 242,
+      "rmseFt": 493,
+      "p50AbsFt": 56,
+      "p90AbsFt": 1216,
+      "maxAbsFt": 2376,
+      "over500": 53,
+      "over1000": 41
+     },
+     "445 Terry": {
+      "n": 36,
+      "meanBiasFt": -786,
+      "medianBiasFt": -515,
+      "maeFt": 787,
+      "rmseFt": 911,
+      "p50AbsFt": 482,
+      "p90AbsFt": 1348,
+      "maxAbsFt": 1364,
+      "over500": 18,
+      "over1000": 16
+     },
+     "451 Tom Green": {
+      "n": 217,
+      "meanBiasFt": 27,
+      "medianBiasFt": 34,
+      "maeFt": 73,
+      "rmseFt": 126,
+      "p50AbsFt": 43,
+      "p90AbsFt": 131,
+      "maxAbsFt": 689,
+      "over500": 4,
+      "over1000": 0
+     },
+     "461 Upton": {
+      "n": 1737,
+      "meanBiasFt": 123,
+      "medianBiasFt": 35,
+      "maeFt": 206,
+      "rmseFt": 1957,
+      "p50AbsFt": 60,
+      "p90AbsFt": 428,
+      "maxAbsFt": 80069,
+      "over500": 151,
+      "over1000": 26
+     },
+     "475 Ward": {
+      "n": 571,
+      "meanBiasFt": 132,
+      "medianBiasFt": 66,
+      "maeFt": 245,
+      "rmseFt": 492,
+      "p50AbsFt": 108,
+      "p90AbsFt": 520,
+      "maxAbsFt": 4513,
+      "over500": 62,
+      "over1000": 23
+     },
+     "495 Winkler": {
+      "n": 188,
+      "meanBiasFt": 22,
+      "medianBiasFt": 71,
+      "maeFt": 342,
+      "rmseFt": 958,
+      "p50AbsFt": 166,
+      "p90AbsFt": 558,
+      "maxAbsFt": 10734,
+      "over500": 26,
+      "over1000": 6
+     },
+     "501 Yoakum": {
+      "n": 28,
+      "meanBiasFt": -4,
+      "medianBiasFt": 63,
+      "maeFt": 266,
+      "rmseFt": 392,
+      "p50AbsFt": 170,
+      "p90AbsFt": 782,
+      "maxAbsFt": 1122,
+      "over500": 4,
+      "over1000": 1
+     },
+     "003 Andrews": {
+      "n": 484,
+      "meanBiasFt": 36,
+      "medianBiasFt": 55,
+      "maeFt": 184,
+      "rmseFt": 447,
+      "p50AbsFt": 123,
+      "p90AbsFt": 337,
+      "maxAbsFt": 7664,
+      "over500": 18,
+      "over1000": 5
+     },
+     "033 Borden": {
+      "n": 213,
+      "meanBiasFt": 43,
+      "medianBiasFt": 43,
+      "maeFt": 92,
+      "rmseFt": 130,
+      "p50AbsFt": 59,
+      "p90AbsFt": 195,
+      "maxAbsFt": 594,
+      "over500": 2,
+      "over1000": 0
+     }
+    },
+    "byDatum": {
+     "ground": {
+      "n": 20430,
+      "meanBiasFt": 66,
+      "medianBiasFt": 35,
+      "maeFt": 189,
+      "rmseFt": 1493,
+      "p50AbsFt": 57,
+      "p90AbsFt": 356,
+      "maxAbsFt": 130126,
+      "over500": 1443,
+      "over1000": 545
+     },
+     "rig": {
+      "n": 2426,
+      "meanBiasFt": 30,
+      "medianBiasFt": -4,
+      "maeFt": 135,
+      "rmseFt": 673,
+      "p50AbsFt": 34,
+      "p90AbsFt": 187,
+      "maxAbsFt": 24414,
+      "over500": 105,
+      "over1000": 56
+     },
+     "unknown": {
+      "n": 64,
+      "meanBiasFt": 92,
+      "medianBiasFt": 79,
+      "maeFt": 118,
+      "rmseFt": 159,
+      "p50AbsFt": 91,
+      "p90AbsFt": 291,
+      "maxAbsFt": 478,
+      "over500": 0,
+      "over1000": 0
+     }
+    },
+    "byDatumCode": {
+     "GL": {
+      "n": 14818,
+      "meanBiasFt": 73,
+      "medianBiasFt": 35,
+      "maeFt": 199,
+      "rmseFt": 1712,
+      "p50AbsFt": 58,
+      "p90AbsFt": 375,
+      "maxAbsFt": 130126,
+      "over500": 1090,
+      "over1000": 383
+     },
+     "GR": {
+      "n": 5612,
+      "meanBiasFt": 48,
+      "medianBiasFt": 35,
+      "maeFt": 160,
+      "rmseFt": 606,
+      "p50AbsFt": 55,
+      "p90AbsFt": 314,
+      "maxAbsFt": 25049,
+      "over500": 353,
+      "over1000": 162
+     },
+     "RKB": {
+      "n": 1987,
+      "meanBiasFt": 31,
+      "medianBiasFt": -4,
+      "maeFt": 126,
+      "rmseFt": 691,
+      "p50AbsFt": 32,
+      "p90AbsFt": 166,
+      "maxAbsFt": 24414,
+      "over500": 69,
+      "over1000": 39
+     },
+     "KB": {
+      "n": 384,
+      "meanBiasFt": 55,
+      "medianBiasFt": 2,
+      "maeFt": 146,
+      "rmseFt": 592,
+      "p50AbsFt": 31,
+      "p90AbsFt": 288,
+      "maxAbsFt": 7664,
+      "over500": 25,
+      "over1000": 8
+     },
+     "unknown": {
+      "n": 64,
+      "meanBiasFt": 92,
+      "medianBiasFt": 79,
+      "maeFt": 118,
+      "rmseFt": 159,
+      "p50AbsFt": 91,
+      "p90AbsFt": 291,
+      "maxAbsFt": 478,
+      "over500": 0,
+      "over1000": 0
+     },
+     "DF": {
+      "n": 48,
+      "meanBiasFt": -169,
+      "medianBiasFt": -101,
+      "maeFt": 418,
+      "rmseFt": 597,
+      "p50AbsFt": 214,
+      "p90AbsFt": 1253,
+      "maxAbsFt": 1346,
+      "over500": 11,
+      "over1000": 9
+     },
+     "RT": {
+      "n": 7,
+      "meanBiasFt": -21,
+      "medianBiasFt": -19,
+      "maeFt": 53,
+      "rmseFt": 71,
+      "p50AbsFt": 31,
+      "p90AbsFt": 138,
+      "maxAbsFt": 138,
+      "over500": 0,
+      "over1000": 0
+     }
+    },
+    "byMatch": {
+     "exact": {
+      "n": 22650,
+      "meanBiasFt": 60,
+      "medianBiasFt": 31,
+      "maeFt": 179,
+      "rmseFt": 1432,
+      "p50AbsFt": 53,
+      "p90AbsFt": 328,
+      "maxAbsFt": 130126,
+      "over500": 1465,
+      "over1000": 555
+     },
+     "interpretive": {
+      "n": 270,
+      "meanBiasFt": 273,
+      "medianBiasFt": 151,
+      "maeFt": 469,
+      "rmseFt": 784,
+      "p50AbsFt": 213,
+      "p90AbsFt": 1303,
+      "maxAbsFt": 6274,
+      "over500": 83,
+      "over1000": 46
+     }
+    },
+    "byDataset": {
+     "completions": {
+      "n": 15408,
+      "meanBiasFt": 62,
+      "medianBiasFt": 30,
+      "maeFt": 188,
+      "rmseFt": 1711,
+      "p50AbsFt": 53,
+      "p90AbsFt": 318,
+      "maxAbsFt": 130126,
+      "over500": 950,
+      "over1000": 355
+     },
+     "wellbore": {
+      "n": 7512,
+      "meanBiasFt": 64,
+      "medianBiasFt": 34,
+      "maeFt": 171,
+      "rmseFt": 446,
+      "p50AbsFt": 57,
+      "p90AbsFt": 387,
+      "maxAbsFt": 10965,
+      "over500": 598,
+      "over1000": 246
+     }
+    },
+    "byProfile": {
+     "horizontal": {
+      "n": 13710,
+      "meanBiasFt": 61,
+      "medianBiasFt": 30,
+      "maeFt": 180,
+      "rmseFt": 1696,
+      "p50AbsFt": 50,
+      "p90AbsFt": 294,
+      "maxAbsFt": 130126,
+      "over500": 774,
+      "over1000": 287
+     },
+     "unknown": {
+      "n": 7223,
+      "meanBiasFt": 64,
+      "medianBiasFt": 34,
+      "maeFt": 166,
+      "rmseFt": 410,
+      "p50AbsFt": 57,
+      "p90AbsFt": 380,
+      "maxAbsFt": 7805,
+      "over500": 558,
+      "over1000": 228
+     },
+     "vertical": {
+      "n": 1911,
+      "meanBiasFt": 72,
+      "medianBiasFt": 26,
+      "maeFt": 263,
+      "rmseFt": 1764,
+      "p50AbsFt": 90,
+      "p90AbsFt": 540,
+      "maxAbsFt": 73154,
+      "over500": 208,
+      "over1000": 81
+     },
+     "directional": {
+      "n": 72,
+      "meanBiasFt": -56,
+      "medianBiasFt": 7,
+      "maeFt": 205,
+      "rmseFt": 344,
+      "p50AbsFt": 103,
+      "p90AbsFt": 484,
+      "maxAbsFt": 1285,
+      "over500": 6,
+      "over1000": 3
+     },
+     "sidetrack": {
+      "n": 4,
+      "meanBiasFt": -763,
+      "medianBiasFt": -1347,
+      "maeFt": 763,
+      "rmseFt": 972,
+      "p50AbsFt": 318,
+      "p90AbsFt": 1364,
+      "maxAbsFt": 1364,
+      "over500": 2,
+      "over1000": 2
+     }
+    },
+    "screened": {
+     "removed": 2915,
+     "n": 20005,
+     "meanBiasFt": 35,
+     "medianBiasFt": 27,
+     "maeFt": 64,
+     "rmseFt": 88,
+     "p50AbsFt": 45,
+     "p90AbsFt": 155,
+     "maxAbsFt": 287,
+     "over500": 0,
+     "over1000": 0
+    },
+    "declustered1km": {
+     "n": 7536,
+     "meanBiasFt": 56,
+     "medianBiasFt": 30,
+     "maeFt": 181,
+     "rmseFt": 1016,
+     "p50AbsFt": 58,
+     "p90AbsFt": 367,
+     "maxAbsFt": 73154,
+     "over500": 541,
+     "over1000": 212
+    },
+    "bootstrap": {
+     "medianAbsCi95": [
+      53,
+      55
+     ],
+     "medianBiasCi95": [
+      30,
+      32
+     ]
+    },
+    "outliers": [
+     {
+      "api10": "4238939277",
+      "county": "389 Reeves",
+      "filedName": "WOLFCAMP",
+      "depthFt": 140453,
+      "elevationFt": 2868,
+      "datum": "GL",
+      "mapFt": -7459,
+      "status": "interpolated",
+      "errorFt": 130126,
+      "conflictingFilings": true,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4238941648",
+      "county": "389 Reeves",
+      "filedName": "WOLFCAMP",
+      "depthFt": 98290,
+      "elevationFt": 2893,
+      "datum": "GL",
+      "mapFt": -6969,
+      "status": "interpolated",
+      "errorFt": 88428,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4246140951",
+      "county": "461 Upton",
+      "filedName": "WOLFCAMP",
+      "depthFt": 88651,
+      "elevationFt": 2751,
+      "datum": "GL",
+      "mapFt": -5831,
+      "status": "interpolated",
+      "errorFt": 80069,
+      "conflictingFilings": true,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4222737855",
+      "county": "227 Howard",
+      "filedName": "WOLFCAMP",
+      "depthFt": 81250,
+      "elevationFt": 2547,
+      "datum": "GL",
+      "mapFt": -5549,
+      "status": "interpolated",
+      "errorFt": 73154,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4238941832",
+      "county": "389 Reeves",
+      "filedName": "WOLFCAMP",
+      "depthFt": 9285,
+      "elevationFt": 31878,
+      "datum": "GL",
+      "mapFt": -6112,
+      "status": "interpolated",
+      "errorFt": -28705,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4238937563",
+      "county": "389 Reeves",
+      "filedName": "WOLFCAMP",
+      "depthFt": 10148,
+      "elevationFt": 28887,
+      "datum": "GL",
+      "mapFt": -7251,
+      "status": "interpolated",
+      "errorFt": -25990,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4231743924",
+      "county": "317 Martin",
+      "filedName": "WOLFCAMP",
+      "depthFt": 5870,
+      "elevationFt": 25611,
+      "datum": "GL",
+      "mapFt": -5867,
+      "status": "interpolated",
+      "errorFt": -25608,
+      "conflictingFilings": true,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4232943962",
+      "county": "329 Midland",
+      "filedName": "WOLFCAMP",
+      "depthFt": 9186,
+      "elevationFt": 27896,
+      "datum": "GR",
+      "mapFt": -6339,
+      "status": "interpolated",
+      "errorFt": -25049,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4217338892",
+      "county": "173 Glasscock",
+      "filedName": "WOLFCAMP",
+      "depthFt": 8305,
+      "elevationFt": 27100,
+      "datum": "RKB",
+      "mapFt": -5619,
+      "status": "interpolated",
+      "errorFt": -24414,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     },
+     {
+      "api10": "4238338443",
+      "county": "383 Reagan",
+      "filedName": "WOLFCAMP",
+      "depthFt": 7571,
+      "elevationFt": 26680,
+      "datum": "GR",
+      "mapFt": -4747,
+      "status": "interpolated",
+      "errorFt": -23856,
+      "conflictingFilings": false,
+      "dataset": "completions"
+     }
+    ]
+   },
+   "excluded": {
+    "depth zero or missing": 21233,
+    "marked not encountered": 464,
+    "A: no filed elevation": 1031,
+    "B: no filed elevation": 331,
+    "C: no filed elevation": 419,
+    "B: no spud date": 9226,
+    "A: outside the map": 1790,
+    "B: outside the map": 518,
+    "C: outside the map": 3414,
+    "base pick": 7,
+    "C: no location": 3,
+    "A: no location": 3,
+    "B: no location": 3
+   }
+  }
+ },
+ "isopachSecondary": {
+  "eia-midland-wolfcamp-a-isopach-2020": {
+   "n": 70,
+   "meanBiasFt": 109,
+   "medianBiasFt": 67,
+   "maeFt": 119,
+   "rmseFt": 170,
+   "p50AbsFt": 69,
+   "p90AbsFt": 291,
+   "maxAbsFt": 568,
+   "over500": 1,
+   "over1000": 0
+  },
+  "eia-midland-wolfcamp-b-isopach-2020": {
+   "n": 75,
+   "meanBiasFt": 212,
+   "medianBiasFt": 213,
+   "maeFt": 251,
+   "rmseFt": 328,
+   "p50AbsFt": 213,
+   "p90AbsFt": 460,
+   "maxAbsFt": 947,
+   "over500": 7,
+   "over1000": 0
+  },
+  "eia-midland-spraberry-middle-isopach": {
+   "n": 124,
+   "meanBiasFt": -171,
+   "medianBiasFt": -72,
+   "maeFt": 192,
+   "rmseFt": 265,
+   "p50AbsFt": 78,
+   "p90AbsFt": 430,
+   "maxAbsFt": 810,
+   "over500": 5,
+   "over1000": 0
+  },
+  "eia-midland-spraberry-upper-isopach": {
+   "n": 68,
+   "meanBiasFt": -255,
+   "medianBiasFt": -304,
+   "maeFt": 265,
+   "rmseFt": 311,
+   "p50AbsFt": 298,
+   "p90AbsFt": 488,
+   "maxAbsFt": 550,
+   "over500": 5,
+   "over1000": 0
+  },
+  "eia-delaware-wolfcamp-a-isopach": {
+   "n": 46,
+   "meanBiasFt": 109,
+   "medianBiasFt": 130,
+   "maeFt": 148,
+   "rmseFt": 162,
+   "p50AbsFt": 134,
+   "p90AbsFt": 250,
+   "maxAbsFt": 359,
+   "over500": 0,
+   "over1000": 0
+  },
+  "eia-delaware-bonespring_avalon-isopach": {
+   "n": 172,
+   "meanBiasFt": -388,
+   "medianBiasFt": -405,
+   "maeFt": 388,
+   "rmseFt": 431,
+   "p50AbsFt": 405,
+   "p90AbsFt": 586,
+   "maxAbsFt": 886,
+   "over500": 29,
+   "over1000": 0
+  },
+  "eia-delaware-secondbonespring-isopach": {
+   "n": 2066,
+   "meanBiasFt": -67,
+   "medianBiasFt": -78,
+   "maeFt": 264,
+   "rmseFt": 1785,
+   "p50AbsFt": 171,
+   "p90AbsFt": 469,
+   "maxAbsFt": 79955,
+   "over500": 162,
+   "over1000": 12
+  },
+  "eia-delaware-firstbonespring-isopach": {
+   "n": 1472,
+   "meanBiasFt": 226,
+   "medianBiasFt": 225,
+   "maeFt": 277,
+   "rmseFt": 394,
+   "p50AbsFt": 242,
+   "p90AbsFt": 582,
+   "maxAbsFt": 7612,
+   "over500": 221,
+   "over1000": 2
+  },
+  "eia-midland-wolfcamp-c-isopach-2020": {
+   "n": 41,
+   "meanBiasFt": -232,
+   "medianBiasFt": -312,
+   "maeFt": 269,
+   "rmseFt": 296,
+   "p50AbsFt": 315,
+   "p90AbsFt": 408,
+   "maxAbsFt": 482,
+   "over500": 0,
+   "over1000": 0
+  }
+ },
+ "isopachPairs": [
+  "Wolfcamp A → Wolfcamp B (Midland Basin; eia-midland-wolfcamp-a-isopach-2020)",
+  "Wolfcamp B → Wolfcamp C (Midland Basin; eia-midland-wolfcamp-b-isopach-2020)",
+  "Wolfcamp C → Wolfcamp D (Midland Basin; eia-midland-wolfcamp-c-isopach-2020)",
+  "Spraberry Upper → Spraberry Middle (Midland Basin; eia-midland-spraberry-upper-isopach)",
+  "Spraberry Middle → Spraberry Lower (Midland Basin; eia-midland-spraberry-middle-isopach)",
+  "Wolfcamp A → Wolfcamp B (Delaware Basin; eia-delaware-wolfcamp-a-isopach)",
+  "Avalon (Bone Spring) → First Bone Spring (Delaware Basin; eia-delaware-bonespring_avalon-isopach)",
+  "First Bone Spring → Second Bone Spring (Delaware Basin; eia-delaware-firstbonespring-isopach)",
+  "Second Bone Spring → Third Bone Spring (Delaware Basin; eia-delaware-secondbonespring-isopach)"
+ ]
+}

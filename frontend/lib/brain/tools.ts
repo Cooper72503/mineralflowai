@@ -31,6 +31,7 @@ import { ENGINEERING_TOOLS } from "./tools-engineering";
 import { RASTER_TOOLS } from "./tools-raster";
 import { WELLLOG_TOOLS } from "./tools-welllogs";
 import { OPPORTUNITY_TOOLS } from "./tools-opportunity";
+import { FORMATION_TOOLS } from "./tools-formation";
 
 /** Reservoir-intelligence tools stay out of the tool list until set (kept off in production until the ODC report is frozen and rerun). */
 export const INTELLIGENCE_TOOLS_ENABLED = () => process.env.MINERALFLOW_INTELLIGENCE_TOOLS === "true";
@@ -426,9 +427,17 @@ const conclude: ToolDef = {
 
 const REASONING = new Set(["record_hypothesis", "update_hypothesis", "assess_evidence", "record_gap", "decline_step", "record_contradiction", "conclude"]);
 
-export const TOOLS: readonly ToolDef[] = [...WELL_TOOLS, getCompletionRecords, getLeaseProduction, findScannedLogs, retrieveLogHeader, checkTrrcWellLogs, ...WELLLOG_TOOLS, searchPublishedStudies,
-  ...ANALYSIS_TOOLS, ...REGIONAL_TOOLS, ...PETRO_TOOLS, ...BULK_TOOLS, ...RASTER_TOOLS, ...ENGINEERING_TOOLS, fitProductionDecline, oilInPlaceTool, recordHypothesis, updateHypothesis, assessEvidence, recordGap, declineStep, recordContradiction, conclude,
-  ...(INTELLIGENCE_TOOLS_ENABLED() ? OPPORTUNITY_TOOLS : [])];
+const BASE_TOOLS: readonly ToolDef[] = [...WELL_TOOLS, getCompletionRecords, getLeaseProduction, findScannedLogs, retrieveLogHeader, checkTrrcWellLogs, ...WELLLOG_TOOLS, searchPublishedStudies,
+  ...ANALYSIS_TOOLS, ...REGIONAL_TOOLS, ...PETRO_TOOLS, ...BULK_TOOLS, ...RASTER_TOOLS, ...ENGINEERING_TOOLS, fitProductionDecline, oilInPlaceTool, recordHypothesis, updateHypothesis, assessEvidence, recordGap, declineStep, recordContradiction, conclude];
+/** The tool list as of this moment: the intelligence flag is read on every call, never frozen at import. */
+export const activeTools = (): readonly ToolDef[] => (INTELLIGENCE_TOOLS_ENABLED() ? [...BASE_TOOLS, ...OPPORTUNITY_TOOLS, ...FORMATION_TOOLS] : BASE_TOOLS);
+/** TOOLS reads activeTools() on every access (map, find, length, iteration), so its importers need no change. */
+export const TOOLS: readonly ToolDef[] = new Proxy([] as ToolDef[], {
+  get: (_t, k) => { const a = activeTools() as ToolDef[]; const v = Reflect.get(a, k, a); return typeof v === "function" ? v.bind(a) : v; },
+  has: (_t, k) => Reflect.has(activeTools() as ToolDef[], k),
+  ownKeys: () => Reflect.ownKeys(activeTools() as ToolDef[]),
+  getOwnPropertyDescriptor: (_t, k) => Reflect.getOwnPropertyDescriptor(activeTools() as ToolDef[], k),
+});
 
 export const toolSpecs = (): ToolSpec[] => TOOLS.map(t => t.spec);
 

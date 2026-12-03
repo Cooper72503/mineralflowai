@@ -1,0 +1,3437 @@
+formation,area,n,p50_ft,p90_ft,median_signed_error_ft
+"Abo","basin:Central Basin Platform",45,73,755,12
+"Abo","basin:Midland Basin",103,51,768,8
+"Abo","county:003 Andrews",20,119,368,37
+"Abo","county:079 Cochran",10,182,998,-182
+"Abo","county:135 Ector",38,28,144,0
+"Abo","county:165 Gaines",26,55,425,-5
+"Abo","county:173 Glasscock",11,141,294,44
+"Abo","county:219 Hockley",156,189,715,87
+"Abo","county:279 Lamb",19,43,167,-10
+"Abo","county:445 Terry",188,94,986,35
+"Abo","county:501 Yoakum",30,190,768,80
+"Abo","state",537,115,715,30
+"Anacacho","county:013 Atascosa",1419,89,1089,4
+"Anacacho","county:029 Bexar",261,50,149,29
+"Anacacho","county:123 DeWitt",566,85,419,-4
+"Anacacho","county:127 Dimmit",1445,58,665,-7
+"Anacacho","county:149 Fayette",35,131,1178,-11
+"Anacacho","county:163 Frio",963,91,903,-8
+"Anacacho","county:177 Gonzales",1933,62,321,3
+"Anacacho","county:187 Guadalupe",13,80,283,79
+"Anacacho","county:255 Karnes",2002,72,428,-2
+"Anacacho","county:283 La Salle",1858,73,402,2
+"Anacacho","county:285 Lavaca",261,44,272,10
+"Anacacho","county:297 Live Oak",165,91,2070,33
+"Anacacho","county:311 McMullen",2142,120,913,-5
+"Anacacho","county:323 Maverick",125,86,439,-27
+"Anacacho","county:325 Medina",168,69,362,14
+"Anacacho","county:373 Polk",23,83,466,30
+"Anacacho","county:479 Webb",1065,49,375,4
+"Anacacho","county:493 Wilson",449,64,296,-2
+"Anacacho","county:507 Zavala",584,74,401,-2
+"Anacacho","state",15512,74,536,0
+"Anahuac","county:007 Aransas",16,187,2011,-57
+"Anahuac","county:039 Brazoria",170,225,1133,-7
+"Anahuac","county:057 Calhoun",39,169,710,-3
+"Anahuac","county:071 Chambers",87,234,821,-59
+"Anahuac","county:157 Fort Bend",173,296,1169,124
+"Anahuac","county:167 Galveston",38,218,682,-36
+"Anahuac","county:201 Harris",178,342,1179,279
+"Anahuac","county:239 Jackson",27,232,1469,4
+"Anahuac","county:245 Jefferson",63,157,768,22
+"Anahuac","county:261 Kenedy",22,523,1720,-496
+"Anahuac","county:273 Kleberg",12,206,419,100
+"Anahuac","county:291 Liberty",29,304,982,45
+"Anahuac","county:321 Matagorda",157,88,1122,3
+"Anahuac","county:355 Nueces",45,72,1378,-16
+"Anahuac","county:361 Orange",12,170,494,-170
+"Anahuac","county:391 Refugio",233,100,346,2
+"Anahuac","county:409 San Patricio",92,63,640,-17
+"Anahuac","county:469 Victoria",14,288,710,-17
+"Anahuac","county:481 Wharton",142,189,1031,8
+"Anahuac","county:489 Willacy",15,200,1161,-167
+"Anahuac","state",1588,206,995,7
+"Annona","county:203 Harrison",17,82,573,30
+"Annona","county:419 Shelby",34,62,312,-10
+"Annona","state",78,97,678,1
+"Atoka","basin:Central Basin Platform",391,105,850,13
+"Atoka","basin:Delaware Basin",513,366,1598,28
+"Atoka","basin:Midland Basin",3746,67,270,6
+"Atoka","basin:Val Verde Basin",26,176,929,-76
+"Atoka","county:003 Andrews",501,64,293,0
+"Atoka","county:023 Baylor",23,42,113,32
+"Atoka","county:077 Clay",24,131,1166,-47
+"Atoka","county:097 Cooke",115,1663,6855,189
+"Atoka","county:101 Cottle",16,73,1221,7
+"Atoka","county:103 Crane",128,90,470,16
+"Atoka","county:105 Crockett",17,176,929,-30
+"Atoka","county:109 Culberson",28,394,2726,-44
+"Atoka","county:113 Dallas",55,3800,6237,3461
+"Atoka","county:115 Dawson",67,84,345,-34
+"Atoka","county:121 Denton",413,341,1358,7
+"Atoka","county:135 Ector",242,70,234,24
+"Atoka","county:139 Ellis",44,2338,5789,-1965
+"Atoka","county:143 Erath",94,761,1368,193
+"Atoka","county:165 Gaines",19,259,893,36
+"Atoka","county:173 Glasscock",617,49,186,8
+"Atoka","county:181 Grayson",68,131,1304,5
+"Atoka","county:195 Hansford",55,62,191,2
+"Atoka","county:197 Hardeman",25,566,1816,-33
+"Atoka","county:211 Hemphill",423,67,750,0
+"Atoka","county:217 Hill",110,198,1789,-7
+"Atoka","county:219 Hockley",11,78,214,-25
+"Atoka","county:221 Hood",218,453,1938,42
+"Atoka","county:227 Howard",454,53,182,0
+"Atoka","county:237 Jack",459,80,349,13
+"Atoka","county:251 Johnson",2175,486,3295,-11
+"Atoka","county:295 Lipscomb",249,49,190,-3
+"Atoka","county:301 Loving",175,291,818,53
+"Atoka","county:317 Martin",992,60,240,8
+"Atoka","county:329 Midland",664,99,353,8
+"Atoka","county:337 Montague",266,613,2910,-42
+"Atoka","county:357 Ochiltree",291,59,211,1
+"Atoka","county:363 Palo Pinto",231,219,1063,-10
+"Atoka","county:367 Parker",343,651,2058,51
+"Atoka","county:371 Pecos",71,820,2153,-94
+"Atoka","county:383 Reagan",90,48,203,6
+"Atoka","county:389 Reeves",133,354,1370,95
+"Atoka","county:393 Roberts",250,101,326,13
+"Atoka","county:425 Somervell",17,697,1539,-52
+"Atoka","county:429 Stephens",20,220,1053,-141
+"Atoka","county:439 Tarrant",1290,241,3181,3
+"Atoka","county:447 Throckmorton",11,47,369,-47
+"Atoka","county:461 Upton",402,98,528,-7
+"Atoka","county:475 Ward",122,519,14436,-138
+"Atoka","county:483 Wheeler",239,147,945,9
+"Atoka","county:487 Wilbarger",37,102,1021,-7
+"Atoka","county:495 Winkler",78,298,2192,-40
+"Atoka","county:497 Wise",1445,126,808,-15
+"Atoka","county:501 Yoakum",35,122,632,-19
+"Atoka","county:503 Young",64,78,440,-10
+"Atoka","state",13992,132,1561,2
+"Austin Chalk","county:001 Anderson",173,147,533,-32
+"Austin Chalk","county:005 Angelina",43,77,697,-34
+"Austin Chalk","county:013 Atascosa",1549,128,1457,21
+"Austin Chalk","county:015 Austin",31,145,342,27
+"Austin Chalk","county:021 Bastrop",131,86,371,-5
+"Austin Chalk","county:025 Bee",39,170,1149,-52
+"Austin Chalk","county:029 Bexar",26,279,651,-9
+"Austin Chalk","county:041 Brazos",1242,33,273,1
+"Austin Chalk","county:051 Burleson",1466,34,193,2
+"Austin Chalk","county:055 Caldwell",684,83,287,-3
+"Austin Chalk","county:063 Camp",39,27,213,-27
+"Austin Chalk","county:073 Cherokee",123,60,316,-2
+"Austin Chalk","county:123 DeWitt",2841,115,1302,-5
+"Austin Chalk","county:127 Dimmit",3442,71,1325,-2
+"Austin Chalk","county:145 Falls",59,36,218,-17
+"Austin Chalk","county:149 Fayette",1316,34,146,0
+"Austin Chalk","county:159 Franklin",14,516,941,-454
+"Austin Chalk","county:161 Freestone",209,55,330,19
+"Austin Chalk","county:163 Frio",1315,61,564,-1
+"Austin Chalk","county:177 Gonzales",2644,116,660,8
+"Austin Chalk","county:183 Gregg",204,32,212,-9
+"Austin Chalk","county:185 Grimes",313,57,212,-12
+"Austin Chalk","county:187 Guadalupe",283,157,426,-38
+"Austin Chalk","county:203 Harrison",112,53,286,-1
+"Austin Chalk","county:213 Henderson",88,101,688,-3
+"Austin Chalk","county:223 Hopkins",58,38,270,17
+"Austin Chalk","county:225 Houston",152,58,418,7
+"Austin Chalk","county:241 Jasper",169,43,200,-12
+"Austin Chalk","county:255 Karnes",5618,124,930,0
+"Austin Chalk","county:257 Kaufman",22,33,799,-22
+"Austin Chalk","county:283 La Salle",4300,124,1051,-2
+"Austin Chalk","county:285 Lavaca",389,67,377,6
+"Austin Chalk","county:287 Lee",834,29,136,0
+"Austin Chalk","county:289 Leon",466,43,284,11
+"Austin Chalk","county:293 Limestone",92,232,684,-19
+"Austin Chalk","county:297 Live Oak",1129,82,794,-19
+"Austin Chalk","county:311 McMullen",2208,118,881,-3
+"Austin Chalk","county:313 Madison",395,42,299,12
+"Austin Chalk","county:323 Maverick",295,97,428,12
+"Austin Chalk","county:325 Medina",38,217,696,-210
+"Austin Chalk","county:331 Milam",114,49,287,-1
+"Austin Chalk","county:347 Nacogdoches",203,143,333,12
+"Austin Chalk","county:349 Navarro",103,241,657,88
+"Austin Chalk","county:351 Newton",124,47,179,8
+"Austin Chalk","county:365 Panola",291,35,264,4
+"Austin Chalk","county:373 Polk",129,90,309,14
+"Austin Chalk","county:395 Robertson",492,37,233,2
+"Austin Chalk","county:401 Rusk",396,41,185,-4
+"Austin Chalk","county:403 Sabine",54,57,297,-25
+"Austin Chalk","county:405 San Augustine",330,98,1088,-5
+"Austin Chalk","county:419 Shelby",157,60,371,4
+"Austin Chalk","county:423 Smith",128,77,494,20
+"Austin Chalk","county:449 Titus",56,44,912,10
+"Austin Chalk","county:455 Trinity",27,201,655,40
+"Austin Chalk","county:457 Tyler",162,58,298,2
+"Austin Chalk","county:459 Upshur",57,237,1209,-88
+"Austin Chalk","county:467 Van Zandt",373,113,587,-2
+"Austin Chalk","county:471 Walker",33,194,560,-15
+"Austin Chalk","county:477 Washington",544,63,281,-5
+"Austin Chalk","county:479 Webb",2177,59,897,1
+"Austin Chalk","county:493 Wilson",643,83,325,-7
+"Austin Chalk","county:499 Wood",559,95,498,12
+"Austin Chalk","county:507 Zavala",727,52,397,-6
+"Austin Chalk","state",42487,79,689,0
+"Avalon","basin:Delaware Basin",709,111,2160,14
+"Avalon","county:109 Culberson",195,364,5158,182
+"Avalon","county:301 Loving",115,120,400,-2
+"Avalon","county:371 Pecos",23,57,587,-40
+"Avalon","county:389 Reeves",310,58,549,13
+"Avalon","county:475 Ward",55,57,991,-11
+"Avalon","county:495 Winkler",14,90,239,-17
+"Avalon","state",712,111,2160,14
+"Barnett","basin:Central Basin Platform",370,215,1287,22
+"Barnett","basin:Delaware Basin",267,654,3000,-29
+"Barnett","basin:Midland Basin",413,130,704,3
+"Barnett","basin:Val Verde Basin",22,264,1268,49
+"Barnett","county:003 Andrews",100,330,1260,103
+"Barnett","county:009 Archer",79,37,137,0
+"Barnett","county:023 Baylor",29,29,106,18
+"Barnett","county:035 Bosque",22,183,501,-15
+"Barnett","county:039 Brazoria",40,518,773,478
+"Barnett","county:049 Brown",21,58,418,9
+"Barnett","county:059 Callahan",76,23,68,-5
+"Barnett","county:077 Clay",99,92,344,-6
+"Barnett","county:083 Coleman",24,17,42,4
+"Barnett","county:093 Comanche",20,212,437,32
+"Barnett","county:097 Cooke",331,248,851,-15
+"Barnett","county:103 Crane",175,94,463,15
+"Barnett","county:113 Dallas",44,193,1177,-142
+"Barnett","county:121 Denton",1592,53,323,9
+"Barnett","county:133 Eastland",122,28,85,7
+"Barnett","county:135 Ector",61,471,1003,256
+"Barnett","county:139 Ellis",40,258,1126,-87
+"Barnett","county:143 Erath",282,50,361,13
+"Barnett","county:173 Glasscock",41,85,235,-61
+"Barnett","county:193 Hamilton",11,358,1016,-109
+"Barnett","county:197 Hardeman",200,88,335,24
+"Barnett","county:217 Hill",229,130,352,-3
+"Barnett","county:221 Hood",736,268,1274,14
+"Barnett","county:237 Jack",578,52,191,-5
+"Barnett","county:251 Johnson",1490,125,525,4
+"Barnett","county:301 Loving",15,753,1203,-43
+"Barnett","county:317 Martin",65,92,286,-1
+"Barnett","county:329 Midland",76,257,721,20
+"Barnett","county:337 Montague",1089,89,416,3
+"Barnett","county:363 Palo Pinto",371,51,248,-1
+"Barnett","county:367 Parker",963,80,545,-11
+"Barnett","county:371 Pecos",78,568,5057,168
+"Barnett","county:383 Reagan",32,71,211,22
+"Barnett","county:389 Reeves",118,500,2759,-100
+"Barnett","county:399 Runnels",18,17,479,-3
+"Barnett","county:417 Shackelford",55,40,186,14
+"Barnett","county:425 Somervell",125,179,1057,36
+"Barnett","county:429 Stephens",175,41,149,7
+"Barnett","county:439 Tarrant",2095,117,1576,12
+"Barnett","county:443 Terrell",19,377,1305,90
+"Barnett","county:447 Throckmorton",89,64,195,9
+"Barnett","county:461 Upton",186,168,704,16
+"Barnett","county:475 Ward",70,376,1857,38
+"Barnett","county:487 Wilbarger",20,82,420,-6
+"Barnett","county:495 Winkler",51,725,5461,96
+"Barnett","county:497 Wise",1539,79,329,11
+"Barnett","county:503 Young",170,80,237,-10
+"Barnett","state",13897,96,605,6
+"Bell Canyon","basin:Delaware Basin",11207,45,459,1
+"Bell Canyon","county:109 Culberson",404,55,660,7
+"Bell Canyon","county:301 Loving",4285,45,462,2
+"Bell Canyon","county:371 Pecos",115,109,475,-58
+"Bell Canyon","county:389 Reeves",5751,43,455,1
+"Bell Canyon","county:475 Ward",564,56,451,-10
+"Bell Canyon","county:495 Winkler",88,63,455,27
+"Bell Canyon","state",11207,45,459,1
+"Bend","basin:Central Basin Platform",75,318,1113,-17
+"Bend","basin:Midland Basin",911,85,426,6
+"Bend","county:003 Andrews",15,88,502,46
+"Bend","county:101 Cottle",16,1200,5619,732
+"Bend","county:103 Crane",36,315,660,79
+"Bend","county:121 Denton",64,175,573,-43
+"Bend","county:133 Eastland",19,99,227,44
+"Bend","county:135 Ector",34,150,520,9
+"Bend","county:143 Erath",10,83,284,-76
+"Bend","county:155 Foard",14,186,1010,117
+"Bend","county:173 Glasscock",27,57,210,26
+"Bend","county:207 Haskell",16,22,188,3
+"Bend","county:221 Hood",21,70,317,-45
+"Bend","county:227 Howard",44,16,70,-6
+"Bend","county:237 Jack",228,58,279,-12
+"Bend","county:251 Johnson",35,351,1239,16
+"Bend","county:269 King",15,107,1955,8
+"Bend","county:275 Knox",11,41,100,9
+"Bend","county:317 Martin",37,71,268,-36
+"Bend","county:329 Midland",310,70,356,16
+"Bend","county:337 Montague",57,103,1054,-15
+"Bend","county:363 Palo Pinto",132,60,298,-5
+"Bend","county:367 Parker",217,114,457,11
+"Bend","county:383 Reagan",20,112,401,6
+"Bend","county:417 Shackelford",21,41,110,-1
+"Bend","county:429 Stephens",102,85,298,8
+"Bend","county:433 Stonewall",68,26,120,-6
+"Bend","county:439 Tarrant",246,210,6002,20
+"Bend","county:461 Upton",465,123,588,-2
+"Bend","county:497 Wise",141,83,458,-3
+"Bend","county:503 Young",13,63,319,40
+"Bend","state",2492,92,556,3
+"Blossom","county:063 Camp",11,300,311,292
+"Blossom","county:159 Franklin",60,168,511,-54
+"Blossom","county:183 Gregg",27,132,346,68
+"Blossom","county:203 Harrison",514,51,398,3
+"Blossom","county:241 Jasper",13,139,428,-35
+"Blossom","county:315 Marion",32,41,203,-13
+"Blossom","county:351 Newton",52,54,245,-35
+"Blossom","county:365 Panola",831,65,442,4
+"Blossom","county:403 Sabine",16,68,558,-68
+"Blossom","county:405 San Augustine",24,116,1247,81
+"Blossom","county:419 Shelby",110,93,1069,-12
+"Blossom","county:449 Titus",30,238,459,-19
+"Blossom","county:499 Wood",29,191,906,-46
+"Blossom","state",1773,69,464,0
+"Bone Spring","basin:Central Basin Platform",15,1095,3273,1089
+"Bone Spring","basin:Delaware Basin",14031,122,1470,5
+"Bone Spring","county:109 Culberson",1567,165,2932,3
+"Bone Spring","county:301 Loving",4323,130,1418,6
+"Bone Spring","county:371 Pecos",554,155,1888,13
+"Bone Spring","county:389 Reeves",6254,89,1055,5
+"Bone Spring","county:475 Ward",1053,219,1618,2
+"Bone Spring","county:495 Winkler",375,306,1792,27
+"Bone Spring","state",14127,123,1488,5
+"Bossier","county:001 Anderson",28,229,773,-177
+"Bossier","county:067 Cass",23,74,285,-34
+"Bossier","county:073 Cherokee",36,175,440,-90
+"Bossier","county:161 Freestone",2480,75,346,14
+"Bossier","county:183 Gregg",293,49,243,3
+"Bossier","county:203 Harrison",1072,34,184,2
+"Bossier","county:213 Henderson",60,182,769,-145
+"Bossier","county:289 Leon",228,116,839,-8
+"Bossier","county:293 Limestone",675,76,477,-13
+"Bossier","county:315 Marion",29,178,378,-25
+"Bossier","county:347 Nacogdoches",88,92,749,20
+"Bossier","county:349 Navarro",23,163,743,-46
+"Bossier","county:365 Panola",942,48,254,0
+"Bossier","county:395 Robertson",765,103,424,22
+"Bossier","county:401 Rusk",937,33,123,-1
+"Bossier","county:403 Sabine",15,76,165,42
+"Bossier","county:405 San Augustine",143,84,558,8
+"Bossier","county:419 Shelby",112,171,758,32
+"Bossier","county:423 Smith",421,79,297,19
+"Bossier","county:459 Upshur",369,67,306,-1
+"Bossier","state",8770,61,337,4
+"Brown Dolomite","county:065 Carson",613,52,185,-4
+"Brown Dolomite","county:087 Collingsworth",34,66,214,-1
+"Brown Dolomite","county:179 Gray",886,49,267,-7
+"Brown Dolomite","county:195 Hansford",368,32,125,-3
+"Brown Dolomite","county:205 Hartley",109,58,492,3
+"Brown Dolomite","county:211 Hemphill",1181,27,195,0
+"Brown Dolomite","county:233 Hutchinson",1665,39,170,4
+"Brown Dolomite","county:295 Lipscomb",708,22,97,0
+"Brown Dolomite","county:341 Moore",1585,38,153,-1
+"Brown Dolomite","county:357 Ochiltree",755,25,107,1
+"Brown Dolomite","county:359 Oldham",95,77,284,19
+"Brown Dolomite","county:375 Potter",414,92,341,10
+"Brown Dolomite","county:393 Roberts",835,32,150,4
+"Brown Dolomite","county:421 Sherman",398,33,132,2
+"Brown Dolomite","county:483 Wheeler",382,49,250,4
+"Brown Dolomite","state",10037,36,186,1
+"Brushy Canyon","basin:Delaware Basin",6380,119,972,0
+"Brushy Canyon","county:109 Culberson",304,191,1393,4
+"Brushy Canyon","county:301 Loving",4185,137,1243,-5
+"Brushy Canyon","county:371 Pecos",98,171,655,-16
+"Brushy Canyon","county:389 Reeves",924,75,389,7
+"Brushy Canyon","county:475 Ward",522,87,574,6
+"Brushy Canyon","county:495 Winkler",354,63,1296,-4
+"Brushy Canyon","state",6394,119,972,0
+"Buckner","county:067 Cass",11,210,361,-167
+"Buckner","county:293 Limestone",62,185,467,6
+"Buckner","county:349 Navarro",10,178,1532,-99
+"Buckner","county:379 Rains",11,300,1308,241
+"Buckner","county:387 Red River",20,203,425,142
+"Buckner","county:499 Wood",15,77,433,12
+"Buckner","state",171,202,850,0
+"Buda","county:001 Anderson",42,278,1572,-11
+"Buda","county:005 Angelina",11,71,81,-25
+"Buda","county:013 Atascosa",173,74,926,-2
+"Buda","county:021 Bastrop",43,109,948,23
+"Buda","county:029 Bexar",11,52,321,-15
+"Buda","county:041 Brazos",462,39,236,-5
+"Buda","county:051 Burleson",238,41,192,-10
+"Buda","county:055 Caldwell",534,53,247,-4
+"Buda","county:073 Cherokee",51,53,217,7
+"Buda","county:123 DeWitt",14,108,451,3
+"Buda","county:127 Dimmit",95,116,566,-13
+"Buda","county:145 Falls",76,35,158,-6
+"Buda","county:149 Fayette",201,37,108,-6
+"Buda","county:161 Freestone",319,32,245,1
+"Buda","county:163 Frio",258,53,302,12
+"Buda","county:177 Gonzales",198,64,6136,-8
+"Buda","county:183 Gregg",32,71,146,-47
+"Buda","county:185 Grimes",53,65,277,-6
+"Buda","county:187 Guadalupe",273,102,481,-30
+"Buda","county:203 Harrison",26,510,845,-7
+"Buda","county:213 Henderson",46,86,352,-11
+"Buda","county:225 Houston",233,44,235,-9
+"Buda","county:255 Karnes",62,263,737,80
+"Buda","county:283 La Salle",112,151,843,-7
+"Buda","county:287 Lee",121,44,148,-6
+"Buda","county:289 Leon",468,31,171,1
+"Buda","county:293 Limestone",138,34,544,-9
+"Buda","county:297 Live Oak",13,194,867,34
+"Buda","county:311 McMullen",54,427,1779,185
+"Buda","county:313 Madison",272,37,186,1
+"Buda","county:323 Maverick",330,72,287,8
+"Buda","county:325 Medina",18,629,2817,-455
+"Buda","county:331 Milam",55,60,339,-5
+"Buda","county:347 Nacogdoches",12,83,277,26
+"Buda","county:349 Navarro",18,232,1116,-217
+"Buda","county:365 Panola",28,16,369,13
+"Buda","county:373 Polk",15,121,1984,7
+"Buda","county:395 Robertson",495,31,151,0
+"Buda","county:401 Rusk",60,25,116,-1
+"Buda","county:423 Smith",159,121,959,8
+"Buda","county:455 Trinity",21,114,631,-5
+"Buda","county:459 Upshur",30,80,183,18
+"Buda","county:467 Van Zandt",37,180,448,72
+"Buda","county:471 Walker",27,95,359,51
+"Buda","county:477 Washington",32,200,568,-1
+"Buda","county:479 Webb",82,156,546,-91
+"Buda","county:493 Wilson",239,52,198,-3
+"Buda","county:499 Wood",91,292,3429,31
+"Buda","county:507 Zavala",98,60,597,15
+"Buda","state",6535,53,363,-2
+"Caddo","county:009 Archer",687,32,144,2
+"Caddo","county:023 Baylor",178,38,146,-6
+"Caddo","county:049 Brown",656,37,134,1
+"Caddo","county:059 Callahan",370,33,118,-2
+"Caddo","county:077 Clay",378,37,182,-3
+"Caddo","county:081 Coke",60,33,136,0
+"Caddo","county:083 Coleman",316,24,132,-2
+"Caddo","county:093 Comanche",85,76,222,-37
+"Caddo","county:097 Cooke",234,863,4189,-24
+"Caddo","county:101 Cottle",32,945,2991,886
+"Caddo","county:121 Denton",1430,59,637,0
+"Caddo","county:133 Eastland",1004,34,155,1
+"Caddo","county:143 Erath",12,370,1124,-372
+"Caddo","county:151 Fisher",64,61,345,6
+"Caddo","county:155 Foard",43,96,450,-35
+"Caddo","county:197 Hardeman",30,27,227,-7
+"Caddo","county:207 Haskell",86,53,181,-17
+"Caddo","county:221 Hood",32,47,2444,10
+"Caddo","county:237 Jack",1935,40,157,2
+"Caddo","county:251 Johnson",36,228,1961,-183
+"Caddo","county:253 Jones",46,37,256,15
+"Caddo","county:269 King",77,35,150,4
+"Caddo","county:275 Knox",31,196,470,9
+"Caddo","county:307 McCulloch",26,151,402,28
+"Caddo","county:335 Mitchell",28,25,144,-20
+"Caddo","county:337 Montague",1029,240,1746,-8
+"Caddo","county:353 Nolan",361,29,189,0
+"Caddo","county:363 Palo Pinto",289,87,639,7
+"Caddo","county:367 Parker",405,106,986,10
+"Caddo","county:399 Runnels",173,24,119,-8
+"Caddo","county:415 Scurry",47,34,232,-2
+"Caddo","county:417 Shackelford",412,45,139,6
+"Caddo","county:429 Stephens",2296,30,122,-1
+"Caddo","county:433 Stonewall",101,41,217,4
+"Caddo","county:439 Tarrant",332,417,3358,9
+"Caddo","county:441 Taylor",70,19,61,0
+"Caddo","county:447 Throckmorton",631,29,93,1
+"Caddo","county:451 Tom Green",12,34,277,29
+"Caddo","county:485 Wichita",71,192,604,-17
+"Caddo","county:487 Wilbarger",180,50,347,8
+"Caddo","county:497 Wise",2669,47,429,3
+"Caddo","county:503 Young",1288,35,142,-3
+"Caddo","state",18277,42,395,0
+"Cambrian","county:081 Coke",23,979,1344,-783
+"Cambrian","county:353 Nolan",52,116,1107,-78
+"Cambrian","county:399 Runnels",13,563,1851,-202
+"Cambrian","state",119,132,1361,-56
+"Canyon","basin:Central Basin Platform",568,86,405,1
+"Canyon","basin:Delaware Basin",95,717,2481,-39
+"Canyon","basin:Midland Basin",4493,54,359,-2
+"Canyon","basin:Ozona Arch",225,204,1111,3
+"Canyon","basin:Val Verde Basin",7749,59,424,0
+"Canyon","county:003 Andrews",245,61,277,-3
+"Canyon","county:009 Archer",126,195,1230,-29
+"Canyon","county:023 Baylor",105,54,194,28
+"Canyon","county:033 Borden",159,110,452,-34
+"Canyon","county:077 Clay",122,58,1160,6
+"Canyon","county:081 Coke",170,86,836,0
+"Canyon","county:083 Coleman",37,73,759,50
+"Canyon","county:095 Concho",85,210,742,18
+"Canyon","county:097 Cooke",94,329,839,284
+"Canyon","county:101 Cottle",63,381,1343,-19
+"Canyon","county:103 Crane",85,118,521,-2
+"Canyon","county:105 Crockett",2317,160,683,5
+"Canyon","county:115 Dawson",86,106,611,-19
+"Canyon","county:133 Eastland",13,549,748,65
+"Canyon","county:135 Ector",256,97,394,11
+"Canyon","county:137 Edwards",413,110,1103,17
+"Canyon","county:151 Fisher",537,113,494,-6
+"Canyon","county:155 Foard",79,396,833,-275
+"Canyon","county:165 Gaines",20,394,2339,-97
+"Canyon","county:169 Garza",17,50,424,5
+"Canyon","county:173 Glasscock",340,33,242,-2
+"Canyon","county:197 Hardeman",115,450,1386,-52
+"Canyon","county:205 Hartley",27,68,724,9
+"Canyon","county:207 Haskell",86,391,1548,-5
+"Canyon","county:211 Hemphill",66,16,156,1
+"Canyon","county:219 Hockley",79,91,769,45
+"Canyon","county:227 Howard",359,85,463,-11
+"Canyon","county:235 Irion",1605,54,344,-5
+"Canyon","county:237 Jack",55,364,2197,0
+"Canyon","county:253 Jones",134,133,1784,-18
+"Canyon","county:263 Kent",496,209,667,50
+"Canyon","county:267 Kimble",18,194,469,127
+"Canyon","county:269 King",156,36,394,-10
+"Canyon","county:275 Knox",27,464,1035,460
+"Canyon","county:305 Lynn",11,55,210,-29
+"Canyon","county:307 McCulloch",53,304,355,39
+"Canyon","county:317 Martin",55,136,463,-2
+"Canyon","county:327 Menard",45,323,891,-88
+"Canyon","county:329 Midland",25,58,184,-18
+"Canyon","county:335 Mitchell",26,86,1240,-13
+"Canyon","county:337 Montague",65,332,1324,-2
+"Canyon","county:345 Motley",18,90,431,-41
+"Canyon","county:353 Nolan",453,145,694,14
+"Canyon","county:359 Oldham",56,445,1731,-49
+"Canyon","county:363 Palo Pinto",45,203,1309,-23
+"Canyon","county:371 Pecos",89,321,1644,-11
+"Canyon","county:375 Potter",38,208,1109,-53
+"Canyon","county:383 Reagan",271,37,360,0
+"Canyon","county:399 Runnels",150,223,688,42
+"Canyon","county:413 Schleicher",759,170,667,-21
+"Canyon","county:415 Scurry",1823,85,379,4
+"Canyon","county:417 Shackelford",10,128,520,4
+"Canyon","county:431 Sterling",1146,42,237,3
+"Canyon","county:433 Stonewall",491,83,487,-25
+"Canyon","county:435 Sutton",4990,42,230,-2
+"Canyon","county:441 Taylor",109,144,670,33
+"Canyon","county:443 Terrell",23,272,1094,56
+"Canyon","county:445 Terry",22,387,1740,-387
+"Canyon","county:447 Throckmorton",38,394,1380,164
+"Canyon","county:451 Tom Green",472,51,424,1
+"Canyon","county:461 Upton",22,150,1044,5
+"Canyon","county:465 Val Verde",115,171,1661,5
+"Canyon","county:483 Wheeler",161,38,387,2
+"Canyon","county:485 Wichita",287,207,777,-102
+"Canyon","county:487 Wilbarger",347,77,744,1
+"Canyon","county:495 Winkler",41,1272,3345,17
+"Canyon","county:497 Wise",22,359,1350,-100
+"Canyon","county:503 Young",66,217,1228,-34
+"Canyon","state",21000,77,540,-1
+"Capitan","basin:Central Basin Platform",23,579,1464,144
+"Capitan","basin:Delaware Basin",91,431,4919,1
+"Capitan","county:371 Pecos",71,123,2247,17
+"Capitan","county:475 Ward",53,990,6438,108
+"Capitan","county:495 Winkler",33,258,759,1
+"Capitan","state",159,331,3019,31
+"Carrizo","county:001 Anderson",627,124,202,-69
+"Carrizo","county:013 Atascosa",1094,352,2585,42
+"Carrizo","county:021 Bastrop",16,60,520,-52
+"Carrizo","county:123 DeWitt",34,914,2651,-914
+"Carrizo","county:127 Dimmit",30,110,549,-75
+"Carrizo","county:149 Fayette",12,134,656,71
+"Carrizo","county:163 Frio",74,109,779,-7
+"Carrizo","county:177 Gonzales",1282,379,2058,-39
+"Carrizo","county:225 Houston",131,52,263,39
+"Carrizo","county:255 Karnes",3962,379,2166,19
+"Carrizo","county:283 La Salle",496,194,1426,-2
+"Carrizo","county:287 Lee",21,65,196,19
+"Carrizo","county:297 Live Oak",50,348,1893,73
+"Carrizo","county:311 McMullen",1082,58,1355,-3
+"Carrizo","county:455 Trinity",33,605,636,605
+"Carrizo","county:479 Webb",180,475,1327,117
+"Carrizo","county:493 Wilson",113,97,1343,15
+"Carrizo","county:505 Zapata",54,210,1033,-4
+"Carrizo","county:507 Zavala",22,143,612,-68
+"Carrizo","state",9342,254,2075,0
+"Castile","basin:Delaware Basin",3487,586,2406,1
+"Castile","county:109 Culberson",84,623,2074,30
+"Castile","county:301 Loving",160,73,1712,-6
+"Castile","county:371 Pecos",29,175,1948,71
+"Castile","county:389 Reeves",3140,617,2561,1
+"Castile","county:475 Ward",62,748,2184,-1
+"Castile","county:495 Winkler",18,453,811,-324
+"Castile","state",3500,580,2398,1
+"Catahoula","county:025 Bee",183,139,773,-13
+"Catahoula","county:047 Brooks",11,649,2597,233
+"Catahoula","county:057 Calhoun",55,350,2191,116
+"Catahoula","county:089 Colorado",126,36,753,-9
+"Catahoula","county:123 DeWitt",496,464,1375,33
+"Catahoula","county:131 Duval",26,233,771,-23
+"Catahoula","county:157 Fort Bend",28,177,1273,9
+"Catahoula","county:175 Goliad",437,56,321,2
+"Catahoula","county:239 Jackson",809,42,267,-1
+"Catahoula","county:249 Jim Wells",27,528,2133,-365
+"Catahoula","county:261 Kenedy",10,338,1793,-14
+"Catahoula","county:285 Lavaca",390,217,1196,1
+"Catahoula","county:311 McMullen",644,59,1264,-8
+"Catahoula","county:321 Matagorda",10,286,1980,261
+"Catahoula","county:355 Nueces",155,288,918,16
+"Catahoula","county:373 Polk",26,8,887,4
+"Catahoula","county:391 Refugio",1323,80,645,7
+"Catahoula","county:409 San Patricio",214,81,452,24
+"Catahoula","county:469 Victoria",821,84,708,-4
+"Catahoula","county:473 Waller",193,95,492,42
+"Catahoula","county:481 Wharton",371,79,375,-7
+"Catahoula","state",6406,83,881,2
+"Chappel","county:049 Brown",47,44,166,3
+"Chappel","county:077 Clay",12,22,123,13
+"Chappel","county:197 Hardeman",182,72,354,33
+"Chappel","county:417 Shackelford",19,90,991,52
+"Chappel","county:447 Throckmorton",13,99,539,-33
+"Chappel","county:487 Wilbarger",25,134,2773,-109
+"Chappel","county:503 Young",15,88,179,-29
+"Chappel","state",347,82,387,15
+"Cherokee Group","county:195 Hansford",37,138,258,-14
+"Cherokee Group","county:211 Hemphill",93,186,761,9
+"Cherokee Group","county:233 Hutchinson",11,88,311,-56
+"Cherokee Group","county:295 Lipscomb",97,111,517,7
+"Cherokee Group","county:357 Ochiltree",54,143,511,-17
+"Cherokee Group","county:393 Roberts",98,275,856,58
+"Cherokee Group","county:421 Sherman",37,62,199,-22
+"Cherokee Group","county:483 Wheeler",240,90,1225,13
+"Cherokee Group","state",671,134,829,8
+"Cherry Canyon","basin:Central Basin Platform",12,277,484,146
+"Cherry Canyon","basin:Delaware Basin",14865,56,659,3
+"Cherry Canyon","county:109 Culberson",1684,115,1653,-4
+"Cherry Canyon","county:301 Loving",4699,66,603,1
+"Cherry Canyon","county:371 Pecos",215,110,479,0
+"Cherry Canyon","county:389 Reeves",6228,42,481,4
+"Cherry Canyon","county:475 Ward",1614,52,407,4
+"Cherry Canyon","county:495 Winkler",443,102,1351,10
+"Cherry Canyon","state",14883,56,660,3
+"Chester","basin:Midland Basin",34,74,282,5
+"Chester","county:195 Hansford",57,94,404,4
+"Chester","county:197 Hardeman",204,81,303,16
+"Chester","county:211 Hemphill",17,822,3436,-183
+"Chester","county:233 Hutchinson",16,209,959,-191
+"Chester","county:295 Lipscomb",184,45,202,-3
+"Chester","county:317 Martin",12,48,159,13
+"Chester","county:357 Ochiltree",206,88,380,-8
+"Chester","county:393 Roberts",81,165,700,27
+"Chester","county:417 Shackelford",28,51,421,-19
+"Chester","county:421 Sherman",26,29,743,12
+"Chester","county:447 Throckmorton",19,120,206,38
+"Chester","county:487 Wilbarger",15,188,1867,-163
+"Chester","state",928,83,451,3
+"Cisco","basin:Central Basin Platform",290,87,499,18
+"Cisco","basin:Midland Basin",1985,79,2385,2
+"Cisco","basin:Val Verde Basin",50,110,910,-29
+"Cisco","county:003 Andrews",38,143,1125,-88
+"Cisco","county:009 Archer",92,386,1696,-3
+"Cisco","county:033 Borden",98,306,777,230
+"Cisco","county:059 Callahan",21,292,964,-257
+"Cisco","county:077 Clay",52,488,2126,161
+"Cisco","county:079 Cochran",14,44,635,-44
+"Cisco","county:081 Coke",70,239,1150,-46
+"Cisco","county:095 Concho",31,291,832,131
+"Cisco","county:103 Crane",124,64,302,23
+"Cisco","county:105 Crockett",19,504,815,498
+"Cisco","county:133 Eastland",36,148,602,-31
+"Cisco","county:135 Ector",126,90,496,38
+"Cisco","county:137 Edwards",17,301,1037,-37
+"Cisco","county:151 Fisher",32,308,675,-23
+"Cisco","county:155 Foard",56,296,2695,-279
+"Cisco","county:169 Garza",11,107,2249,-17
+"Cisco","county:173 Glasscock",204,28,223,2
+"Cisco","county:197 Hardeman",39,328,1372,-38
+"Cisco","county:205 Hartley",12,80,113,39
+"Cisco","county:207 Haskell",36,198,827,72
+"Cisco","county:219 Hockley",44,146,578,-20
+"Cisco","county:227 Howard",169,95,700,1
+"Cisco","county:235 Irion",116,78,433,-18
+"Cisco","county:253 Jones",63,186,1144,101
+"Cisco","county:263 Kent",47,180,1217,-7
+"Cisco","county:269 King",301,23,298,6
+"Cisco","county:275 Knox",13,236,854,-181
+"Cisco","county:317 Martin",626,1257,4116,-1
+"Cisco","county:327 Menard",20,556,965,236
+"Cisco","county:329 Midland",22,57,164,-1
+"Cisco","county:337 Montague",333,74,845,9
+"Cisco","county:345 Motley",21,936,2314,-109
+"Cisco","county:353 Nolan",178,100,522,10
+"Cisco","county:359 Oldham",27,327,1171,-7
+"Cisco","county:363 Palo Pinto",12,209,601,-188
+"Cisco","county:371 Pecos",25,125,632,33
+"Cisco","county:383 Reagan",27,49,251,19
+"Cisco","county:399 Runnels",72,299,901,-50
+"Cisco","county:413 Schleicher",23,649,1207,-177
+"Cisco","county:415 Scurry",1342,71,388,-4
+"Cisco","county:417 Shackelford",25,36,847,-4
+"Cisco","county:429 Stephens",38,333,1257,-224
+"Cisco","county:431 Sterling",932,35,174,1
+"Cisco","county:433 Stonewall",233,264,419,-67
+"Cisco","county:435 Sutton",59,126,596,3
+"Cisco","county:441 Taylor",44,502,1024,-66
+"Cisco","county:445 Terry",12,30,74,-19
+"Cisco","county:447 Throckmorton",52,482,737,-315
+"Cisco","county:451 Tom Green",158,210,1395,0
+"Cisco","county:461 Upton",60,192,870,40
+"Cisco","county:483 Wheeler",71,105,1251,-41
+"Cisco","county:485 Wichita",1204,314,1627,12
+"Cisco","county:487 Wilbarger",258,91,1124,-7
+"Cisco","county:501 Yoakum",11,42,418,8
+"Cisco","county:503 Young",57,209,1175,-89
+"Cisco","state",7917,116,1211,0
+"Claiborne Group","county:245 Jefferson",30,210,669,-19
+"Claiborne Group","state",64,166,593,-17
+"Clear Fork","basin:Central Basin Platform",8389,83,571,7
+"Clear Fork","basin:Delaware Basin",186,446,2862,11
+"Clear Fork","basin:Midland Basin",30688,109,1313,1
+"Clear Fork","basin:Ozona Arch",633,420,1308,-5
+"Clear Fork","basin:Val Verde Basin",643,198,854,5
+"Clear Fork","county:003 Andrews",3578,68,703,-1
+"Clear Fork","county:033 Borden",615,320,1821,38
+"Clear Fork","county:079 Cochran",17,580,1292,23
+"Clear Fork","county:081 Coke",20,58,360,25
+"Clear Fork","county:101 Cottle",12,119,169,32
+"Clear Fork","county:103 Crane",1434,71,343,14
+"Clear Fork","county:105 Crockett",854,180,952,5
+"Clear Fork","county:107 Crosby",890,30,104,-16
+"Clear Fork","county:115 Dawson",341,233,1211,21
+"Clear Fork","county:135 Ector",3850,61,587,2
+"Clear Fork","county:165 Gaines",1178,79,602,22
+"Clear Fork","county:169 Garza",274,66,573,4
+"Clear Fork","county:173 Glasscock",3179,362,2077,-5
+"Clear Fork","county:189 Hale",101,363,1037,-180
+"Clear Fork","county:219 Hockley",540,59,624,10
+"Clear Fork","county:227 Howard",5015,156,1597,5
+"Clear Fork","county:235 Irion",2216,312,1454,-17
+"Clear Fork","county:263 Kent",175,85,1033,18
+"Clear Fork","county:279 Lamb",51,216,628,40
+"Clear Fork","county:303 Lubbock",417,28,478,2
+"Clear Fork","county:317 Martin",3949,39,594,2
+"Clear Fork","county:329 Midland",8670,78,904,3
+"Clear Fork","county:335 Mitchell",1236,54,468,0
+"Clear Fork","county:353 Nolan",11,49,99,-36
+"Clear Fork","county:371 Pecos",331,164,821,31
+"Clear Fork","county:383 Reagan",2921,437,1779,-22
+"Clear Fork","county:413 Schleicher",171,520,2240,46
+"Clear Fork","county:415 Scurry",1873,53,695,0
+"Clear Fork","county:431 Sterling",301,198,858,-26
+"Clear Fork","county:435 Sutton",11,49,485,-16
+"Clear Fork","county:445 Terry",390,163,966,10
+"Clear Fork","county:451 Tom Green",213,56,411,3
+"Clear Fork","county:461 Upton",2489,51,553,0
+"Clear Fork","county:475 Ward",424,121,690,13
+"Clear Fork","county:495 Winkler",744,91,532,-4
+"Clear Fork","county:501 Yoakum",357,124,1116,8
+"Clear Fork","state",48899,95,1044,2
+"Cline","basin:Midland Basin",1229,40,217,5
+"Cline","basin:Ozona Arch",18,256,442,-360
+"Cline","county:003 Andrews",46,31,232,-8
+"Cline","county:115 Dawson",40,74,284,13
+"Cline","county:151 Fisher",14,261,1999,-203
+"Cline","county:173 Glasscock",296,40,246,-5
+"Cline","county:227 Howard",147,56,228,16
+"Cline","county:235 Irion",196,26,168,10
+"Cline","county:317 Martin",168,76,234,4
+"Cline","county:329 Midland",93,44,206,5
+"Cline","county:335 Mitchell",13,155,941,71
+"Cline","county:383 Reagan",289,26,185,7
+"Cline","county:401 Rusk",11,145,366,-71
+"Cline","county:415 Scurry",12,201,4604,-67
+"Cline","county:431 Sterling",30,28,86,11
+"Cline","county:461 Upton",25,81,470,10
+"Cline","state",1437,43,245,5
+"Coleman Junction","basin:Midland Basin",226,206,3816,6
+"Coleman Junction","county:023 Baylor",38,26,660,13
+"Coleman Junction","county:059 Callahan",50,68,340,21
+"Coleman Junction","county:081 Coke",127,192,784,-33
+"Coleman Junction","county:083 Coleman",90,204,520,-9
+"Coleman Junction","county:095 Concho",41,139,434,84
+"Coleman Junction","county:101 Cottle",53,155,357,-33
+"Coleman Junction","county:125 Dickens",69,54,1025,-4
+"Coleman Junction","county:151 Fisher",398,72,418,13
+"Coleman Junction","county:155 Foard",56,198,684,165
+"Coleman Junction","county:197 Hardeman",53,826,3448,-47
+"Coleman Junction","county:207 Haskell",188,72,317,11
+"Coleman Junction","county:227 Howard",193,252,3949,2
+"Coleman Junction","county:235 Irion",23,193,1109,46
+"Coleman Junction","county:253 Jones",287,122,647,5
+"Coleman Junction","county:263 Kent",69,152,1772,24
+"Coleman Junction","county:269 King",223,67,385,12
+"Coleman Junction","county:275 Knox",85,120,399,-8
+"Coleman Junction","county:335 Mitchell",38,73,1135,-11
+"Coleman Junction","county:353 Nolan",274,174,588,9
+"Coleman Junction","county:399 Runnels",162,159,597,0
+"Coleman Junction","county:413 Schleicher",80,267,924,154
+"Coleman Junction","county:415 Scurry",1102,25,212,-2
+"Coleman Junction","county:417 Shackelford",150,19,69,7
+"Coleman Junction","county:431 Sterling",131,75,1113,7
+"Coleman Junction","county:433 Stonewall",343,193,1216,30
+"Coleman Junction","county:441 Taylor",205,76,460,-14
+"Coleman Junction","county:447 Throckmorton",61,60,577,14
+"Coleman Junction","county:451 Tom Green",103,308,902,-17
+"Coleman Junction","county:485 Wichita",189,38,357,-2
+"Coleman Junction","county:487 Wilbarger",341,53,584,-5
+"Coleman Junction","state",5244,71,650,3
+"Connell","basin:Central Basin Platform",106,390,2594,-96
+"Connell","basin:Val Verde Basin",12,195,952,-73
+"Connell","county:003 Andrews",19,537,4640,-296
+"Connell","county:103 Crane",34,622,2555,-225
+"Connell","county:135 Ector",31,341,3728,-52
+"Connell","county:181 Grayson",45,403,1406,-73
+"Connell","county:371 Pecos",27,489,1240,64
+"Connell","state",195,437,2338,-25
+"Cook Mountain","county:013 Atascosa",20,328,515,-320
+"Cook Mountain","county:015 Austin",17,184,1088,-147
+"Cook Mountain","county:025 Bee",54,90,402,61
+"Cook Mountain","county:089 Colorado",26,302,922,-94
+"Cook Mountain","county:123 DeWitt",144,122,856,-24
+"Cook Mountain","county:131 Duval",80,63,388,28
+"Cook Mountain","county:157 Fort Bend",84,197,1311,25
+"Cook Mountain","county:175 Goliad",149,85,244,-12
+"Cook Mountain","county:185 Grimes",14,619,1664,-34
+"Cook Mountain","county:199 Hardin",30,264,914,18
+"Cook Mountain","county:201 Harris",48,234,885,7
+"Cook Mountain","county:239 Jackson",12,861,2079,97
+"Cook Mountain","county:247 Jim Hogg",68,129,1252,36
+"Cook Mountain","county:249 Jim Wells",11,178,1010,43
+"Cook Mountain","county:255 Karnes",50,176,789,166
+"Cook Mountain","county:285 Lavaca",15,329,1977,-11
+"Cook Mountain","county:291 Liberty",82,1281,4107,203
+"Cook Mountain","county:297 Live Oak",659,306,2674,49
+"Cook Mountain","county:311 McMullen",51,35,139,29
+"Cook Mountain","county:339 Montgomery",11,75,176,-60
+"Cook Mountain","county:373 Polk",18,656,1487,652
+"Cook Mountain","county:427 Starr",56,479,2445,55
+"Cook Mountain","county:473 Waller",15,113,330,17
+"Cook Mountain","county:479 Webb",270,92,1220,12
+"Cook Mountain","county:481 Wharton",128,436,1359,68
+"Cook Mountain","county:505 Zapata",77,289,1791,-27
+"Cook Mountain","state",2228,203,1586,16
+"Cotton Valley Group","county:001 Anderson",18,279,1977,-159
+"Cotton Valley Group","county:005 Angelina",37,167,758,38
+"Cotton Valley Group","county:037 Bowie",12,44,1517,29
+"Cotton Valley Group","county:067 Cass",179,149,841,-12
+"Cotton Valley Group","county:073 Cherokee",59,219,745,74
+"Cotton Valley Group","county:159 Franklin",32,136,1656,75
+"Cotton Valley Group","county:161 Freestone",1535,169,712,3
+"Cotton Valley Group","county:183 Gregg",432,122,945,20
+"Cotton Valley Group","county:203 Harrison",2020,109,505,5
+"Cotton Valley Group","county:213 Henderson",107,152,844,-47
+"Cotton Valley Group","county:289 Leon",144,152,1009,20
+"Cotton Valley Group","county:293 Limestone",688,87,551,15
+"Cotton Valley Group","county:315 Marion",74,203,2627,-11
+"Cotton Valley Group","county:343 Morris",14,237,249,-86
+"Cotton Valley Group","county:347 Nacogdoches",201,132,707,17
+"Cotton Valley Group","county:349 Navarro",19,329,1799,42
+"Cotton Valley Group","county:365 Panola",4461,99,457,-2
+"Cotton Valley Group","county:379 Rains",11,482,2022,279
+"Cotton Valley Group","county:387 Red River",78,51,193,-26
+"Cotton Valley Group","county:395 Robertson",407,193,924,39
+"Cotton Valley Group","county:401 Rusk",1392,128,498,1
+"Cotton Valley Group","county:403 Sabine",11,76,877,-24
+"Cotton Valley Group","county:405 San Augustine",81,72,583,9
+"Cotton Valley Group","county:419 Shelby",246,136,785,-11
+"Cotton Valley Group","county:423 Smith",275,224,901,-8
+"Cotton Valley Group","county:459 Upshur",281,300,1068,4
+"Cotton Valley Group","county:467 Van Zandt",16,161,790,-54
+"Cotton Valley Group","county:499 Wood",14,926,3408,192
+"Cotton Valley Group","state",12851,120,647,3
+"Council Grove Group","county:195 Hansford",144,85,456,8
+"Council Grove Group","county:211 Hemphill",32,86,1214,27
+"Council Grove Group","county:233 Hutchinson",21,143,438,98
+"Council Grove Group","county:295 Lipscomb",33,66,834,-9
+"Council Grove Group","county:357 Ochiltree",190,218,1252,-19
+"Council Grove Group","county:393 Roberts",103,158,784,-19
+"Council Grove Group","county:421 Sherman",76,70,365,-8
+"Council Grove Group","state",607,132,826,3
+"Cretaceous","basin:Central Basin Platform",35,53,118,9
+"Cretaceous","basin:Midland Basin",179,32,168,4
+"Cretaceous","basin:Ozona Arch",12,110,304,-66
+"Cretaceous","basin:Val Verde Basin",342,62,384,6
+"Cretaceous","county:097 Cooke",30,763,1448,153
+"Cretaceous","county:105 Crockett",93,106,629,15
+"Cretaceous","county:137 Edwards",49,72,911,9
+"Cretaceous","county:173 Glasscock",15,61,471,-18
+"Cretaceous","county:221 Hood",18,105,505,-33
+"Cretaceous","county:371 Pecos",48,69,1274,9
+"Cretaceous","county:383 Reagan",78,49,126,24
+"Cretaceous","county:435 Sutton",128,52,159,-2
+"Cretaceous","county:443 Terrell",79,41,268,-1
+"Cretaceous","county:457 Tyler",18,93,250,10
+"Cretaceous","county:461 Upton",77,16,168,-1
+"Cretaceous","county:479 Webb",166,118,510,-47
+"Cretaceous","county:505 Zapata",141,157,509,-2
+"Cretaceous","state",990,81,509,-1
+"Dean","basin:Central Basin Platform",98,192,784,-50
+"Dean","basin:Delaware Basin",39,146,925,-48
+"Dean","basin:Midland Basin",29365,31,171,0
+"Dean","basin:Ozona Arch",1236,33,219,-1
+"Dean","basin:Val Verde Basin",295,67,499,9
+"Dean","county:003 Andrews",1019,54,239,-2
+"Dean","county:033 Borden",463,44,236,-5
+"Dean","county:105 Crockett",817,40,334,0
+"Dean","county:115 Dawson",577,33,165,-2
+"Dean","county:135 Ector",567,34,126,-1
+"Dean","county:165 Gaines",93,147,574,-2
+"Dean","county:169 Garza",47,33,163,-6
+"Dean","county:173 Glasscock",2555,30,169,-1
+"Dean","county:219 Hockley",10,205,1455,-26
+"Dean","county:227 Howard",3110,50,273,2
+"Dean","county:235 Irion",1468,33,234,1
+"Dean","county:317 Martin",7375,32,164,1
+"Dean","county:329 Midland",4346,30,150,-1
+"Dean","county:335 Mitchell",34,45,123,-15
+"Dean","county:383 Reagan",4595,19,99,0
+"Dean","county:389 Reeves",25,74,389,-44
+"Dean","county:413 Schleicher",57,48,317,-26
+"Dean","county:431 Sterling",423,73,286,-21
+"Dean","county:445 Terry",69,113,276,-26
+"Dean","county:451 Tom Green",263,55,229,-17
+"Dean","county:461 Upton",3525,35,167,0
+"Dean","county:501 Yoakum",10,68,141,-50
+"Dean","state",31512,32,182,0
+"Del Rio","county:013 Atascosa",36,123,1429,-104
+"Del Rio","county:041 Brazos",67,30,145,15
+"Del Rio","county:051 Burleson",54,23,85,2
+"Del Rio","county:055 Caldwell",176,43,328,23
+"Del Rio","county:127 Dimmit",39,92,580,8
+"Del Rio","county:149 Fayette",36,40,158,9
+"Del Rio","county:163 Frio",46,25,188,3
+"Del Rio","county:177 Gonzales",35,64,376,5
+"Del Rio","county:187 Guadalupe",73,76,150,-61
+"Del Rio","county:255 Karnes",16,231,650,2
+"Del Rio","county:283 La Salle",17,94,1105,13
+"Del Rio","county:287 Lee",25,39,597,13
+"Del Rio","county:289 Leon",19,63,330,-7
+"Del Rio","county:313 Madison",34,53,189,53
+"Del Rio","county:323 Maverick",293,65,363,-3
+"Del Rio","county:395 Robertson",18,66,193,32
+"Del Rio","county:479 Webb",14,41,288,-30
+"Del Rio","county:493 Wilson",43,58,310,-37
+"Del Rio","county:507 Zavala",17,125,543,-71
+"Del Rio","state",1101,60,362,2
+"Delaware Mountain Group","basin:Central Basin Platform",37,335,1841,295
+"Delaware Mountain Group","basin:Delaware Basin",12507,48,761,0
+"Delaware Mountain Group","county:109 Culberson",1296,65,592,3
+"Delaware Mountain Group","county:301 Loving",4161,46,692,2
+"Delaware Mountain Group","county:371 Pecos",479,90,869,-8
+"Delaware Mountain Group","county:389 Reeves",4685,41,919,0
+"Delaware Mountain Group","county:475 Ward",1508,48,486,-12
+"Delaware Mountain Group","county:495 Winkler",474,86,1073,3
+"Delaware Mountain Group","state",12607,48,771,0
+"Devonian","basin:Central Basin Platform",2569,128,673,9
+"Devonian","basin:Delaware Basin",291,568,2471,155
+"Devonian","basin:Midland Basin",1811,78,398,7
+"Devonian","basin:Ozona Arch",105,108,1045,-10
+"Devonian","basin:Val Verde Basin",310,186,759,-15
+"Devonian","county:003 Andrews",912,117,569,-12
+"Devonian","county:079 Cochran",17,282,1379,-130
+"Devonian","county:103 Crane",707,100,451,10
+"Devonian","county:105 Crockett",401,137,497,17
+"Devonian","county:109 Culberson",12,1017,3162,264
+"Devonian","county:115 Dawson",21,92,429,-17
+"Devonian","county:135 Ector",395,118,825,10
+"Devonian","county:165 Gaines",209,93,818,36
+"Devonian","county:173 Glasscock",287,30,149,-4
+"Devonian","county:227 Howard",30,29,80,-8
+"Devonian","county:301 Loving",12,320,724,-113
+"Devonian","county:317 Martin",187,90,250,2
+"Devonian","county:329 Midland",476,77,306,-1
+"Devonian","county:371 Pecos",303,381,1819,-15
+"Devonian","county:383 Reagan",96,55,459,-6
+"Devonian","county:389 Reeves",106,587,2618,95
+"Devonian","county:443 Terrell",99,231,1297,89
+"Devonian","county:461 Upton",594,143,725,35
+"Devonian","county:465 Val Verde",16,609,1075,-448
+"Devonian","county:475 Ward",170,279,1525,61
+"Devonian","county:495 Winkler",276,151,1244,66
+"Devonian","county:501 Yoakum",128,107,743,8
+"Devonian","state",5478,117,728,8
+"Dewey Lake","basin:Central Basin Platform",46,66,515,-27
+"Dewey Lake","basin:Delaware Basin",10,280,4422,-280
+"Dewey Lake","basin:Midland Basin",29,114,801,24
+"Dewey Lake","county:135 Ector",36,54,515,-26
+"Dewey Lake","county:329 Midland",16,114,812,51
+"Dewey Lake","county:501 Yoakum",18,36,166,-127
+"Dewey Lake","state",108,102,521,-21
+"Douglas Group","county:195 Hansford",295,38,138,0
+"Douglas Group","county:211 Hemphill",1337,37,195,0
+"Douglas Group","county:233 Hutchinson",64,94,632,-47
+"Douglas Group","county:295 Lipscomb",1079,33,125,1
+"Douglas Group","county:357 Ochiltree",833,35,175,3
+"Douglas Group","county:393 Roberts",662,51,221,2
+"Douglas Group","county:421 Sherman",72,30,101,2
+"Douglas Group","county:483 Wheeler",375,42,360,1
+"Douglas Group","state",4733,38,195,1
+"Drinkard","basin:Central Basin Platform",30,56,206,-49
+"Drinkard","county:165 Gaines",28,50,177,-49
+"Drinkard","state",30,56,206,-49
+"Eagle Ford","county:001 Anderson",34,63,363,-50
+"Eagle Ford","county:013 Atascosa",1034,87,1077,13
+"Eagle Ford","county:021 Bastrop",30,152,520,36
+"Eagle Ford","county:025 Bee",63,158,429,-10
+"Eagle Ford","county:041 Brazos",383,31,229,-4
+"Eagle Ford","county:051 Burleson",742,27,146,0
+"Eagle Ford","county:055 Caldwell",400,49,238,11
+"Eagle Ford","county:073 Cherokee",44,23,339,-17
+"Eagle Ford","county:123 DeWitt",2852,130,1491,-4
+"Eagle Ford","county:127 Dimmit",3881,56,1173,0
+"Eagle Ford","county:145 Falls",12,26,113,3
+"Eagle Ford","county:149 Fayette",524,35,170,-4
+"Eagle Ford","county:159 Franklin",48,21,518,7
+"Eagle Ford","county:161 Freestone",18,106,1252,-27
+"Eagle Ford","county:163 Frio",716,69,348,-5
+"Eagle Ford","county:177 Gonzales",2390,97,837,3
+"Eagle Ford","county:185 Grimes",25,303,926,-33
+"Eagle Ford","county:187 Guadalupe",123,26,293,4
+"Eagle Ford","county:225 Houston",14,207,530,-51
+"Eagle Ford","county:255 Karnes",5113,113,980,6
+"Eagle Ford","county:283 La Salle",4182,68,910,2
+"Eagle Ford","county:285 Lavaca",524,85,473,-4
+"Eagle Ford","county:287 Lee",456,19,86,-4
+"Eagle Ford","county:289 Leon",51,73,247,28
+"Eagle Ford","county:297 Live Oak",1166,77,423,-4
+"Eagle Ford","county:311 McMullen",2302,70,518,3
+"Eagle Ford","county:313 Madison",219,226,661,7
+"Eagle Ford","county:323 Maverick",312,126,432,8
+"Eagle Ford","county:331 Milam",22,44,476,-19
+"Eagle Ford","county:347 Nacogdoches",14,66,300,-46
+"Eagle Ford","county:349 Navarro",11,315,747,315
+"Eagle Ford","county:395 Robertson",131,34,185,5
+"Eagle Ford","county:419 Shelby",13,87,168,-3
+"Eagle Ford","county:449 Titus",51,371,556,13
+"Eagle Ford","county:471 Walker",12,280,503,36
+"Eagle Ford","county:477 Washington",75,65,400,23
+"Eagle Ford","county:479 Webb",2326,48,347,-1
+"Eagle Ford","county:493 Wilson",442,56,331,11
+"Eagle Ford","county:499 Wood",174,157,644,64
+"Eagle Ford","county:507 Zavala",484,67,271,-10
+"Eagle Ford","state",31471,74,710,1
+"Edwards","county:013 Atascosa",125,130,603,-4
+"Edwards","county:025 Bee",90,178,389,-63
+"Edwards","county:041 Brazos",22,265,4607,-23
+"Edwards","county:051 Burleson",131,50,1113,5
+"Edwards","county:055 Caldwell",256,69,227,32
+"Edwards","county:123 DeWitt",68,88,301,57
+"Edwards","county:127 Dimmit",44,225,979,-10
+"Edwards","county:149 Fayette",53,72,313,0
+"Edwards","county:163 Frio",36,57,470,24
+"Edwards","county:177 Gonzales",39,409,2395,54
+"Edwards","county:187 Guadalupe",212,37,272,-16
+"Edwards","county:225 Houston",166,75,290,-5
+"Edwards","county:255 Karnes",147,113,967,15
+"Edwards","county:283 La Salle",75,141,913,11
+"Edwards","county:285 Lavaca",72,145,534,38
+"Edwards","county:289 Leon",109,38,316,11
+"Edwards","county:297 Live Oak",34,142,962,89
+"Edwards","county:311 McMullen",31,267,996,-15
+"Edwards","county:313 Madison",107,39,221,-2
+"Edwards","county:323 Maverick",138,74,366,6
+"Edwards","county:331 Milam",30,842,2360,-19
+"Edwards","county:347 Nacogdoches",21,176,779,-73
+"Edwards","county:395 Robertson",48,43,376,2
+"Edwards","county:471 Walker",11,184,609,-80
+"Edwards","county:477 Washington",12,182,649,98
+"Edwards","county:479 Webb",83,144,564,8
+"Edwards","county:493 Wilson",12,381,3101,-74
+"Edwards","state",2239,86,571,5
+"Ellenburger","basin:Central Basin Platform",1065,215,1338,10
+"Ellenburger","basin:Delaware Basin",100,675,4133,184
+"Ellenburger","basin:Midland Basin",1084,84,425,-8
+"Ellenburger","basin:Ozona Arch",223,203,2302,4
+"Ellenburger","basin:Val Verde Basin",381,193,935,13
+"Ellenburger","county:003 Andrews",336,170,1413,-15
+"Ellenburger","county:009 Archer",103,84,271,14
+"Ellenburger","county:023 Baylor",11,134,321,-75
+"Ellenburger","county:033 Borden",150,31,121,-8
+"Ellenburger","county:049 Brown",150,71,291,-25
+"Ellenburger","county:059 Callahan",259,25,87,-5
+"Ellenburger","county:077 Clay",145,63,340,-2
+"Ellenburger","county:081 Coke",89,25,423,3
+"Ellenburger","county:083 Coleman",170,31,152,-5
+"Ellenburger","county:093 Comanche",26,140,293,-59
+"Ellenburger","county:095 Concho",56,31,111,-4
+"Ellenburger","county:097 Cooke",165,191,723,-7
+"Ellenburger","county:103 Crane",271,96,867,6
+"Ellenburger","county:105 Crockett",324,207,1302,-14
+"Ellenburger","county:115 Dawson",10,235,542,81
+"Ellenburger","county:121 Denton",12,444,910,284
+"Ellenburger","county:133 Eastland",177,58,163,-4
+"Ellenburger","county:135 Ector",261,310,1229,34
+"Ellenburger","county:137 Edwards",122,251,1093,101
+"Ellenburger","county:143 Erath",64,103,307,-15
+"Ellenburger","county:151 Fisher",121,56,233,-5
+"Ellenburger","county:169 Garza",256,44,133,-7
+"Ellenburger","county:173 Glasscock",95,45,166,-4
+"Ellenburger","county:179 Gray",10,97,606,-14
+"Ellenburger","county:181 Grayson",38,305,1431,184
+"Ellenburger","county:197 Hardeman",43,303,1301,128
+"Ellenburger","county:207 Haskell",12,59,178,1
+"Ellenburger","county:217 Hill",12,72,325,30
+"Ellenburger","county:219 Hockley",11,96,596,7
+"Ellenburger","county:221 Hood",33,119,288,21
+"Ellenburger","county:227 Howard",72,54,186,-6
+"Ellenburger","county:233 Hutchinson",30,453,802,31
+"Ellenburger","county:235 Irion",73,59,318,-5
+"Ellenburger","county:237 Jack",332,48,150,8
+"Ellenburger","county:251 Johnson",117,107,365,14
+"Ellenburger","county:253 Jones",71,51,176,16
+"Ellenburger","county:263 Kent",41,50,176,0
+"Ellenburger","county:305 Lynn",14,51,252,-15
+"Ellenburger","county:317 Martin",67,115,374,-17
+"Ellenburger","county:327 Menard",26,69,227,-36
+"Ellenburger","county:329 Midland",105,143,427,-25
+"Ellenburger","county:335 Mitchell",106,32,76,-8
+"Ellenburger","county:337 Montague",110,293,3011,-14
+"Ellenburger","county:341 Moore",11,458,2393,-172
+"Ellenburger","county:353 Nolan",382,30,176,-1
+"Ellenburger","county:357 Ochiltree",18,155,393,67
+"Ellenburger","county:363 Palo Pinto",181,56,277,-6
+"Ellenburger","county:367 Parker",92,68,222,2
+"Ellenburger","county:371 Pecos",203,343,1630,28
+"Ellenburger","county:375 Potter",10,399,7145,399
+"Ellenburger","county:383 Reagan",129,274,2661,-29
+"Ellenburger","county:389 Reeves",26,320,5546,-93
+"Ellenburger","county:399 Runnels",172,21,110,-4
+"Ellenburger","county:413 Schleicher",126,91,298,-45
+"Ellenburger","county:415 Scurry",82,44,197,-7
+"Ellenburger","county:417 Shackelford",166,29,100,-1
+"Ellenburger","county:429 Stephens",152,61,201,-12
+"Ellenburger","county:431 Sterling",58,40,175,3
+"Ellenburger","county:433 Stonewall",62,93,385,16
+"Ellenburger","county:435 Sutton",67,111,834,-29
+"Ellenburger","county:439 Tarrant",52,124,1418,10
+"Ellenburger","county:441 Taylor",83,43,128,-9
+"Ellenburger","county:443 Terrell",51,213,1256,63
+"Ellenburger","county:447 Throckmorton",18,163,399,-40
+"Ellenburger","county:451 Tom Green",49,66,768,-1
+"Ellenburger","county:461 Upton",152,271,940,68
+"Ellenburger","county:465 Val Verde",24,335,890,-4
+"Ellenburger","county:475 Ward",48,511,2793,176
+"Ellenburger","county:483 Wheeler",10,2784,13477,-2408
+"Ellenburger","county:485 Wichita",79,198,555,7
+"Ellenburger","county:487 Wilbarger",149,159,2338,14
+"Ellenburger","county:495 Winkler",152,153,1010,31
+"Ellenburger","county:497 Wise",79,116,628,17
+"Ellenburger","county:503 Young",13,116,218,-9
+"Ellenburger","state",7672,80,690,-1
+"Eocene","county:215 Hidalgo",10,751,5066,-157
+"Eocene","county:245 Jefferson",29,231,1064,32
+"Eocene","county:373 Polk",16,1867,2607,-1826
+"Eocene","county:391 Refugio",174,229,607,1
+"Eocene","state",247,299,1867,0
+"Escondido","county:013 Atascosa",818,255,4734,6
+"Escondido","county:029 Bexar",351,110,409,-46
+"Escondido","county:127 Dimmit",3377,84,1122,-1
+"Escondido","county:163 Frio",581,202,1037,-17
+"Escondido","county:255 Karnes",23,1631,8165,33
+"Escondido","county:283 La Salle",2851,205,3103,-9
+"Escondido","county:297 Live Oak",20,3796,6328,3796
+"Escondido","county:311 McMullen",1246,237,1782,-30
+"Escondido","county:323 Maverick",103,196,889,-29
+"Escondido","county:325 Medina",414,121,840,64
+"Escondido","county:479 Webb",3789,98,766,0
+"Escondido","county:493 Wilson",42,34,326,-15
+"Escondido","county:507 Zavala",542,71,345,8
+"Escondido","state",14171,127,1594,-3
+"Ferry Lake","county:161 Freestone",15,87,924,74
+"Ferry Lake","county:203 Harrison",119,44,293,11
+"Ferry Lake","county:365 Panola",18,78,1219,55
+"Ferry Lake","county:401 Rusk",29,87,1181,3
+"Ferry Lake","state",227,70,381,12
+"First Bone Spring","basin:Delaware Basin",2377,130,1576,7
+"First Bone Spring","county:109 Culberson",261,47,1129,12
+"First Bone Spring","county:301 Loving",670,116,3032,25
+"First Bone Spring","county:371 Pecos",51,480,3112,-57
+"First Bone Spring","county:389 Reeves",1010,127,1418,-6
+"First Bone Spring","county:475 Ward",340,293,1051,-42
+"First Bone Spring","county:495 Winkler",50,218,924,17
+"First Bone Spring","state",2382,129,1572,7
+"Fleming","county:201 Harris",43,208,673,79
+"Fleming","state",71,212,2028,64
+"Forestburg","county:097 Cooke",159,198,550,-4
+"Forestburg","county:121 Denton",1158,63,412,0
+"Forestburg","county:237 Jack",48,66,198,-10
+"Forestburg","county:251 Johnson",16,255,899,-249
+"Forestburg","county:337 Montague",336,129,555,-22
+"Forestburg","county:367 Parker",74,88,312,-6
+"Forestburg","county:439 Tarrant",271,40,240,5
+"Forestburg","county:497 Wise",1239,45,190,-1
+"Forestburg","state",3307,58,328,-1
+"Fredericksburg Group","county:203 Harrison",120,30,126,4
+"Fredericksburg Group","county:347 Nacogdoches",31,41,202,-4
+"Fredericksburg Group","county:365 Panola",636,88,479,5
+"Fredericksburg Group","county:405 San Augustine",43,161,343,49
+"Fredericksburg Group","county:419 Shelby",236,36,621,-3
+"Fredericksburg Group","state",1104,62,449,2
+"Frio","county:007 Aransas",40,295,1178,56
+"Frio","county:015 Austin",35,62,463,17
+"Frio","county:025 Bee",308,473,1625,25
+"Frio","county:039 Brazoria",455,368,2185,-7
+"Frio","county:047 Brooks",151,1242,3826,-3
+"Frio","county:057 Calhoun",151,218,1766,16
+"Frio","county:071 Chambers",316,198,1018,-59
+"Frio","county:089 Colorado",316,264,1024,4
+"Frio","county:123 DeWitt",1151,400,2640,-10
+"Frio","county:131 Duval",179,470,2137,-42
+"Frio","county:157 Fort Bend",631,666,6647,388
+"Frio","county:167 Galveston",122,263,2232,22
+"Frio","county:175 Goliad",677,276,1043,-20
+"Frio","county:199 Hardin",208,987,3544,-216
+"Frio","county:201 Harris",319,273,4828,23
+"Frio","county:215 Hidalgo",377,461,3545,66
+"Frio","county:239 Jackson",1051,57,641,-4
+"Frio","county:241 Jasper",55,549,2039,-27
+"Frio","county:245 Jefferson",251,207,1638,22
+"Frio","county:247 Jim Hogg",24,1066,1928,-1069
+"Frio","county:249 Jim Wells",159,605,2953,86
+"Frio","county:255 Karnes",1615,552,2710,3
+"Frio","county:261 Kenedy",66,1391,8300,639
+"Frio","county:273 Kleberg",53,898,2813,-25
+"Frio","county:285 Lavaca",658,326,1420,-16
+"Frio","county:291 Liberty",340,718,4118,127
+"Frio","county:297 Live Oak",202,659,2374,-42
+"Frio","county:311 McMullen",623,56,1173,-8
+"Frio","county:313 Madison",41,2024,4754,-50
+"Frio","county:321 Matagorda",390,188,1496,11
+"Frio","county:339 Montgomery",69,183,1111,49
+"Frio","county:351 Newton",86,198,1360,22
+"Frio","county:355 Nueces",385,484,3362,-8
+"Frio","county:361 Orange",123,135,1211,-3
+"Frio","county:373 Polk",92,484,1202,22
+"Frio","county:391 Refugio",993,266,1523,9
+"Frio","county:407 San Jacinto",16,196,581,-30
+"Frio","county:409 San Patricio",265,295,1856,-33
+"Frio","county:427 Starr",291,411,2224,4
+"Frio","county:457 Tyler",82,532,1977,45
+"Frio","county:469 Victoria",763,394,1452,16
+"Frio","county:473 Waller",168,564,1440,-149
+"Frio","county:479 Webb",16,754,2142,-217
+"Frio","county:481 Wharton",980,188,1120,5
+"Frio","county:489 Willacy",56,223,2773,4
+"Frio","state",15377,306,2176,3
+"Fusselman","basin:Central Basin Platform",563,272,1413,23
+"Fusselman","basin:Delaware Basin",148,564,2089,120
+"Fusselman","basin:Midland Basin",1620,62,351,-3
+"Fusselman","basin:Ozona Arch",62,227,1737,-1
+"Fusselman","basin:Val Verde Basin",62,279,898,-15
+"Fusselman","county:003 Andrews",275,135,1410,12
+"Fusselman","county:033 Borden",38,69,347,-23
+"Fusselman","county:079 Cochran",15,117,1252,1
+"Fusselman","county:103 Crane",69,329,1659,120
+"Fusselman","county:105 Crockett",73,281,1631,5
+"Fusselman","county:115 Dawson",55,94,276,-4
+"Fusselman","county:135 Ector",149,485,1429,-64
+"Fusselman","county:173 Glasscock",707,46,146,-8
+"Fusselman","county:219 Hockley",14,43,165,-23
+"Fusselman","county:227 Howard",226,32,118,-1
+"Fusselman","county:235 Irion",42,149,561,-6
+"Fusselman","county:301 Loving",17,344,828,149
+"Fusselman","county:305 Lynn",17,67,218,-4
+"Fusselman","county:317 Martin",125,70,350,7
+"Fusselman","county:329 Midland",132,103,376,18
+"Fusselman","county:371 Pecos",91,309,1502,-4
+"Fusselman","county:383 Reagan",117,180,1737,-27
+"Fusselman","county:389 Reeves",38,778,3045,-163
+"Fusselman","county:431 Sterling",60,23,63,-4
+"Fusselman","county:443 Terrell",19,225,898,-20
+"Fusselman","county:445 Terry",38,67,515,22
+"Fusselman","county:461 Upton",251,142,597,-4
+"Fusselman","county:475 Ward",74,539,1877,20
+"Fusselman","county:495 Winkler",132,165,952,57
+"Fusselman","state",2796,87,792,-1
+"Georgetown","county:013 Atascosa",94,117,650,5
+"Georgetown","county:021 Bastrop",13,143,476,35
+"Georgetown","county:041 Brazos",384,32,198,2
+"Georgetown","county:051 Burleson",192,24,142,-8
+"Georgetown","county:055 Caldwell",159,45,304,11
+"Georgetown","county:127 Dimmit",82,149,946,-23
+"Georgetown","county:145 Falls",10,95,517,66
+"Georgetown","county:149 Fayette",91,44,119,1
+"Georgetown","county:161 Freestone",39,140,811,36
+"Georgetown","county:163 Frio",70,21,1042,2
+"Georgetown","county:177 Gonzales",35,89,347,-15
+"Georgetown","county:185 Grimes",52,84,351,36
+"Georgetown","county:187 Guadalupe",94,89,180,-45
+"Georgetown","county:225 Houston",129,49,263,4
+"Georgetown","county:255 Karnes",23,49,492,0
+"Georgetown","county:283 La Salle",11,137,462,62
+"Georgetown","county:287 Lee",101,25,98,5
+"Georgetown","county:289 Leon",151,31,234,-9
+"Georgetown","county:293 Limestone",21,50,359,18
+"Georgetown","county:313 Madison",225,40,167,-3
+"Georgetown","county:323 Maverick",347,76,379,-5
+"Georgetown","county:331 Milam",21,128,494,24
+"Georgetown","county:395 Robertson",149,31,309,5
+"Georgetown","county:401 Rusk",36,43,201,-28
+"Georgetown","county:423 Smith",34,115,525,76
+"Georgetown","county:455 Trinity",12,91,227,43
+"Georgetown","county:459 Upshur",14,74,634,-68
+"Georgetown","county:471 Walker",14,126,722,-56
+"Georgetown","county:477 Washington",50,104,357,6
+"Georgetown","county:493 Wilson",40,92,528,-63
+"Georgetown","county:499 Wood",18,367,3856,-12
+"Georgetown","county:507 Zavala",32,64,392,-14
+"Georgetown","state",2812,51,356,0
+"Glen Rose","basin:Val Verde Basin",66,9,154,7
+"Glen Rose","county:001 Anderson",44,467,1259,-123
+"Glen Rose","county:005 Angelina",158,75,366,-26
+"Glen Rose","county:067 Cass",18,310,1064,-184
+"Glen Rose","county:073 Cherokee",129,63,784,8
+"Glen Rose","county:127 Dimmit",36,210,1406,17
+"Glen Rose","county:137 Edwards",61,8,52,8
+"Glen Rose","county:149 Fayette",13,194,544,34
+"Glen Rose","county:161 Freestone",207,51,270,1
+"Glen Rose","county:183 Gregg",95,58,1211,-4
+"Glen Rose","county:203 Harrison",834,32,1288,1
+"Glen Rose","county:213 Henderson",56,130,489,-20
+"Glen Rose","county:225 Houston",163,84,492,1
+"Glen Rose","county:289 Leon",393,52,272,9
+"Glen Rose","county:293 Limestone",172,52,343,-5
+"Glen Rose","county:313 Madison",83,48,197,-2
+"Glen Rose","county:315 Marion",67,80,622,-8
+"Glen Rose","county:323 Maverick",165,94,423,15
+"Glen Rose","county:347 Nacogdoches",428,43,496,3
+"Glen Rose","county:349 Navarro",27,342,795,-1
+"Glen Rose","county:365 Panola",1982,28,330,0
+"Glen Rose","county:395 Robertson",133,38,226,-1
+"Glen Rose","county:401 Rusk",292,23,214,-2
+"Glen Rose","county:405 San Augustine",104,31,99,-10
+"Glen Rose","county:419 Shelby",247,37,433,-11
+"Glen Rose","county:423 Smith",133,52,801,0
+"Glen Rose","county:459 Upshur",41,118,668,37
+"Glen Rose","county:467 Van Zandt",32,174,659,12
+"Glen Rose","county:471 Walker",12,85,319,19
+"Glen Rose","county:499 Wood",55,212,2791,87
+"Glen Rose","state",6270,43,486,0
+"Glorieta","basin:Central Basin Platform",8009,55,264,1
+"Glorieta","basin:Delaware Basin",255,261,2713,30
+"Glorieta","basin:Midland Basin",12387,264,1949,1
+"Glorieta","basin:Ozona Arch",14,92,290,25
+"Glorieta","county:003 Andrews",2418,75,496,0
+"Glorieta","county:033 Borden",85,204,833,13
+"Glorieta","county:065 Carson",33,111,339,-51
+"Glorieta","county:079 Cochran",10,29,112,-12
+"Glorieta","county:103 Crane",819,67,337,-2
+"Glorieta","county:105 Crockett",43,110,581,5
+"Glorieta","county:107 Crosby",831,27,146,-4
+"Glorieta","county:115 Dawson",67,309,2453,27
+"Glorieta","county:135 Ector",2718,64,335,1
+"Glorieta","county:165 Gaines",2435,46,267,7
+"Glorieta","county:169 Garza",894,63,289,-3
+"Glorieta","county:173 Glasscock",1927,437,2183,0
+"Glorieta","county:189 Hale",21,21,64,11
+"Glorieta","county:219 Hockley",506,37,124,11
+"Glorieta","county:227 Howard",3969,199,1762,-3
+"Glorieta","county:233 Hutchinson",75,187,408,56
+"Glorieta","county:235 Irion",171,25,218,-3
+"Glorieta","county:263 Kent",39,69,395,9
+"Glorieta","county:279 Lamb",38,92,300,79
+"Glorieta","county:303 Lubbock",296,36,301,0
+"Glorieta","county:305 Lynn",50,43,132,-22
+"Glorieta","county:317 Martin",756,184,1697,-17
+"Glorieta","county:329 Midland",4797,309,2035,-3
+"Glorieta","county:335 Mitchell",653,36,209,-5
+"Glorieta","county:341 Moore",171,46,404,-3
+"Glorieta","county:359 Oldham",21,314,1271,-27
+"Glorieta","county:371 Pecos",368,90,788,7
+"Glorieta","county:375 Potter",55,64,356,14
+"Glorieta","county:383 Reagan",59,60,9782,8
+"Glorieta","county:415 Scurry",1842,25,165,2
+"Glorieta","county:421 Sherman",167,20,163,0
+"Glorieta","county:431 Sterling",115,127,579,15
+"Glorieta","county:445 Terry",565,36,180,19
+"Glorieta","county:461 Upton",135,223,1482,54
+"Glorieta","county:475 Ward",504,75,523,0
+"Glorieta","county:483 Wheeler",24,293,3712,121
+"Glorieta","county:495 Winkler",735,50,233,5
+"Glorieta","county:501 Yoakum",823,42,204,2
+"Glorieta","state",29253,84,1043,1
+"Goliad","county:355 Nueces",22,167,481,129
+"Goliad","state",35,207,1095,106
+"Goodland","county:073 Cherokee",12,86,698,-8
+"Goodland","county:097 Cooke",42,8,80,1
+"Goodland","county:159 Franklin",81,15,107,-13
+"Goodland","county:161 Freestone",30,125,377,2
+"Goodland","county:181 Grayson",11,9,80,-4
+"Goodland","county:183 Gregg",53,392,1064,19
+"Goodland","county:203 Harrison",573,56,344,5
+"Goodland","county:213 Henderson",24,113,698,-3
+"Goodland","county:223 Hopkins",22,400,818,-13
+"Goodland","county:289 Leon",20,104,730,-7
+"Goodland","county:293 Limestone",13,121,323,-30
+"Goodland","county:315 Marion",21,125,437,-43
+"Goodland","county:347 Nacogdoches",24,117,337,38
+"Goodland","county:365 Panola",182,47,248,-1
+"Goodland","county:387 Red River",12,50,838,-50
+"Goodland","county:401 Rusk",58,62,145,27
+"Goodland","county:423 Smith",143,223,1726,-33
+"Goodland","county:449 Titus",64,50,317,32
+"Goodland","county:459 Upshur",15,186,2040,11
+"Goodland","county:499 Wood",43,92,572,1
+"Goodland","state",1506,61,511,1
+"Grayburg","basin:Central Basin Platform",15244,55,250,-2
+"Grayburg","basin:Delaware Basin",106,561,3016,12
+"Grayburg","basin:Midland Basin",25364,183,1160,-3
+"Grayburg","basin:Ozona Arch",1644,54,457,-5
+"Grayburg","county:003 Andrews",6515,65,323,2
+"Grayburg","county:033 Borden",51,72,292,-51
+"Grayburg","county:079 Cochran",175,14,87,-3
+"Grayburg","county:103 Crane",2410,53,262,-1
+"Grayburg","county:105 Crockett",676,45,239,-1
+"Grayburg","county:107 Crosby",37,11,29,-11
+"Grayburg","county:115 Dawson",96,121,721,9
+"Grayburg","county:135 Ector",5042,70,345,-8
+"Grayburg","county:165 Gaines",1258,48,224,0
+"Grayburg","county:169 Garza",47,53,145,-1
+"Grayburg","county:173 Glasscock",2532,170,845,4
+"Grayburg","county:219 Hockley",466,18,168,1
+"Grayburg","county:227 Howard",969,53,345,6
+"Grayburg","county:235 Irion",1181,71,570,-7
+"Grayburg","county:317 Martin",6209,232,1464,-21
+"Grayburg","county:329 Midland",7425,184,1062,4
+"Grayburg","county:335 Mitchell",134,25,208,10
+"Grayburg","county:371 Pecos",1945,44,285,-3
+"Grayburg","county:383 Reagan",3220,132,1145,-5
+"Grayburg","county:415 Scurry",132,21,170,-3
+"Grayburg","county:431 Sterling",178,71,195,5
+"Grayburg","county:445 Terry",77,49,242,11
+"Grayburg","county:451 Tom Green",38,96,232,-95
+"Grayburg","county:461 Upton",3595,174,1343,-2
+"Grayburg","county:475 Ward",73,81,253,10
+"Grayburg","county:495 Winkler",239,53,299,-4
+"Grayburg","county:501 Yoakum",1284,41,269,1
+"Grayburg","state",46014,100,709,-2
+"Gunsight","county:009 Archer",885,33,174,3
+"Gunsight","county:023 Baylor",97,24,364,-6
+"Gunsight","county:059 Callahan",18,601,1492,85
+"Gunsight","county:077 Clay",107,89,527,13
+"Gunsight","county:083 Coleman",58,42,288,2
+"Gunsight","county:095 Concho",19,207,364,-62
+"Gunsight","county:101 Cottle",11,171,796,8
+"Gunsight","county:151 Fisher",129,23,152,3
+"Gunsight","county:155 Foard",43,328,1301,15
+"Gunsight","county:207 Haskell",82,51,301,43
+"Gunsight","county:237 Jack",264,149,482,-23
+"Gunsight","county:253 Jones",195,46,225,-4
+"Gunsight","county:327 Menard",14,101,465,-60
+"Gunsight","county:363 Palo Pinto",18,260,721,-38
+"Gunsight","county:399 Runnels",35,64,344,16
+"Gunsight","county:413 Schleicher",12,68,167,68
+"Gunsight","county:417 Shackelford",17,62,1149,-10
+"Gunsight","county:433 Stonewall",110,23,105,15
+"Gunsight","county:441 Taylor",18,144,497,-46
+"Gunsight","county:447 Throckmorton",77,161,605,-55
+"Gunsight","county:485 Wichita",1029,53,469,-1
+"Gunsight","county:487 Wilbarger",187,54,642,23
+"Gunsight","county:503 Young",519,39,270,7
+"Gunsight","state",3976,48,387,4
+"Haynesville","county:005 Angelina",94,122,1047,60
+"Haynesville","county:161 Freestone",26,176,810,8
+"Haynesville","county:183 Gregg",22,24,140,-9
+"Haynesville","county:203 Harrison",367,116,1099,0
+"Haynesville","county:347 Nacogdoches",211,306,1385,-41
+"Haynesville","county:365 Panola",715,253,1238,-14
+"Haynesville","county:379 Rains",10,725,1223,-725
+"Haynesville","county:401 Rusk",26,94,419,-2
+"Haynesville","county:405 San Augustine",382,337,1681,-21
+"Haynesville","county:419 Shelby",184,292,886,22
+"Haynesville","county:423 Smith",15,40,418,-27
+"Haynesville","county:459 Upshur",65,47,231,5
+"Haynesville","state",2168,222,1226,-7
+"Hosston","county:203 Harrison",18,27,450,-9
+"Hosston","county:365 Panola",13,40,111,-9
+"Hosston","state",51,57,450,-8
+"Hunton Group","county:195 Hansford",16,120,1236,41
+"Hunton Group","county:211 Hemphill",30,608,1069,-384
+"Hunton Group","county:233 Hutchinson",40,202,661,-7
+"Hunton Group","county:357 Ochiltree",29,146,948,63
+"Hunton Group","county:393 Roberts",16,564,1380,-362
+"Hunton Group","county:483 Wheeler",51,543,2438,-145
+"Hunton Group","state",189,379,1432,-17
+"Jackson Group","county:015 Austin",58,110,305,-65
+"Jackson Group","county:025 Bee",49,203,635,26
+"Jackson Group","county:047 Brooks",14,497,2363,-397
+"Jackson Group","county:089 Colorado",26,154,462,-25
+"Jackson Group","county:123 DeWitt",26,202,1882,6
+"Jackson Group","county:131 Duval",239,272,1177,22
+"Jackson Group","county:157 Fort Bend",31,355,1086,-3
+"Jackson Group","county:175 Goliad",46,110,1228,12
+"Jackson Group","county:185 Grimes",16,663,1404,158
+"Jackson Group","county:199 Hardin",60,464,2444,96
+"Jackson Group","county:201 Harris",48,282,675,17
+"Jackson Group","county:215 Hidalgo",26,791,7178,9
+"Jackson Group","county:239 Jackson",66,133,551,36
+"Jackson Group","county:241 Jasper",36,499,2671,23
+"Jackson Group","county:245 Jefferson",27,274,1340,-130
+"Jackson Group","county:247 Jim Hogg",72,340,1155,-85
+"Jackson Group","county:249 Jim Wells",69,261,1287,1
+"Jackson Group","county:273 Kleberg",31,438,1378,8
+"Jackson Group","county:285 Lavaca",34,88,395,19
+"Jackson Group","county:291 Liberty",72,1048,3366,-466
+"Jackson Group","county:297 Live Oak",30,538,1074,-76
+"Jackson Group","county:311 McMullen",20,616,1951,258
+"Jackson Group","county:339 Montgomery",28,185,445,-7
+"Jackson Group","county:351 Newton",21,50,206,15
+"Jackson Group","county:373 Polk",114,240,901,-22
+"Jackson Group","county:407 San Jacinto",26,159,778,-10
+"Jackson Group","county:427 Starr",57,418,7629,-95
+"Jackson Group","county:457 Tyler",10,104,756,-25
+"Jackson Group","county:469 Victoria",11,273,1163,273
+"Jackson Group","county:471 Walker",21,74,475,-32
+"Jackson Group","county:479 Webb",231,84,712,-2
+"Jackson Group","county:481 Wharton",152,189,733,10
+"Jackson Group","county:505 Zapata",53,322,1274,-45
+"Jackson Group","state",1867,236,1297,-2
+"James","county:001 Anderson",61,107,1054,2
+"James","county:005 Angelina",79,87,579,32
+"James","county:073 Cherokee",440,42,246,1
+"James","county:161 Freestone",285,41,202,4
+"James","county:183 Gregg",240,40,182,7
+"James","county:203 Harrison",1100,18,87,0
+"James","county:213 Henderson",172,93,497,28
+"James","county:225 Houston",56,61,450,5
+"James","county:289 Leon",120,39,147,-9
+"James","county:293 Limestone",60,83,298,3
+"James","county:315 Marion",32,52,183,31
+"James","county:323 Maverick",10,112,858,65
+"James","county:347 Nacogdoches",1564,28,134,0
+"James","county:365 Panola",1536,16,86,-2
+"James","county:395 Robertson",85,71,211,21
+"James","county:401 Rusk",1104,20,98,-2
+"James","county:403 Sabine",15,29,161,-11
+"James","county:405 San Augustine",543,98,876,0
+"James","county:419 Shelby",631,43,313,-1
+"James","county:423 Smith",357,68,285,16
+"James","county:459 Upshur",56,91,409,12
+"James","county:467 Van Zandt",64,130,1643,23
+"James","state",8645,28,214,0
+"Jo Mill","basin:Midland Basin",2213,41,317,-3
+"Jo Mill","basin:Ozona Arch",185,58,344,15
+"Jo Mill","county:003 Andrews",66,347,483,-234
+"Jo Mill","county:033 Borden",50,78,235,-52
+"Jo Mill","county:105 Crockett",16,12,133,3
+"Jo Mill","county:115 Dawson",71,77,181,-23
+"Jo Mill","county:135 Ector",15,530,9358,-180
+"Jo Mill","county:173 Glasscock",81,82,308,-3
+"Jo Mill","county:227 Howard",60,141,416,-78
+"Jo Mill","county:235 Irion",89,71,488,-22
+"Jo Mill","county:317 Martin",628,70,429,-2
+"Jo Mill","county:329 Midland",363,30,283,-5
+"Jo Mill","county:383 Reagan",669,28,194,4
+"Jo Mill","county:461 Upton",282,32,172,2
+"Jo Mill","state",2400,42,321,-3
+"Kansas City Group","county:195 Hansford",112,45,298,2
+"Kansas City Group","county:211 Hemphill",198,50,384,1
+"Kansas City Group","county:233 Hutchinson",25,101,1436,-51
+"Kansas City Group","county:295 Lipscomb",178,82,362,8
+"Kansas City Group","county:357 Ochiltree",911,28,152,4
+"Kansas City Group","county:393 Roberts",288,34,196,3
+"Kansas City Group","county:421 Sherman",13,290,776,-42
+"Kansas City Group","county:483 Wheeler",73,222,791,21
+"Kansas City Group","state",1798,37,269,4
+"Lamar","basin:Delaware Basin",2490,32,224,-3
+"Lamar","county:095 Concho",32,34,99,-6
+"Lamar","county:109 Culberson",448,46,808,1
+"Lamar","county:301 Loving",426,25,86,-1
+"Lamar","county:371 Pecos",126,82,441,-39
+"Lamar","county:389 Reeves",891,27,156,0
+"Lamar","county:413 Schleicher",26,71,431,29
+"Lamar","county:475 Ward",539,37,133,-13
+"Lamar","county:495 Winkler",60,30,32963,-11
+"Lamar","state",2552,33,229,-3
+"Lansing Group","county:195 Hansford",18,47,444,1
+"Lansing Group","county:295 Lipscomb",28,75,349,22
+"Lansing Group","county:357 Ochiltree",15,99,339,-38
+"Lansing Group","county:393 Roberts",19,45,451,0
+"Lansing Group","county:421 Sherman",42,56,250,-24
+"Lansing Group","county:483 Wheeler",61,112,661,7
+"Lansing Group","state",193,84,566,1
+"Leonard","basin:Central Basin Platform",88,243,2062,55
+"Leonard","basin:Midland Basin",2070,217,2573,2
+"Leonard","basin:Ozona Arch",211,148,3841,5
+"Leonard","basin:Val Verde Basin",175,249,1328,2
+"Leonard","county:003 Andrews",93,28,1374,-1
+"Leonard","county:105 Crockett",332,222,3841,8
+"Leonard","county:165 Gaines",22,115,1823,25
+"Leonard","county:173 Glasscock",110,70,2166,15
+"Leonard","county:227 Howard",1546,245,2873,2
+"Leonard","county:235 Irion",96,92,547,-12
+"Leonard","county:253 Jones",44,339,1745,-111
+"Leonard","county:317 Martin",88,36,1065,3
+"Leonard","county:329 Midland",12,82,895,-68
+"Leonard","county:371 Pecos",27,642,2049,245
+"Leonard","county:413 Schleicher",135,213,1656,-9
+"Leonard","county:431 Sterling",82,359,1198,-113
+"Leonard","county:435 Sutton",78,65,940,-19
+"Leonard","county:443 Terrell",79,424,1925,146
+"Leonard","county:461 Upton",45,869,1719,471
+"Leonard","county:501 Yoakum",20,786,2674,-63
+"Leonard","state",2854,215,2324,1
+"Lower Clear Fork","basin:Central Basin Platform",3331,43,199,4
+"Lower Clear Fork","basin:Midland Basin",380,71,863,-4
+"Lower Clear Fork","basin:Val Verde Basin",20,50,654,-7
+"Lower Clear Fork","county:003 Andrews",1111,44,190,3
+"Lower Clear Fork","county:033 Borden",37,45,2397,-17
+"Lower Clear Fork","county:103 Crane",59,90,292,-51
+"Lower Clear Fork","county:105 Crockett",30,125,742,-7
+"Lower Clear Fork","county:115 Dawson",16,118,541,106
+"Lower Clear Fork","county:135 Ector",894,55,257,1
+"Lower Clear Fork","county:165 Gaines",1737,45,236,4
+"Lower Clear Fork","county:173 Glasscock",40,152,519,6
+"Lower Clear Fork","county:189 Hale",87,133,606,115
+"Lower Clear Fork","county:219 Hockley",210,84,357,-6
+"Lower Clear Fork","county:227 Howard",29,649,1766,-21
+"Lower Clear Fork","county:235 Irion",33,114,946,-38
+"Lower Clear Fork","county:279 Lamb",34,320,581,-339
+"Lower Clear Fork","county:303 Lubbock",43,88,580,-50
+"Lower Clear Fork","county:317 Martin",53,30,1074,10
+"Lower Clear Fork","county:329 Midland",63,15,59,-5
+"Lower Clear Fork","county:335 Mitchell",248,78,408,-23
+"Lower Clear Fork","county:371 Pecos",68,78,301,17
+"Lower Clear Fork","county:415 Scurry",229,66,492,11
+"Lower Clear Fork","county:431 Sterling",17,277,1185,-57
+"Lower Clear Fork","county:445 Terry",114,66,540,-5
+"Lower Clear Fork","county:461 Upton",38,88,368,3
+"Lower Clear Fork","county:495 Winkler",44,140,597,32
+"Lower Clear Fork","county:501 Yoakum",337,76,214,-19
+"Lower Clear Fork","state",5597,56,305,1
+"Lower San Andres","basin:Central Basin Platform",407,44,196,22
+"Lower San Andres","basin:Midland Basin",18,73,410,-58
+"Lower San Andres","county:003 Andrews",370,39,138,24
+"Lower San Andres","county:135 Ector",11,175,1921,91
+"Lower San Andres","county:169 Garza",18,73,469,-69
+"Lower San Andres","county:227 Howard",26,47,193,30
+"Lower San Andres","county:495 Winkler",19,383,486,-377
+"Lower San Andres","state",468,47,223,22
+"Lower Spraberry","basin:Central Basin Platform",27,90,569,-78
+"Lower Spraberry","basin:Midland Basin",13521,38,272,4
+"Lower Spraberry","basin:Ozona Arch",522,56,341,2
+"Lower Spraberry","basin:Val Verde Basin",27,68,203,14
+"Lower Spraberry","county:003 Andrews",282,36,369,4
+"Lower Spraberry","county:033 Borden",237,58,466,20
+"Lower Spraberry","county:105 Crockett",193,46,255,-13
+"Lower Spraberry","county:115 Dawson",295,46,402,5
+"Lower Spraberry","county:135 Ector",175,142,1139,3
+"Lower Spraberry","county:165 Gaines",34,77,355,22
+"Lower Spraberry","county:169 Garza",57,23,153,-16
+"Lower Spraberry","county:173 Glasscock",1168,41,241,2
+"Lower Spraberry","county:227 Howard",485,37,766,3
+"Lower Spraberry","county:235 Irion",568,36,350,6
+"Lower Spraberry","county:305 Lynn",13,22,46,-7
+"Lower Spraberry","county:317 Martin",2589,36,213,4
+"Lower Spraberry","county:329 Midland",3287,40,194,3
+"Lower Spraberry","county:383 Reagan",2775,30,262,5
+"Lower Spraberry","county:431 Sterling",19,62,510,-2
+"Lower Spraberry","county:445 Terry",17,136,298,-5
+"Lower Spraberry","county:461 Upton",1938,53,331,9
+"Lower Spraberry","state",14157,39,278,4
+"Marble Falls","county:009 Archer",63,40,239,-18
+"Marble Falls","county:035 Bosque",25,144,450,-5
+"Marble Falls","county:049 Brown",544,42,146,0
+"Marble Falls","county:059 Callahan",55,91,356,-48
+"Marble Falls","county:077 Clay",89,53,366,5
+"Marble Falls","county:083 Coleman",171,24,91,-4
+"Marble Falls","county:093 Comanche",139,86,302,15
+"Marble Falls","county:097 Cooke",340,292,990,-19
+"Marble Falls","county:113 Dallas",33,4640,6638,-2501
+"Marble Falls","county:121 Denton",2284,40,242,3
+"Marble Falls","county:133 Eastland",838,38,198,2
+"Marble Falls","county:139 Ellis",27,173,3119,-114
+"Marble Falls","county:143 Erath",339,70,283,-5
+"Marble Falls","county:193 Hamilton",14,374,1505,-128
+"Marble Falls","county:217 Hill",178,155,534,-10
+"Marble Falls","county:221 Hood",735,153,969,-4
+"Marble Falls","county:237 Jack",1476,55,239,-1
+"Marble Falls","county:251 Johnson",1682,142,788,-4
+"Marble Falls","county:307 McCulloch",12,91,821,5
+"Marble Falls","county:337 Montague",888,86,445,4
+"Marble Falls","county:363 Palo Pinto",1055,44,280,-3
+"Marble Falls","county:367 Parker",1387,94,718,4
+"Marble Falls","county:417 Shackelford",42,62,151,-23
+"Marble Falls","county:425 Somervell",127,102,779,16
+"Marble Falls","county:429 Stephens",337,71,311,-3
+"Marble Falls","county:439 Tarrant",2670,117,931,-4
+"Marble Falls","county:447 Throckmorton",68,41,158,13
+"Marble Falls","county:497 Wise",2256,41,205,3
+"Marble Falls","county:503 Young",660,45,152,5
+"Marble Falls","state",18552,66,488,0
+"Marmaton Group","county:195 Hansford",170,49,266,-2
+"Marmaton Group","county:211 Hemphill",146,46,310,9
+"Marmaton Group","county:233 Hutchinson",53,44,126,17
+"Marmaton Group","county:295 Lipscomb",124,68,215,21
+"Marmaton Group","county:357 Ochiltree",443,46,226,0
+"Marmaton Group","county:393 Roberts",144,65,242,0
+"Marmaton Group","county:421 Sherman",137,57,201,-18
+"Marmaton Group","county:483 Wheeler",230,137,656,10
+"Marmaton Group","state",1449,58,315,1
+"McKee","basin:Central Basin Platform",318,264,1097,39
+"McKee","basin:Midland Basin",11,1750,7170,336
+"McKee","county:003 Andrews",52,485,1703,10
+"McKee","county:103 Crane",25,231,1163,169
+"McKee","county:135 Ector",91,420,3119,77
+"McKee","county:371 Pecos",54,152,634,-25
+"McKee","county:461 Upton",10,593,1846,-160
+"McKee","county:495 Winkler",97,98,636,40
+"McKee","state",339,264,1163,39
+"Meramec","basin:Central Basin Platform",10,304,1469,285
+"Meramec","basin:Delaware Basin",11,366,479,-239
+"Meramec","county:197 Hardeman",120,86,360,-3
+"Meramec","county:357 Ochiltree",14,333,697,-91
+"Meramec","county:475 Ward",21,329,538,78
+"Meramec","county:487 Wilbarger",13,227,400,97
+"Meramec","state",190,133,646,-4
+"Middle Clear Fork","basin:Central Basin Platform",508,65,246,10
+"Middle Clear Fork","basin:Midland Basin",41,45,640,0
+"Middle Clear Fork","county:003 Andrews",60,57,201,25
+"Middle Clear Fork","county:103 Crane",13,102,217,28
+"Middle Clear Fork","county:135 Ector",26,28,82,6
+"Middle Clear Fork","county:165 Gaines",495,72,260,-2
+"Middle Clear Fork","county:227 Howard",18,41,287,0
+"Middle Clear Fork","county:303 Lubbock",19,41,115,-4
+"Middle Clear Fork","county:335 Mitchell",973,36,136,3
+"Middle Clear Fork","county:415 Scurry",47,482,1485,-155
+"Middle Clear Fork","county:501 Yoakum",100,62,310,-20
+"Middle Clear Fork","state",1768,48,233,1
+"Middle Spraberry","basin:Midland Basin",926,80,794,-6
+"Middle Spraberry","basin:Ozona Arch",15,264,575,-163
+"Middle Spraberry","county:003 Andrews",44,145,2996,-32
+"Middle Spraberry","county:033 Borden",15,94,307,29
+"Middle Spraberry","county:115 Dawson",25,145,363,-34
+"Middle Spraberry","county:169 Garza",34,79,242,-64
+"Middle Spraberry","county:173 Glasscock",34,264,534,-255
+"Middle Spraberry","county:227 Howard",13,98,286,26
+"Middle Spraberry","county:235 Irion",59,31,254,-6
+"Middle Spraberry","county:317 Martin",227,99,1311,-22
+"Middle Spraberry","county:329 Midland",151,43,3983,15
+"Middle Spraberry","county:383 Reagan",195,68,358,-12
+"Middle Spraberry","county:461 Upton",136,73,293,3
+"Middle Spraberry","state",942,81,786,-6
+"Midway Group","county:005 Angelina",16,91,431,-82
+"Midway Group","county:013 Atascosa",124,191,952,-48
+"Midway Group","county:015 Austin",22,260,621,-29
+"Midway Group","county:021 Bastrop",68,201,523,3
+"Midway Group","county:025 Bee",37,157,678,-37
+"Midway Group","county:029 Bexar",11,849,1003,-849
+"Midway Group","county:041 Brazos",209,115,728,-4
+"Midway Group","county:051 Burleson",200,82,351,-18
+"Midway Group","county:055 Caldwell",27,427,531,-392
+"Midway Group","county:089 Colorado",24,601,1775,-181
+"Midway Group","county:123 DeWitt",261,251,1434,37
+"Midway Group","county:127 Dimmit",738,113,958,14
+"Midway Group","county:149 Fayette",384,109,398,6
+"Midway Group","county:163 Frio",143,96,388,3
+"Midway Group","county:177 Gonzales",102,172,696,-7
+"Midway Group","county:185 Grimes",28,321,1173,21
+"Midway Group","county:187 Guadalupe",14,62,1138,-51
+"Midway Group","county:225 Houston",17,206,917,64
+"Midway Group","county:241 Jasper",73,76,304,-33
+"Midway Group","county:255 Karnes",453,298,1249,21
+"Midway Group","county:283 La Salle",419,165,1427,-2
+"Midway Group","county:285 Lavaca",41,134,904,-49
+"Midway Group","county:287 Lee",155,99,398,4
+"Midway Group","county:289 Leon",15,282,828,41
+"Midway Group","county:297 Live Oak",157,285,1947,-203
+"Midway Group","county:311 McMullen",396,163,820,-24
+"Midway Group","county:313 Madison",78,199,510,-1
+"Midway Group","county:323 Maverick",13,238,382,-178
+"Midway Group","county:325 Medina",15,99,382,-99
+"Midway Group","county:331 Milam",133,445,1178,113
+"Midway Group","county:347 Nacogdoches",11,27,131,-11
+"Midway Group","county:349 Navarro",45,7,25,2
+"Midway Group","county:351 Newton",68,71,460,14
+"Midway Group","county:373 Polk",82,215,959,-10
+"Midway Group","county:395 Robertson",23,486,1578,-7
+"Midway Group","county:403 Sabine",46,77,303,13
+"Midway Group","county:405 San Augustine",14,158,445,-42
+"Midway Group","county:409 San Patricio",13,3686,8893,3686
+"Midway Group","county:457 Tyler",82,212,580,-9
+"Midway Group","county:467 Van Zandt",28,529,657,-529
+"Midway Group","county:477 Washington",190,215,1013,-49
+"Midway Group","county:479 Webb",726,105,654,30
+"Midway Group","county:493 Wilson",114,78,401,11
+"Midway Group","county:505 Zapata",53,398,1864,-73
+"Midway Group","county:507 Zavala",51,91,304,6
+"Midway Group","state",5992,146,923,3
+"Miocene","county:007 Aransas",16,754,3726,360
+"Miocene","county:015 Austin",24,531,983,-47
+"Miocene","county:025 Bee",51,335,1784,20
+"Miocene","county:039 Brazoria",227,759,4327,-24
+"Miocene","county:047 Brooks",20,495,3186,259
+"Miocene","county:057 Calhoun",43,1126,4640,199
+"Miocene","county:071 Chambers",141,1130,5142,-85
+"Miocene","county:089 Colorado",148,466,1957,104
+"Miocene","county:123 DeWitt",31,1001,2084,-240
+"Miocene","county:131 Duval",24,805,46685,-674
+"Miocene","county:157 Fort Bend",213,876,2435,-25
+"Miocene","county:167 Galveston",84,1391,4701,-222
+"Miocene","county:175 Goliad",196,364,1516,17
+"Miocene","county:199 Hardin",287,1381,4119,-317
+"Miocene","county:201 Harris",151,734,4327,-25
+"Miocene","county:215 Hidalgo",35,1660,9532,-506
+"Miocene","county:239 Jackson",220,297,2766,12
+"Miocene","county:241 Jasper",48,300,2537,24
+"Miocene","county:245 Jefferson",155,1026,5629,-224
+"Miocene","county:249 Jim Wells",21,1305,2289,369
+"Miocene","county:261 Kenedy",12,417,3086,33
+"Miocene","county:273 Kleberg",13,1168,3047,16
+"Miocene","county:285 Lavaca",183,569,2006,-50
+"Miocene","county:291 Liberty",196,1147,3330,-232
+"Miocene","county:321 Matagorda",177,952,4980,0
+"Miocene","county:339 Montgomery",25,403,1531,352
+"Miocene","county:351 Newton",28,1308,3276,141
+"Miocene","county:355 Nueces",67,967,2906,74
+"Miocene","county:361 Orange",48,1654,4114,468
+"Miocene","county:373 Polk",52,356,2002,42
+"Miocene","county:391 Refugio",519,506,1983,177
+"Miocene","county:409 San Patricio",92,1052,3611,47
+"Miocene","county:427 Starr",33,787,2329,482
+"Miocene","county:457 Tyler",48,705,1934,123
+"Miocene","county:469 Victoria",314,750,2251,1
+"Miocene","county:473 Waller",141,762,1677,-167
+"Miocene","county:481 Wharton",414,869,2752,70
+"Miocene","county:489 Willacy",25,1975,5756,321
+"Miocene","county:704 704",14,509,3898,64
+"Miocene","state",4575,757,3225,6
+"Mississippian","basin:Central Basin Platform",348,204,934,11
+"Mississippian","basin:Delaware Basin",352,648,3164,-8
+"Mississippian","basin:Midland Basin",2950,84,348,-2
+"Mississippian","basin:Val Verde Basin",16,76,403,14
+"Mississippian","county:003 Andrews",185,187,575,-46
+"Mississippian","county:009 Archer",291,45,156,-8
+"Mississippian","county:023 Baylor",144,34,147,4
+"Mississippian","county:033 Borden",250,31,135,-12
+"Mississippian","county:049 Brown",43,177,436,55
+"Mississippian","county:059 Callahan",25,82,624,-1
+"Mississippian","county:077 Clay",73,68,233,7
+"Mississippian","county:083 Coleman",33,82,350,6
+"Mississippian","county:093 Comanche",20,407,1003,24
+"Mississippian","county:101 Cottle",14,264,1251,264
+"Mississippian","county:103 Crane",77,128,563,58
+"Mississippian","county:109 Culberson",79,752,5380,-17
+"Mississippian","county:115 Dawson",136,87,373,13
+"Mississippian","county:121 Denton",20,95,370,29
+"Mississippian","county:133 Eastland",154,160,459,-55
+"Mississippian","county:135 Ector",66,206,812,-3
+"Mississippian","county:151 Fisher",23,133,533,21
+"Mississippian","county:155 Foard",13,573,1554,-290
+"Mississippian","county:165 Gaines",116,171,954,37
+"Mississippian","county:169 Garza",229,35,120,-9
+"Mississippian","county:173 Glasscock",270,64,204,-12
+"Mississippian","county:195 Hansford",95,70,259,6
+"Mississippian","county:197 Hardeman",136,102,530,27
+"Mississippian","county:207 Haskell",53,30,106,-17
+"Mississippian","county:211 Hemphill",23,377,1838,3
+"Mississippian","county:219 Hockley",12,19,185,-19
+"Mississippian","county:227 Howard",750,85,305,-3
+"Mississippian","county:233 Hutchinson",46,91,547,-3
+"Mississippian","county:237 Jack",157,71,269,6
+"Mississippian","county:263 Kent",45,54,172,-18
+"Mississippian","county:269 King",130,51,212,-6
+"Mississippian","county:275 Knox",18,164,286,-32
+"Mississippian","county:295 Lipscomb",79,75,224,0
+"Mississippian","county:301 Loving",20,344,1182,74
+"Mississippian","county:305 Lynn",38,54,236,4
+"Mississippian","county:317 Martin",1074,108,344,7
+"Mississippian","county:329 Midland",208,110,626,-9
+"Mississippian","county:335 Mitchell",74,32,90,8
+"Mississippian","county:337 Montague",10,220,352,74
+"Mississippian","county:353 Nolan",46,71,274,-13
+"Mississippian","county:357 Ochiltree",142,103,363,12
+"Mississippian","county:363 Palo Pinto",21,178,1156,-104
+"Mississippian","county:371 Pecos",90,413,2560,-27
+"Mississippian","county:383 Reagan",12,195,597,129
+"Mississippian","county:389 Reeves",105,755,2985,11
+"Mississippian","county:393 Roberts",51,362,1172,76
+"Mississippian","county:399 Runnels",27,51,524,10
+"Mississippian","county:415 Scurry",71,50,136,12
+"Mississippian","county:417 Shackelford",224,57,176,9
+"Mississippian","county:421 Sherman",40,62,224,1
+"Mississippian","county:429 Stephens",298,79,315,2
+"Mississippian","county:431 Sterling",48,34,149,24
+"Mississippian","county:433 Stonewall",54,39,178,-3
+"Mississippian","county:435 Sutton",11,76,336,14
+"Mississippian","county:441 Taylor",14,31,395,-15
+"Mississippian","county:445 Terry",29,204,391,83
+"Mississippian","county:447 Throckmorton",513,49,143,-5
+"Mississippian","county:461 Upton",29,355,1731,-38
+"Mississippian","county:475 Ward",82,648,1813,-156
+"Mississippian","county:483 Wheeler",16,276,2149,-125
+"Mississippian","county:485 Wichita",11,100,500,1
+"Mississippian","county:487 Wilbarger",85,78,668,-6
+"Mississippian","county:495 Winkler",92,267,1826,122
+"Mississippian","county:497 Wise",14,261,950,-84
+"Mississippian","county:501 Yoakum",100,142,524,-31
+"Mississippian","county:503 Young",628,60,189,2
+"Mississippian","state",8147,78,424,-1
+"Montoya","basin:Central Basin Platform",269,383,1967,0
+"Montoya","basin:Delaware Basin",112,823,6656,-127
+"Montoya","basin:Midland Basin",179,116,414,21
+"Montoya","county:003 Andrews",68,401,1529,-6
+"Montoya","county:033 Borden",10,245,574,-31
+"Montoya","county:103 Crane",57,351,1468,26
+"Montoya","county:105 Crockett",10,935,1391,-916
+"Montoya","county:115 Dawson",15,147,384,28
+"Montoya","county:135 Ector",40,1305,2636,26
+"Montoya","county:227 Howard",20,42,224,18
+"Montoya","county:317 Martin",22,76,213,46
+"Montoya","county:329 Midland",44,125,343,30
+"Montoya","county:371 Pecos",72,514,2990,-209
+"Montoya","county:389 Reeves",23,1050,3955,-234
+"Montoya","county:431 Sterling",17,127,411,23
+"Montoya","county:461 Upton",43,317,704,9
+"Montoya","county:475 Ward",60,599,2299,81
+"Montoya","county:495 Winkler",80,379,4852,10
+"Montoya","state",636,338,2326,16
+"Mooringsport","county:203 Harrison",77,26,121,0
+"Mooringsport","county:347 Nacogdoches",19,104,333,-40
+"Mooringsport","county:365 Panola",72,38,144,5
+"Mooringsport","county:419 Shelby",39,126,559,-20
+"Mooringsport","state",231,46,277,-5
+"Morrow","basin:Delaware Basin",194,204,1078,-2
+"Morrow","county:059 Callahan",16,43,108,19
+"Morrow","county:083 Coleman",114,28,114,-2
+"Morrow","county:101 Cottle",32,1903,6694,-642
+"Morrow","county:109 Culberson",22,525,8154,97
+"Morrow","county:139 Ellis",12,97,1627,-82
+"Morrow","county:195 Hansford",251,54,307,0
+"Morrow","county:197 Hardeman",25,102,328,16
+"Morrow","county:211 Hemphill",254,94,360,11
+"Morrow","county:217 Hill",30,43,281,-11
+"Morrow","county:221 Hood",16,117,478,-84
+"Morrow","county:233 Hutchinson",61,82,279,-2
+"Morrow","county:251 Johnson",53,251,779,-78
+"Morrow","county:295 Lipscomb",318,45,264,5
+"Morrow","county:301 Loving",125,148,582,-6
+"Morrow","county:357 Ochiltree",398,67,322,7
+"Morrow","county:367 Parker",17,381,1083,285
+"Morrow","county:389 Reeves",28,343,6734,-31
+"Morrow","county:393 Roberts",249,85,349,-6
+"Morrow","county:399 Runnels",57,24,180,-7
+"Morrow","county:417 Shackelford",55,15,95,0
+"Morrow","county:421 Sherman",95,53,239,-34
+"Morrow","county:439 Tarrant",68,196,1310,-122
+"Morrow","county:441 Taylor",13,459,1705,-82
+"Morrow","county:483 Wheeler",98,130,670,-4
+"Morrow","county:495 Winkler",16,223,1929,-13
+"Morrow","state",2462,74,461,0
+"Nacatoch","county:005 Angelina",55,243,2124,-6
+"Nacatoch","county:037 Bowie",12,239,320,-65
+"Nacatoch","county:041 Brazos",26,306,599,62
+"Nacatoch","county:063 Camp",17,51,213,13
+"Nacatoch","county:067 Cass",179,30,272,-1
+"Nacatoch","county:073 Cherokee",71,231,1076,21
+"Nacatoch","county:159 Franklin",30,20,409,-13
+"Nacatoch","county:161 Freestone",33,451,1156,-47
+"Nacatoch","county:183 Gregg",46,20,82,3
+"Nacatoch","county:203 Harrison",496,94,512,-2
+"Nacatoch","county:223 Hopkins",17,21,116,0
+"Nacatoch","county:289 Leon",118,93,595,1
+"Nacatoch","county:293 Limestone",47,213,1118,-102
+"Nacatoch","county:313 Madison",35,180,585,81
+"Nacatoch","county:315 Marion",102,36,241,-3
+"Nacatoch","county:331 Milam",12,582,739,-343
+"Nacatoch","county:343 Morris",23,23,124,7
+"Nacatoch","county:349 Navarro",283,178,832,-8
+"Nacatoch","county:365 Panola",635,106,468,-8
+"Nacatoch","county:395 Robertson",110,174,3057,-13
+"Nacatoch","county:401 Rusk",216,130,837,6
+"Nacatoch","county:419 Shelby",81,100,1494,-28
+"Nacatoch","county:423 Smith",122,127,501,21
+"Nacatoch","county:449 Titus",60,196,1050,-37
+"Nacatoch","county:459 Upshur",46,33,331,-12
+"Nacatoch","county:467 Van Zandt",174,89,576,17
+"Nacatoch","county:499 Wood",386,46,216,-3
+"Nacatoch","state",3462,91,629,-3
+"Navarro Group","county:001 Anderson",10,33,3578,25
+"Navarro Group","county:013 Atascosa",926,318,4990,2
+"Navarro Group","county:015 Austin",13,604,1411,-516
+"Navarro Group","county:021 Bastrop",116,123,474,-4
+"Navarro Group","county:029 Bexar",46,124,406,24
+"Navarro Group","county:041 Brazos",367,191,755,21
+"Navarro Group","county:051 Burleson",261,77,417,-4
+"Navarro Group","county:055 Caldwell",46,228,415,-143
+"Navarro Group","county:073 Cherokee",15,46,365,46
+"Navarro Group","county:123 DeWitt",118,255,2987,4
+"Navarro Group","county:127 Dimmit",14,354,962,-39
+"Navarro Group","county:149 Fayette",385,58,225,1
+"Navarro Group","county:163 Frio",391,173,1306,3
+"Navarro Group","county:177 Gonzales",1359,229,2066,-17
+"Navarro Group","county:185 Grimes",17,784,2618,-87
+"Navarro Group","county:187 Guadalupe",70,132,467,30
+"Navarro Group","county:203 Harrison",26,15,136,-7
+"Navarro Group","county:241 Jasper",22,141,523,12
+"Navarro Group","county:255 Karnes",261,150,905,44
+"Navarro Group","county:283 La Salle",123,431,4240,55
+"Navarro Group","county:285 Lavaca",45,147,469,13
+"Navarro Group","county:287 Lee",289,59,270,-3
+"Navarro Group","county:289 Leon",34,184,1927,32
+"Navarro Group","county:297 Live Oak",22,1243,1719,-807
+"Navarro Group","county:311 McMullen",1830,171,1934,-40
+"Navarro Group","county:313 Madison",32,36,382,-1
+"Navarro Group","county:325 Medina",25,380,507,380
+"Navarro Group","county:331 Milam",431,114,380,-20
+"Navarro Group","county:373 Polk",36,77,830,2
+"Navarro Group","county:395 Robertson",29,422,1161,-282
+"Navarro Group","county:401 Rusk",21,97,300,-84
+"Navarro Group","county:405 San Augustine",22,27,336,24
+"Navarro Group","county:457 Tyler",67,108,349,23
+"Navarro Group","county:467 Van Zandt",58,199,573,18
+"Navarro Group","county:477 Washington",205,73,388,9
+"Navarro Group","county:479 Webb",193,69,309,-1
+"Navarro Group","county:493 Wilson",355,63,364,3
+"Navarro Group","county:505 Zapata",10,301,622,272
+"Navarro Group","county:507 Zavala",27,377,3298,-7
+"Navarro Group","state",8419,143,1534,-7
+"Oakville","county:015 Austin",17,93,180,-80
+"Oakville","county:025 Bee",34,370,838,-157
+"Oakville","county:131 Duval",12,284,2195,-284
+"Oakville","county:149 Fayette",19,63,698,-16
+"Oakville","county:175 Goliad",24,489,1825,-221
+"Oakville","county:249 Jim Wells",18,68,611,47
+"Oakville","county:355 Nueces",44,81,757,-9
+"Oakville","county:391 Refugio",835,192,708,22
+"Oakville","county:409 San Patricio",77,158,1397,48
+"Oakville","county:469 Victoria",65,319,995,-48
+"Oakville","county:481 Wharton",23,25,41,-25
+"Oakville","state",1205,181,919,12
+"Oligocene","county:039 Brazoria",41,859,4821,-29
+"Oligocene","county:199 Hardin",20,140,2819,-96
+"Oligocene","county:245 Jefferson",13,110,802,34
+"Oligocene","county:291 Liberty",43,1277,3778,-212
+"Oligocene","state",128,838,3620,-18
+"Olmos","county:013 Atascosa",1231,183,6907,-3
+"Olmos","county:025 Bee",28,2795,12118,520
+"Olmos","county:029 Bexar",431,59,229,16
+"Olmos","county:123 DeWitt",24,447,12152,-184
+"Olmos","county:127 Dimmit",4298,111,1091,0
+"Olmos","county:149 Fayette",13,979,2147,254
+"Olmos","county:163 Frio",854,83,644,-1
+"Olmos","county:177 Gonzales",51,127,387,-16
+"Olmos","county:197 Hardeman",26,220,587,-7
+"Olmos","county:255 Karnes",341,176,1020,-10
+"Olmos","county:283 La Salle",3319,126,965,2
+"Olmos","county:297 Live Oak",60,276,6874,-147
+"Olmos","county:311 McMullen",2653,121,916,-6
+"Olmos","county:323 Maverick",400,138,700,9
+"Olmos","county:325 Medina",422,149,323,-78
+"Olmos","county:479 Webb",3822,116,1107,2
+"Olmos","county:493 Wilson",255,55,392,6
+"Olmos","county:507 Zavala",613,74,324,7
+"Olmos","state",18850,116,1034,0
+"Ordovician","county:121 Denton",417,40,157,3
+"Ordovician","county:181 Grayson",11,328,1266,-17
+"Ordovician","county:251 Johnson",18,76,377,43
+"Ordovician","county:367 Parker",22,120,479,-54
+"Ordovician","county:371 Pecos",13,543,4532,-124
+"Ordovician","county:439 Tarrant",74,76,258,8
+"Ordovician","county:497 Wise",410,45,169,12
+"Ordovician","state",976,49,205,8
+"Palo Pinto","county:009 Archer",177,34,200,4
+"Palo Pinto","county:023 Baylor",89,64,426,4
+"Palo Pinto","county:049 Brown",29,21,408,8
+"Palo Pinto","county:059 Callahan",133,46,349,-8
+"Palo Pinto","county:077 Clay",48,203,1029,0
+"Palo Pinto","county:081 Coke",86,33,415,-2
+"Palo Pinto","county:083 Coleman",231,39,196,2
+"Palo Pinto","county:095 Concho",102,108,432,9
+"Palo Pinto","county:101 Cottle",14,471,1601,-99
+"Palo Pinto","county:133 Eastland",38,98,420,38
+"Palo Pinto","county:151 Fisher",109,140,1209,42
+"Palo Pinto","county:197 Hardeman",249,105,322,9
+"Palo Pinto","county:207 Haskell",100,91,485,-60
+"Palo Pinto","county:237 Jack",562,33,576,6
+"Palo Pinto","county:253 Jones",198,60,228,2
+"Palo Pinto","county:267 Kimble",10,164,495,91
+"Palo Pinto","county:269 King",10,24,145,21
+"Palo Pinto","county:275 Knox",17,40,254,-7
+"Palo Pinto","county:307 McCulloch",47,34,244,9
+"Palo Pinto","county:327 Menard",69,30,201,-10
+"Palo Pinto","county:337 Montague",117,587,1392,-150
+"Palo Pinto","county:353 Nolan",60,63,242,17
+"Palo Pinto","county:363 Palo Pinto",133,139,762,6
+"Palo Pinto","county:367 Parker",10,162,336,-138
+"Palo Pinto","county:399 Runnels",629,16,97,1
+"Palo Pinto","county:413 Schleicher",203,69,399,3
+"Palo Pinto","county:417 Shackelford",169,37,128,8
+"Palo Pinto","county:429 Stephens",403,15,126,-6
+"Palo Pinto","county:433 Stonewall",48,17,175,9
+"Palo Pinto","county:441 Taylor",236,57,601,-3
+"Palo Pinto","county:447 Throckmorton",165,39,320,13
+"Palo Pinto","county:451 Tom Green",215,50,404,7
+"Palo Pinto","county:487 Wilbarger",187,65,427,6
+"Palo Pinto","county:497 Wise",20,140,471,9
+"Palo Pinto","county:503 Young",500,26,392,-3
+"Palo Pinto","state",5442,41,415,1
+"Paluxy","basin:Val Verde Basin",84,45,4245,23
+"Paluxy","county:001 Anderson",12,289,612,33
+"Paluxy","county:005 Angelina",23,75,245,-33
+"Paluxy","county:037 Bowie",10,692,793,-692
+"Paluxy","county:063 Camp",10,97,1034,-89
+"Paluxy","county:067 Cass",182,45,235,-3
+"Paluxy","county:073 Cherokee",118,60,402,-8
+"Paluxy","county:137 Edwards",48,29,207,10
+"Paluxy","county:159 Franklin",173,27,379,-11
+"Paluxy","county:161 Freestone",76,96,352,-22
+"Paluxy","county:181 Grayson",14,44,5240,32
+"Paluxy","county:183 Gregg",69,34,308,2
+"Paluxy","county:203 Harrison",680,55,691,-1
+"Paluxy","county:213 Henderson",119,194,631,21
+"Paluxy","county:223 Hopkins",43,111,761,-6
+"Paluxy","county:225 Houston",31,124,332,90
+"Paluxy","county:257 Kaufman",10,62,634,-56
+"Paluxy","county:289 Leon",193,43,232,-4
+"Paluxy","county:293 Limestone",27,142,992,-12
+"Paluxy","county:313 Madison",36,49,189,7
+"Paluxy","county:315 Marion",76,96,663,-31
+"Paluxy","county:343 Morris",23,47,90,-1
+"Paluxy","county:347 Nacogdoches",232,69,250,-11
+"Paluxy","county:349 Navarro",25,165,581,-43
+"Paluxy","county:365 Panola",1737,61,358,-1
+"Paluxy","county:387 Red River",45,34,502,-5
+"Paluxy","county:395 Robertson",117,218,476,0
+"Paluxy","county:401 Rusk",522,27,263,-3
+"Paluxy","county:405 San Augustine",57,59,157,5
+"Paluxy","county:419 Shelby",176,64,635,0
+"Paluxy","county:423 Smith",540,82,339,-7
+"Paluxy","county:439 Tarrant",11,186,188,186
+"Paluxy","county:449 Titus",125,29,347,-12
+"Paluxy","county:459 Upshur",137,69,369,-22
+"Paluxy","county:465 Val Verde",35,101,4339,101
+"Paluxy","county:467 Van Zandt",50,203,1212,54
+"Paluxy","county:499 Wood",205,93,743,-13
+"Paluxy","state",6018,59,433,-3
+"Pearsall","county:127 Dimmit",21,281,2983,-29
+"Pearsall","county:163 Frio",55,121,1622,47
+"Pearsall","county:283 La Salle",11,255,3333,143
+"Pearsall","county:323 Maverick",27,179,698,-150
+"Pearsall","state",131,175,1653,14
+"Pecan Gap","county:001 Anderson",131,151,895,-11
+"Pecan Gap","county:015 Austin",17,288,521,278
+"Pecan Gap","county:021 Bastrop",16,171,729,101
+"Pecan Gap","county:041 Brazos",410,91,586,-10
+"Pecan Gap","county:051 Burleson",714,33,237,-5
+"Pecan Gap","county:055 Caldwell",72,90,403,7
+"Pecan Gap","county:063 Camp",32,219,2835,68
+"Pecan Gap","county:073 Cherokee",65,40,413,-27
+"Pecan Gap","county:123 DeWitt",858,60,229,13
+"Pecan Gap","county:127 Dimmit",463,53,406,-7
+"Pecan Gap","county:149 Fayette",925,37,164,2
+"Pecan Gap","county:159 Franklin",38,206,522,-29
+"Pecan Gap","county:161 Freestone",37,74,703,16
+"Pecan Gap","county:163 Frio",15,344,793,-1
+"Pecan Gap","county:177 Gonzales",109,82,408,-14
+"Pecan Gap","county:183 Gregg",123,97,461,4
+"Pecan Gap","county:185 Grimes",84,95,345,-12
+"Pecan Gap","county:187 Guadalupe",58,222,473,-99
+"Pecan Gap","county:203 Harrison",16,477,2154,-479
+"Pecan Gap","county:213 Henderson",33,106,486,-24
+"Pecan Gap","county:223 Hopkins",32,27,340,-9
+"Pecan Gap","county:225 Houston",40,76,324,39
+"Pecan Gap","county:241 Jasper",19,217,404,-22
+"Pecan Gap","county:255 Karnes",215,86,743,13
+"Pecan Gap","county:257 Kaufman",10,800,891,-132
+"Pecan Gap","county:283 La Salle",75,89,641,7
+"Pecan Gap","county:285 Lavaca",49,124,614,-19
+"Pecan Gap","county:287 Lee",556,28,119,-5
+"Pecan Gap","county:289 Leon",240,54,718,-7
+"Pecan Gap","county:297 Live Oak",207,46,161,-11
+"Pecan Gap","county:311 McMullen",13,144,377,107
+"Pecan Gap","county:313 Madison",125,55,254,-2
+"Pecan Gap","county:331 Milam",85,44,583,15
+"Pecan Gap","county:347 Nacogdoches",22,206,709,-41
+"Pecan Gap","county:349 Navarro",136,255,929,-51
+"Pecan Gap","county:365 Panola",25,48,350,9
+"Pecan Gap","county:395 Robertson",90,40,287,2
+"Pecan Gap","county:401 Rusk",129,135,556,1
+"Pecan Gap","county:419 Shelby",17,34,265,7
+"Pecan Gap","county:423 Smith",91,85,288,13
+"Pecan Gap","county:449 Titus",77,29,403,-4
+"Pecan Gap","county:457 Tyler",24,104,570,35
+"Pecan Gap","county:459 Upshur",31,67,276,-5
+"Pecan Gap","county:467 Van Zandt",334,151,468,28
+"Pecan Gap","county:471 Walker",13,218,480,153
+"Pecan Gap","county:477 Washington",320,56,410,-7
+"Pecan Gap","county:479 Webb",33,82,212,27
+"Pecan Gap","county:499 Wood",370,55,299,16
+"Pecan Gap","state",7692,57,397,0
+"Pennsylvanian","basin:Central Basin Platform",961,106,642,-3
+"Pennsylvanian","basin:Delaware Basin",190,586,3244,29
+"Pennsylvanian","basin:Midland Basin",1501,151,741,2
+"Pennsylvanian","basin:Ozona Arch",17,264,1118,1
+"Pennsylvanian","basin:Val Verde Basin",421,56,485,-14
+"Pennsylvanian","county:003 Andrews",442,85,544,4
+"Pennsylvanian","county:033 Borden",26,189,791,32
+"Pennsylvanian","county:081 Coke",14,796,2099,-329
+"Pennsylvanian","county:103 Crane",107,138,624,-37
+"Pennsylvanian","county:105 Crockett",413,53,315,-15
+"Pennsylvanian","county:115 Dawson",78,129,988,-6
+"Pennsylvanian","county:135 Ector",145,292,1156,-36
+"Pennsylvanian","county:137 Edwards",16,1576,3534,-677
+"Pennsylvanian","county:165 Gaines",73,123,824,-55
+"Pennsylvanian","county:173 Glasscock",108,172,848,33
+"Pennsylvanian","county:181 Grayson",23,1699,8075,-906
+"Pennsylvanian","county:205 Hartley",37,454,1667,-29
+"Pennsylvanian","county:211 Hemphill",35,101,394,0
+"Pennsylvanian","county:227 Howard",186,113,641,0
+"Pennsylvanian","county:229 Hudspeth",11,728,1093,-56
+"Pennsylvanian","county:263 Kent",39,333,1562,173
+"Pennsylvanian","county:269 King",48,18,137,8
+"Pennsylvanian","county:295 Lipscomb",11,210,1206,-98
+"Pennsylvanian","county:301 Loving",48,305,1290,-51
+"Pennsylvanian","county:317 Martin",379,170,786,-6
+"Pennsylvanian","county:329 Midland",203,216,556,39
+"Pennsylvanian","county:357 Ochiltree",12,188,1084,-3
+"Pennsylvanian","county:359 Oldham",20,250,1224,-149
+"Pennsylvanian","county:371 Pecos",55,748,5713,555
+"Pennsylvanian","county:375 Potter",31,389,1527,-107
+"Pennsylvanian","county:383 Reagan",22,145,492,27
+"Pennsylvanian","county:389 Reeves",108,610,2651,17
+"Pennsylvanian","county:415 Scurry",21,111,1925,29
+"Pennsylvanian","county:431 Sterling",50,166,1159,9
+"Pennsylvanian","county:443 Terrell",11,523,790,-244
+"Pennsylvanian","county:445 Terry",20,741,2484,-118
+"Pennsylvanian","county:461 Upton",335,140,651,-5
+"Pennsylvanian","county:475 Ward",256,65,521,-14
+"Pennsylvanian","county:495 Winkler",104,91,420,41
+"Pennsylvanian","county:501 Yoakum",61,478,1491,-93
+"Pennsylvanian","state",3660,137,968,-4
+"Permian","basin:Central Basin Platform",105,213,5967,6
+"Permian","basin:Delaware Basin",1589,1499,9810,1
+"Permian","basin:Midland Basin",23,236,2134,-37
+"Permian","basin:Val Verde Basin",29,191,1881,3
+"Permian","county:103 Crane",111,165,5953,1
+"Permian","county:105 Crockett",11,284,522,171
+"Permian","county:197 Hardeman",29,416,1992,-140
+"Permian","county:337 Montague",39,99,444,-77
+"Permian","county:371 Pecos",28,1781,7409,38
+"Permian","county:389 Reeves",1572,1492,9810,2
+"Permian","county:443 Terrell",12,556,5010,-527
+"Permian","county:447 Throckmorton",43,403,735,-368
+"Permian","county:485 Wichita",32,291,1054,-11
+"Permian","state",1909,1124,9632,-1
+"Pettet","county:001 Anderson",122,104,1219,-9
+"Pettet","county:005 Angelina",175,45,305,-1
+"Pettet","county:025 Bee",13,87,207,60
+"Pettet","county:063 Camp",19,432,3631,202
+"Pettet","county:067 Cass",188,28,95,1
+"Pettet","county:073 Cherokee",490,39,187,3
+"Pettet","county:159 Franklin",16,65,343,-38
+"Pettet","county:161 Freestone",2943,26,114,2
+"Pettet","county:183 Gregg",809,32,194,-1
+"Pettet","county:203 Harrison",2422,28,196,0
+"Pettet","county:213 Henderson",326,66,336,10
+"Pettet","county:225 Houston",58,81,506,2
+"Pettet","county:289 Leon",524,49,223,-3
+"Pettet","county:293 Limestone",1118,30,116,0
+"Pettet","county:297 Live Oak",17,142,337,-53
+"Pettet","county:315 Marion",199,53,191,-13
+"Pettet","county:337 Montague",54,53,204,7
+"Pettet","county:343 Morris",11,26,45,-24
+"Pettet","county:347 Nacogdoches",1417,29,141,-2
+"Pettet","county:349 Navarro",51,99,817,-15
+"Pettet","county:365 Panola",4121,25,220,-2
+"Pettet","county:395 Robertson",757,32,157,7
+"Pettet","county:401 Rusk",2011,25,175,0
+"Pettet","county:405 San Augustine",102,70,309,-9
+"Pettet","county:419 Shelby",451,37,409,-3
+"Pettet","county:423 Smith",669,67,382,1
+"Pettet","county:459 Upshur",395,42,264,9
+"Pettet","county:467 Van Zandt",36,157,2138,154
+"Pettet","county:499 Wood",22,135,476,-90
+"Pettet","state",19587,31,199,0
+"Pine Island","county:073 Cherokee",65,96,606,0
+"Pine Island","county:161 Freestone",36,97,433,-34
+"Pine Island","county:183 Gregg",37,51,231,-2
+"Pine Island","county:203 Harrison",127,21,149,2
+"Pine Island","county:225 Houston",10,32,446,32
+"Pine Island","county:289 Leon",13,105,548,20
+"Pine Island","county:293 Limestone",10,121,264,-127
+"Pine Island","county:347 Nacogdoches",203,27,342,4
+"Pine Island","county:365 Panola",207,35,228,7
+"Pine Island","county:395 Robertson",16,94,247,24
+"Pine Island","county:401 Rusk",173,29,153,0
+"Pine Island","county:405 San Augustine",26,26,140,-18
+"Pine Island","county:419 Shelby",48,62,339,-9
+"Pine Island","county:423 Smith",46,82,297,-1
+"Pine Island","county:459 Upshur",16,80,291,69
+"Pine Island","state",1052,39,290,2
+"Pliocene","county:157 Fort Bend",15,12,1022,11
+"Pliocene","county:167 Galveston",24,1999,3812,-716
+"Pliocene","county:291 Liberty",34,184,875,162
+"Pliocene","state",78,377,2807,12
+"Precambrian","county:359 Oldham",22,857,1439,194
+"Precambrian","county:375 Potter",13,145,381,-66
+"Precambrian","state",47,293,1439,-32
+"Queen","basin:Central Basin Platform",12185,52,354,-2
+"Queen","basin:Delaware Basin",247,422,2313,4
+"Queen","basin:Midland Basin",19911,147,951,0
+"Queen","basin:Ozona Arch",1603,65,539,-5
+"Queen","basin:Val Verde Basin",34,159,479,34
+"Queen","county:003 Andrews",4356,85,445,1
+"Queen","county:033 Borden",44,50,532,-2
+"Queen","county:079 Cochran",123,26,179,4
+"Queen","county:103 Crane",1779,41,259,3
+"Queen","county:105 Crockett",1073,52,345,-4
+"Queen","county:115 Dawson",68,182,478,-2
+"Queen","county:135 Ector",2717,71,498,-2
+"Queen","county:165 Gaines",2028,78,545,-6
+"Queen","county:169 Garza",93,26,453,-8
+"Queen","county:173 Glasscock",2312,155,1077,-9
+"Queen","county:187 Guadalupe",30,517,627,-533
+"Queen","county:189 Hale",59,42,268,36
+"Queen","county:219 Hockley",448,29,231,-3
+"Queen","county:227 Howard",1188,38,235,-5
+"Queen","county:235 Irion",133,51,377,6
+"Queen","county:279 Lamb",16,10,32,-3
+"Queen","county:317 Martin",5466,196,1608,0
+"Queen","county:329 Midland",6810,140,779,0
+"Queen","county:331 Milam",60,40,176,2
+"Queen","county:335 Mitchell",987,21,73,1
+"Queen","county:371 Pecos",2423,43,277,-3
+"Queen","county:383 Reagan",3007,116,784,7
+"Queen","county:415 Scurry",179,23,101,1
+"Queen","county:431 Sterling",379,26,323,-4
+"Queen","county:443 Terrell",12,120,368,70
+"Queen","county:445 Terry",81,56,331,-1
+"Queen","county:451 Tom Green",25,24,250,-21
+"Queen","county:461 Upton",524,55,393,1
+"Queen","county:475 Ward",1144,53,336,-12
+"Queen","county:493 Wilson",29,95,265,-94
+"Queen","county:495 Winkler",460,68,312,10
+"Queen","county:501 Yoakum",856,59,271,-10
+"Queen","state",38961,85,635,-1
+"Queen City","county:001 Anderson",28,125,187,-125
+"Queen City","county:005 Angelina",11,291,1224,152
+"Queen City","county:013 Atascosa",978,412,2082,11
+"Queen City","county:025 Bee",122,209,669,-10
+"Queen City","county:089 Colorado",13,475,690,-62
+"Queen City","county:123 DeWitt",33,988,2466,-591
+"Queen City","county:131 Duval",360,112,606,-3
+"Queen City","county:149 Fayette",22,183,600,-55
+"Queen City","county:157 Fort Bend",11,339,610,-79
+"Queen City","county:163 Frio",306,370,1402,51
+"Queen City","county:175 Goliad",16,238,2675,35
+"Queen City","county:177 Gonzales",41,164,461,-51
+"Queen City","county:225 Houston",115,44,978,7
+"Queen City","county:247 Jim Hogg",174,148,774,-17
+"Queen City","county:255 Karnes",4056,406,3710,11
+"Queen City","county:283 La Salle",1719,389,1827,9
+"Queen City","county:285 Lavaca",12,215,1961,-15
+"Queen City","county:297 Live Oak",940,260,2681,13
+"Queen City","county:311 McMullen",947,17,224,-2
+"Queen City","county:313 Madison",15,110,234,-109
+"Queen City","county:347 Nacogdoches",81,29,114,-6
+"Queen City","county:373 Polk",37,78,3265,-3
+"Queen City","county:427 Starr",217,73,1178,1
+"Queen City","county:455 Trinity",35,60,1212,-49
+"Queen City","county:477 Washington",54,69,496,24
+"Queen City","county:479 Webb",2152,164,1344,-5
+"Queen City","county:481 Wharton",54,270,1406,6
+"Queen City","county:493 Wilson",31,110,1409,-15
+"Queen City","county:505 Zapata",1260,86,651,4
+"Queen City","state",13884,220,2101,2
+"Reklaw","county:001 Anderson",43,272,365,-270
+"Reklaw","county:013 Atascosa",958,545,1902,5
+"Reklaw","county:025 Bee",89,147,1411,16
+"Reklaw","county:123 DeWitt",28,336,17574,-138
+"Reklaw","county:149 Fayette",18,127,424,-75
+"Reklaw","county:157 Fort Bend",15,291,953,-154
+"Reklaw","county:175 Goliad",159,108,409,-33
+"Reklaw","county:177 Gonzales",1301,316,1451,-2
+"Reklaw","county:225 Houston",31,130,324,-65
+"Reklaw","county:255 Karnes",4043,343,1988,24
+"Reklaw","county:297 Live Oak",43,209,3624,0
+"Reklaw","county:311 McMullen",15,279,1057,-43
+"Reklaw","county:427 Starr",80,1020,2502,710
+"Reklaw","county:455 Trinity",12,379,4993,373
+"Reklaw","county:469 Victoria",10,199,857,98
+"Reklaw","county:477 Washington",14,310,651,-208
+"Reklaw","county:479 Webb",121,102,936,-4
+"Reklaw","county:493 Wilson",23,289,5474,-142
+"Reklaw","county:505 Zapata",167,250,1182,38
+"Reklaw","state",7200,330,1852,10
+"Rodessa","county:001 Anderson",146,172,1288,-51
+"Rodessa","county:005 Angelina",34,43,601,-9
+"Rodessa","county:067 Cass",203,40,254,-1
+"Rodessa","county:073 Cherokee",336,47,215,14
+"Rodessa","county:159 Franklin",12,99,610,-77
+"Rodessa","county:161 Freestone",1342,36,174,0
+"Rodessa","county:163 Frio",13,102,615,62
+"Rodessa","county:183 Gregg",528,66,257,8
+"Rodessa","county:203 Harrison",1532,62,392,-4
+"Rodessa","county:213 Henderson",364,80,440,9
+"Rodessa","county:225 Houston",35,266,645,111
+"Rodessa","county:289 Leon",265,76,382,5
+"Rodessa","county:293 Limestone",334,54,282,-5
+"Rodessa","county:315 Marion",114,103,417,-13
+"Rodessa","county:323 Maverick",14,385,1267,-100
+"Rodessa","county:347 Nacogdoches",1159,36,167,0
+"Rodessa","county:349 Navarro",51,121,374,-57
+"Rodessa","county:365 Panola",2075,71,390,0
+"Rodessa","county:387 Red River",12,11,33,6
+"Rodessa","county:395 Robertson",172,92,241,24
+"Rodessa","county:401 Rusk",1245,58,233,-3
+"Rodessa","county:405 San Augustine",148,40,277,4
+"Rodessa","county:419 Shelby",323,66,375,-20
+"Rodessa","county:423 Smith",396,70,626,-1
+"Rodessa","county:459 Upshur",309,84,319,6
+"Rodessa","county:467 Van Zandt",79,139,1890,73
+"Rodessa","county:499 Wood",63,133,950,-31
+"Rodessa","state",11350,59,328,0
+"Rustler","basin:Central Basin Platform",10338,21,121,1
+"Rustler","basin:Delaware Basin",2980,175,1044,7
+"Rustler","basin:Midland Basin",8643,60,638,1
+"Rustler","basin:Ozona Arch",100,45,171,-14
+"Rustler","county:003 Andrews",1932,23,84,4
+"Rustler","county:033 Borden",539,77,1111,16
+"Rustler","county:079 Cochran",354,21,206,-3
+"Rustler","county:103 Crane",2114,29,158,0
+"Rustler","county:105 Crockett",52,56,250,-33
+"Rustler","county:107 Crosby",108,10,38,0
+"Rustler","county:109 Culberson",361,168,561,-6
+"Rustler","county:115 Dawson",230,27,115,-4
+"Rustler","county:135 Ector",1916,23,107,-3
+"Rustler","county:165 Gaines",1654,28,127,-2
+"Rustler","county:169 Garza",58,26,604,-1
+"Rustler","county:173 Glasscock",919,67,589,-12
+"Rustler","county:189 Hale",104,22,77,-17
+"Rustler","county:219 Hockley",1316,16,87,-1
+"Rustler","county:227 Howard",1745,77,1324,-3
+"Rustler","county:235 Irion",20,124,403,-37
+"Rustler","county:279 Lamb",37,12,76,6
+"Rustler","county:301 Loving",244,56,384,1
+"Rustler","county:303 Lubbock",76,51,157,-16
+"Rustler","county:305 Lynn",10,51,204,0
+"Rustler","county:317 Martin",468,59,692,8
+"Rustler","county:329 Midland",3620,78,626,2
+"Rustler","county:335 Mitchell",35,123,290,16
+"Rustler","county:365 Panola",156,14,76,-3
+"Rustler","county:371 Pecos",910,158,960,23
+"Rustler","county:383 Reagan",183,54,228,-9
+"Rustler","county:389 Reeves",570,112,826,-3
+"Rustler","county:415 Scurry",151,20,54,-2
+"Rustler","county:445 Terry",498,16,90,1
+"Rustler","county:461 Upton",646,19,110,-7
+"Rustler","county:475 Ward",2957,25,807,1
+"Rustler","county:495 Winkler",1495,20,200,2
+"Rustler","county:501 Yoakum",1499,24,106,1
+"Rustler","state",26985,35,384,0
+"Salado","basin:Central Basin Platform",724,40,251,4
+"Salado","basin:Delaware Basin",513,159,925,-11
+"Salado","basin:Midland Basin",459,36,241,6
+"Salado","county:003 Andrews",160,47,237,10
+"Salado","county:079 Cochran",10,425,468,-440
+"Salado","county:103 Crane",104,41,233,-2
+"Salado","county:135 Ector",140,51,213,6
+"Salado","county:165 Gaines",188,35,163,-5
+"Salado","county:173 Glasscock",79,35,93,24
+"Salado","county:219 Hockley",17,13,985,0
+"Salado","county:227 Howard",165,35,191,4
+"Salado","county:301 Loving",144,101,865,-18
+"Salado","county:317 Martin",31,87,219,-19
+"Salado","county:329 Midland",98,42,214,-1
+"Salado","county:371 Pecos",28,251,1307,17
+"Salado","county:383 Reagan",18,100,349,-100
+"Salado","county:389 Reeves",229,104,666,-12
+"Salado","county:415 Scurry",148,19,46,-3
+"Salado","county:445 Terry",32,28,68,23
+"Salado","county:461 Upton",71,26,965,3
+"Salado","county:475 Ward",124,166,2012,28
+"Salado","county:495 Winkler",161,59,410,-17
+"Salado","county:501 Yoakum",72,36,204,-15
+"Salado","state",2034,42,428,0
+"San Andres","basin:Central Basin Platform",23481,47,232,1
+"San Andres","basin:Delaware Basin",211,797,3621,-1
+"San Andres","basin:Midland Basin",38149,188,1222,1
+"San Andres","basin:Ozona Arch",1751,134,776,-5
+"San Andres","basin:Val Verde Basin",144,165,1618,19
+"San Andres","county:003 Andrews",9957,52,269,1
+"San Andres","county:033 Borden",905,101,871,3
+"San Andres","county:079 Cochran",1596,89,779,3
+"San Andres","county:103 Crane",2700,59,259,7
+"San Andres","county:105 Crockett",1336,81,483,-1
+"San Andres","county:107 Crosby",661,32,359,0
+"San Andres","county:115 Dawson",1396,96,501,9
+"San Andres","county:135 Ector",6251,53,317,-2
+"San Andres","county:151 Fisher",86,260,1412,-31
+"San Andres","county:165 Gaines",4880,57,380,1
+"San Andres","county:169 Garza",1779,76,653,7
+"San Andres","county:173 Glasscock",3288,170,1100,21
+"San Andres","county:189 Hale",72,82,811,49
+"San Andres","county:219 Hockley",3561,121,936,8
+"San Andres","county:227 Howard",6045,185,870,8
+"San Andres","county:235 Irion",1430,111,609,-4
+"San Andres","county:263 Kent",171,64,439,2
+"San Andres","county:279 Lamb",88,423,1816,372
+"San Andres","county:303 Lubbock",158,107,852,30
+"San Andres","county:305 Lynn",97,89,816,-9
+"San Andres","county:317 Martin",7062,211,1334,-17
+"San Andres","county:329 Midland",8354,230,1641,6
+"San Andres","county:335 Mitchell",1549,34,170,1
+"San Andres","county:371 Pecos",2201,44,287,-1
+"San Andres","county:383 Reagan",3283,246,1522,-11
+"San Andres","county:413 Schleicher",10,795,2425,-776
+"San Andres","county:415 Scurry",2261,30,281,0
+"San Andres","county:431 Sterling",521,106,469,14
+"San Andres","county:443 Terrell",13,243,921,4
+"San Andres","county:445 Terry",896,67,568,27
+"San Andres","county:447 Throckmorton",22,1241,1329,-1237
+"San Andres","county:451 Tom Green",235,58,203,2
+"San Andres","county:461 Upton",4596,171,1369,-2
+"San Andres","county:475 Ward",762,59,960,-4
+"San Andres","county:495 Winkler",956,48,323,3
+"San Andres","county:501 Yoakum",5625,58,554,2
+"San Andres","state",84815,95,784,2
+"San Angelo","basin:Central Basin Platform",1423,56,271,6
+"San Angelo","basin:Midland Basin",547,106,697,-3
+"San Angelo","county:003 Andrews",66,103,353,7
+"San Angelo","county:103 Crane",1246,54,233,5
+"San Angelo","county:135 Ector",54,32,135,-1
+"San Angelo","county:165 Gaines",42,233,1625,17
+"San Angelo","county:169 Garza",105,30,142,-23
+"San Angelo","county:227 Howard",307,60,246,-31
+"San Angelo","county:235 Irion",512,98,511,-1
+"San Angelo","county:263 Kent",16,49,149,7
+"San Angelo","county:335 Mitchell",553,44,227,8
+"San Angelo","county:413 Schleicher",76,198,624,3
+"San Angelo","county:415 Scurry",74,99,353,8
+"San Angelo","county:431 Sterling",13,254,758,-17
+"San Angelo","county:451 Tom Green",305,65,266,-19
+"San Angelo","county:475 Ward",20,290,692,-10
+"San Angelo","county:495 Winkler",10,60,325,-4
+"San Angelo","state",3445,61,307,-2
+"San Miguel","county:013 Atascosa",17,299,662,299
+"San Miguel","county:127 Dimmit",3654,221,1520,8
+"San Miguel","county:163 Frio",277,55,566,-4
+"San Miguel","county:283 La Salle",301,76,698,-4
+"San Miguel","county:311 McMullen",174,84,1189,-15
+"San Miguel","county:323 Maverick",639,50,594,7
+"San Miguel","county:479 Webb",891,160,981,-12
+"San Miguel","county:507 Zavala",325,89,403,9
+"San Miguel","state",6301,158,1226,4
+"Santa Rosa","basin:Central Basin Platform",273,109,691,-3
+"Santa Rosa","basin:Midland Basin",14205,132,956,0
+"Santa Rosa","basin:Ozona Arch",36,57,324,-53
+"Santa Rosa","county:003 Andrews",162,66,495,11
+"Santa Rosa","county:033 Borden",275,166,1855,-6
+"Santa Rosa","county:079 Cochran",24,598,1351,-481
+"Santa Rosa","county:103 Crane",22,31,362,-21
+"Santa Rosa","county:115 Dawson",43,260,737,9
+"Santa Rosa","county:135 Ector",93,151,430,-45
+"Santa Rosa","county:165 Gaines",40,82,338,-81
+"Santa Rosa","county:169 Garza",49,237,908,61
+"Santa Rosa","county:173 Glasscock",1949,165,874,-4
+"Santa Rosa","county:219 Hockley",36,217,1030,52
+"Santa Rosa","county:227 Howard",665,201,2598,-30
+"Santa Rosa","county:235 Irion",48,103,203,9
+"Santa Rosa","county:303 Lubbock",16,150,424,-29
+"Santa Rosa","county:317 Martin",4776,146,989,2
+"Santa Rosa","county:329 Midland",6262,106,914,1
+"Santa Rosa","county:335 Mitchell",87,117,295,-22
+"Santa Rosa","county:383 Reagan",173,76,221,8
+"Santa Rosa","county:415 Scurry",21,347,1331,7
+"Santa Rosa","county:445 Terry",10,49,254,-34
+"Santa Rosa","county:461 Upton",103,143,3361,-53
+"Santa Rosa","county:475 Ward",11,79,525,27
+"Santa Rosa","county:495 Winkler",19,238,705,26
+"Santa Rosa","county:501 Yoakum",64,66,616,-7
+"Santa Rosa","state",14967,131,932,0
+"Second Bone Spring","basin:Delaware Basin",3931,203,1532,-5
+"Second Bone Spring","county:109 Culberson",315,153,4836,43
+"Second Bone Spring","county:301 Loving",1370,185,1029,-2
+"Second Bone Spring","county:371 Pecos",49,159,998,-24
+"Second Bone Spring","county:389 Reeves",1625,238,1827,4
+"Second Bone Spring","county:475 Ward",434,165,757,-33
+"Second Bone Spring","county:495 Winkler",142,394,2949,-38
+"Second Bone Spring","state",3938,202,1532,-5
+"Seven Rivers","basin:Central Basin Platform",8043,38,198,1
+"Seven Rivers","basin:Delaware Basin",304,273,1975,6
+"Seven Rivers","basin:Midland Basin",13504,96,850,-5
+"Seven Rivers","basin:Ozona Arch",428,35,261,1
+"Seven Rivers","county:003 Andrews",2920,52,350,0
+"Seven Rivers","county:033 Borden",103,52,193,19
+"Seven Rivers","county:079 Cochran",141,13,55,0
+"Seven Rivers","county:103 Crane",1230,36,179,1
+"Seven Rivers","county:105 Crockett",359,29,180,4
+"Seven Rivers","county:115 Dawson",51,40,363,-6
+"Seven Rivers","county:135 Ector",1462,49,521,-2
+"Seven Rivers","county:165 Gaines",1480,48,196,-1
+"Seven Rivers","county:169 Garza",14,225,309,-225
+"Seven Rivers","county:173 Glasscock",2262,103,901,-10
+"Seven Rivers","county:219 Hockley",270,16,76,5
+"Seven Rivers","county:227 Howard",3475,44,419,-3
+"Seven Rivers","county:235 Irion",78,21,110,-2
+"Seven Rivers","county:317 Martin",315,91,746,0
+"Seven Rivers","county:329 Midland",6455,122,1160,-7
+"Seven Rivers","county:335 Mitchell",340,38,308,7
+"Seven Rivers","county:371 Pecos",2035,38,327,4
+"Seven Rivers","county:383 Reagan",252,70,309,-8
+"Seven Rivers","county:415 Scurry",127,17,141,4
+"Seven Rivers","county:431 Sterling",311,26,215,-2
+"Seven Rivers","county:445 Terry",109,48,148,10
+"Seven Rivers","county:461 Upton",252,60,474,-17
+"Seven Rivers","county:475 Ward",801,40,275,-3
+"Seven Rivers","county:495 Winkler",473,60,259,17
+"Seven Rivers","county:501 Yoakum",253,35,134,-5
+"Seven Rivers","state",25582,59,535,-1
+"Silurian","basin:Central Basin Platform",488,251,1172,-32
+"Silurian","basin:Delaware Basin",89,477,3500,175
+"Silurian","basin:Midland Basin",233,119,595,19
+"Silurian","basin:Ozona Arch",23,118,641,22
+"Silurian","basin:Val Verde Basin",47,115,963,26
+"Silurian","county:003 Andrews",121,316,1416,-39
+"Silurian","county:103 Crane",139,135,427,-50
+"Silurian","county:105 Crockett",44,115,641,24
+"Silurian","county:109 Culberson",12,64,939,-25
+"Silurian","county:135 Ector",108,382,2108,-15
+"Silurian","county:165 Gaines",13,100,896,26
+"Silurian","county:173 Glasscock",15,183,532,39
+"Silurian","county:227 Howard",20,79,185,-78
+"Silurian","county:317 Martin",62,118,562,29
+"Silurian","county:329 Midland",27,141,477,5
+"Silurian","county:371 Pecos",57,422,2241,74
+"Silurian","county:383 Reagan",21,29,212,-22
+"Silurian","county:389 Reeves",16,281,5681,-164
+"Silurian","county:443 Terrell",23,113,378,16
+"Silurian","county:461 Upton",46,198,625,65
+"Silurian","county:475 Ward",38,615,1880,328
+"Silurian","county:495 Winkler",99,287,1243,133
+"Silurian","county:501 Yoakum",21,637,3102,-49
+"Silurian","state",909,211,1172,1
+"Siluro-Devonian","basin:Midland Basin",63,83,245,7
+"Siluro-Devonian","basin:Val Verde Basin",13,130,221,5
+"Siluro-Devonian","county:105 Crockett",20,130,900,29
+"Siluro-Devonian","county:227 Howard",35,65,168,-10
+"Siluro-Devonian","county:317 Martin",15,152,394,34
+"Siluro-Devonian","county:501 Yoakum",15,492,2108,13
+"Siluro-Devonian","state",117,118,1204,20
+"Simpson","basin:Central Basin Platform",269,297,2310,49
+"Simpson","basin:Delaware Basin",45,1151,4768,641
+"Simpson","basin:Midland Basin",56,193,793,59
+"Simpson","basin:Ozona Arch",48,195,1752,48
+"Simpson","basin:Val Verde Basin",64,197,727,-18
+"Simpson","county:003 Andrews",70,261,2598,58
+"Simpson","county:103 Crane",23,139,1376,122
+"Simpson","county:105 Crockett",98,173,882,28
+"Simpson","county:135 Ector",77,305,2676,33
+"Simpson","county:181 Grayson",14,407,1068,219
+"Simpson","county:233 Hutchinson",16,760,2236,-311
+"Simpson","county:285 Lavaca",11,484,3245,138
+"Simpson","county:329 Midland",18,125,326,-4
+"Simpson","county:337 Montague",22,298,811,-85
+"Simpson","county:357 Ochiltree",15,255,653,57
+"Simpson","county:371 Pecos",75,370,2555,129
+"Simpson","county:443 Terrell",21,254,636,-104
+"Simpson","county:461 Upton",28,354,1015,-4
+"Simpson","county:475 Ward",23,1867,3749,641
+"Simpson","county:483 Wheeler",10,705,4187,125
+"Simpson","county:495 Winkler",56,332,2419,133
+"Simpson","state",660,298,2156,38
+"Sligo","county:161 Freestone",25,128,405,-34
+"Sligo","county:203 Harrison",468,21,100,-1
+"Sligo","county:213 Henderson",16,164,2166,-164
+"Sligo","county:255 Karnes",38,71,12499,-35
+"Sligo","county:293 Limestone",46,64,410,-2
+"Sligo","county:315 Marion",23,227,1035,-38
+"Sligo","county:323 Maverick",11,251,792,-90
+"Sligo","county:347 Nacogdoches",27,66,319,41
+"Sligo","county:365 Panola",502,17,143,1
+"Sligo","county:401 Rusk",229,25,124,-7
+"Sligo","county:419 Shelby",54,36,244,19
+"Sligo","county:423 Smith",20,208,376,109
+"Sligo","county:459 Upshur",12,47,145,44
+"Sligo","state",1522,26,215,0
+"Smackover","county:037 Bowie",20,76,487,-56
+"Smackover","county:067 Cass",40,200,1577,140
+"Smackover","county:159 Franklin",32,129,577,-52
+"Smackover","county:161 Freestone",24,409,1647,-212
+"Smackover","county:213 Henderson",13,3550,16127,794
+"Smackover","county:223 Hopkins",26,114,1354,-43
+"Smackover","county:293 Limestone",17,886,2876,-143
+"Smackover","county:349 Navarro",14,206,788,-164
+"Smackover","county:379 Rains",22,682,1438,581
+"Smackover","county:467 Van Zandt",19,452,1895,-318
+"Smackover","county:499 Wood",16,1124,6236,46
+"Smackover","state",270,352,1849,-34
+"Sparta","county:013 Atascosa",11,291,819,-50
+"Sparta","county:015 Austin",26,517,985,501
+"Sparta","county:041 Brazos",146,36,812,-9
+"Sparta","county:089 Colorado",11,152,198,-63
+"Sparta","county:123 DeWitt",123,86,764,-29
+"Sparta","county:131 Duval",16,256,2099,-23
+"Sparta","county:149 Fayette",58,73,564,20
+"Sparta","county:163 Frio",13,1567,1923,-262
+"Sparta","county:177 Gonzales",41,62,851,9
+"Sparta","county:225 Houston",38,268,355,-220
+"Sparta","county:255 Karnes",62,212,1968,28
+"Sparta","county:283 La Salle",1304,285,1829,-7
+"Sparta","county:311 McMullen",583,16,128,-5
+"Sparta","county:313 Madison",16,302,945,-235
+"Sparta","county:347 Nacogdoches",11,252,310,252
+"Sparta","county:351 Newton",11,140,164,-99
+"Sparta","county:373 Polk",75,207,1790,25
+"Sparta","county:455 Trinity",24,134,1665,-95
+"Sparta","county:477 Washington",50,267,426,-242
+"Sparta","county:479 Webb",67,176,752,-46
+"Sparta","county:505 Zapata",57,336,1192,-74
+"Sparta","state",2791,152,1449,-7
+"Spraberry","basin:Central Basin Platform",203,176,952,19
+"Spraberry","basin:Midland Basin",43436,56,803,4
+"Spraberry","basin:Ozona Arch",939,112,831,16
+"Spraberry","basin:Val Verde Basin",198,167,686,5
+"Spraberry","county:003 Andrews",1932,48,472,1
+"Spraberry","county:033 Borden",835,102,1002,7
+"Spraberry","county:103 Crane",30,123,492,-20
+"Spraberry","county:105 Crockett",423,144,822,-4
+"Spraberry","county:115 Dawson",869,50,489,6
+"Spraberry","county:135 Ector",750,39,264,3
+"Spraberry","county:165 Gaines",137,133,799,42
+"Spraberry","county:169 Garza",203,70,723,14
+"Spraberry","county:173 Glasscock",3718,59,1104,7
+"Spraberry","county:227 Howard",4834,93,1215,7
+"Spraberry","county:235 Irion",1386,160,976,10
+"Spraberry","county:305 Lynn",20,111,524,-77
+"Spraberry","county:317 Martin",9210,43,673,6
+"Spraberry","county:329 Midland",9982,60,779,3
+"Spraberry","county:335 Mitchell",29,324,2834,-296
+"Spraberry","county:383 Reagan",4263,40,665,2
+"Spraberry","county:413 Schleicher",36,124,934,-17
+"Spraberry","county:415 Scurry",62,300,1457,28
+"Spraberry","county:431 Sterling",142,103,343,-6
+"Spraberry","county:445 Terry",98,229,1100,-19
+"Spraberry","county:451 Tom Green",77,75,330,-13
+"Spraberry","county:461 Upton",6432,70,825,5
+"Spraberry","state",45483,59,834,5
+"Strawn","basin:Central Basin Platform",825,97,542,-2
+"Strawn","basin:Delaware Basin",256,214,1083,-3
+"Strawn","basin:Midland Basin",13332,37,189,0
+"Strawn","basin:Ozona Arch",339,121,838,-7
+"Strawn","basin:Val Verde Basin",3427,73,333,0
+"Strawn","county:003 Andrews",1440,43,202,-3
+"Strawn","county:009 Archer",316,261,1423,-15
+"Strawn","county:023 Baylor",63,134,566,-9
+"Strawn","county:033 Borden",216,26,244,-7
+"Strawn","county:049 Brown",36,330,1192,-64
+"Strawn","county:059 Callahan",18,223,1028,-33
+"Strawn","county:077 Clay",162,751,1836,-115
+"Strawn","county:079 Cochran",17,341,3913,-16
+"Strawn","county:081 Coke",153,61,433,-3
+"Strawn","county:083 Coleman",23,13,224,-3
+"Strawn","county:093 Comanche",30,245,984,-151
+"Strawn","county:095 Concho",99,81,552,12
+"Strawn","county:097 Cooke",471,285,1161,-76
+"Strawn","county:101 Cottle",15,401,2609,266
+"Strawn","county:103 Crane",180,100,406,-27
+"Strawn","county:105 Crockett",1112,85,401,-3
+"Strawn","county:109 Culberson",21,845,4373,-57
+"Strawn","county:115 Dawson",172,54,304,-6
+"Strawn","county:121 Denton",210,889,2870,-83
+"Strawn","county:133 Eastland",315,189,883,6
+"Strawn","county:135 Ector",811,36,269,-2
+"Strawn","county:137 Edwards",104,134,934,-20
+"Strawn","county:139 Ellis",22,203,1022,141
+"Strawn","county:143 Erath",236,199,1125,10
+"Strawn","county:151 Fisher",281,84,452,-7
+"Strawn","county:155 Foard",13,663,2687,607
+"Strawn","county:165 Gaines",131,99,578,27
+"Strawn","county:169 Garza",265,25,214,-8
+"Strawn","county:173 Glasscock",2137,24,95,2
+"Strawn","county:181 Grayson",95,1085,3318,213
+"Strawn","county:197 Hardeman",61,461,3320,-55
+"Strawn","county:207 Haskell",218,36,645,7
+"Strawn","county:217 Hill",82,63,845,3
+"Strawn","county:219 Hockley",68,89,607,-12
+"Strawn","county:221 Hood",118,809,2456,149
+"Strawn","county:227 Howard",1074,44,210,-1
+"Strawn","county:235 Irion",95,70,534,31
+"Strawn","county:237 Jack",751,470,2223,2
+"Strawn","county:251 Johnson",892,379,2667,62
+"Strawn","county:253 Jones",160,43,177,-8
+"Strawn","county:263 Kent",231,46,206,0
+"Strawn","county:267 Kimble",17,430,4613,-42
+"Strawn","county:269 King",197,56,306,16
+"Strawn","county:275 Knox",49,132,554,-35
+"Strawn","county:301 Loving",151,138,642,-3
+"Strawn","county:305 Lynn",34,20,59,1
+"Strawn","county:307 McCulloch",109,23,111,-1
+"Strawn","county:317 Martin",3180,35,123,3
+"Strawn","county:327 Menard",58,62,143,5
+"Strawn","county:329 Midland",2403,36,140,1
+"Strawn","county:335 Mitchell",108,38,186,-11
+"Strawn","county:337 Montague",298,678,2861,-21
+"Strawn","county:353 Nolan",344,94,361,-12
+"Strawn","county:359 Oldham",27,101,437,-3
+"Strawn","county:363 Palo Pinto",794,368,1504,-5
+"Strawn","county:367 Parker",386,388,1312,-15
+"Strawn","county:371 Pecos",99,250,3570,43
+"Strawn","county:383 Reagan",627,46,296,5
+"Strawn","county:399 Runnels",72,43,319,0
+"Strawn","county:413 Schleicher",545,67,330,-8
+"Strawn","county:415 Scurry",284,93,480,-1
+"Strawn","county:417 Shackelford",108,99,678,-7
+"Strawn","county:429 Stephens",777,213,872,14
+"Strawn","county:431 Sterling",121,24,188,-1
+"Strawn","county:433 Stonewall",186,41,213,16
+"Strawn","county:435 Sutton",2045,64,257,0
+"Strawn","county:439 Tarrant",44,637,1496,-9
+"Strawn","county:441 Taylor",35,49,529,6
+"Strawn","county:443 Terrell",202,197,976,26
+"Strawn","county:445 Terry",62,76,425,14
+"Strawn","county:447 Throckmorton",197,305,1021,46
+"Strawn","county:451 Tom Green",276,56,347,3
+"Strawn","county:461 Upton",1689,72,435,-3
+"Strawn","county:465 Val Verde",72,350,1063,126
+"Strawn","county:475 Ward",68,133,539,2
+"Strawn","county:485 Wichita",79,314,1032,-152
+"Strawn","county:487 Wilbarger",145,109,1185,13
+"Strawn","county:495 Winkler",78,362,1079,58
+"Strawn","county:497 Wise",747,471,1954,-29
+"Strawn","county:501 Yoakum",63,175,483,-2
+"Strawn","county:503 Young",523,324,1087,3
+"Strawn","state",30264,67,713,1
+"Sub-Clarksville","county:001 Anderson",77,241,1359,21
+"Sub-Clarksville","county:041 Brazos",22,25,129,-2
+"Sub-Clarksville","county:063 Camp",77,18,81,0
+"Sub-Clarksville","county:073 Cherokee",52,165,690,16
+"Sub-Clarksville","county:159 Franklin",37,204,501,-39
+"Sub-Clarksville","county:161 Freestone",62,148,440,-13
+"Sub-Clarksville","county:185 Grimes",59,27,430,-8
+"Sub-Clarksville","county:223 Hopkins",31,24,288,17
+"Sub-Clarksville","county:225 Houston",137,47,185,-7
+"Sub-Clarksville","county:289 Leon",278,41,273,-11
+"Sub-Clarksville","county:313 Madison",395,57,344,1
+"Sub-Clarksville","county:343 Morris",22,32,84,24
+"Sub-Clarksville","county:349 Navarro",34,47,1332,5
+"Sub-Clarksville","county:423 Smith",20,407,727,18
+"Sub-Clarksville","county:449 Titus",36,166,887,-63
+"Sub-Clarksville","county:467 Van Zandt",18,247,1010,121
+"Sub-Clarksville","county:499 Wood",336,78,457,24
+"Sub-Clarksville","state",1718,60,457,3
+"Tansill","basin:Central Basin Platform",3173,14,114,1
+"Tansill","basin:Delaware Basin",78,85,520,37
+"Tansill","basin:Midland Basin",334,61,374,11
+"Tansill","county:003 Andrews",319,52,279,6
+"Tansill","county:033 Borden",14,33,125,-3
+"Tansill","county:079 Cochran",15,27,178,17
+"Tansill","county:103 Crane",164,34,131,-5
+"Tansill","county:115 Dawson",15,31,587,-12
+"Tansill","county:135 Ector",207,53,142,-14
+"Tansill","county:165 Gaines",279,41,131,-2
+"Tansill","county:173 Glasscock",21,48,143,12
+"Tansill","county:219 Hockley",54,34,239,13
+"Tansill","county:227 Howard",16,76,1183,17
+"Tansill","county:317 Martin",65,70,179,10
+"Tansill","county:329 Midland",63,69,201,5
+"Tansill","county:371 Pecos",142,93,633,-25
+"Tansill","county:383 Reagan",35,238,698,-24
+"Tansill","county:415 Scurry",148,19,51,2
+"Tansill","county:445 Terry",37,43,449,7
+"Tansill","county:461 Upton",17,182,14161,101
+"Tansill","county:475 Ward",1620,11,56,1
+"Tansill","county:495 Winkler",746,8,138,2
+"Tansill","county:501 Yoakum",83,38,94,-3
+"Tansill","state",4071,20,139,1
+"Taylor Group","county:001 Anderson",17,72,1888,-28
+"Taylor Group","county:015 Austin",11,379,980,-316
+"Taylor Group","county:021 Bastrop",181,36,488,11
+"Taylor Group","county:041 Brazos",33,315,877,5
+"Taylor Group","county:051 Burleson",105,137,574,-20
+"Taylor Group","county:055 Caldwell",96,338,1410,-213
+"Taylor Group","county:073 Cherokee",58,60,314,-19
+"Taylor Group","county:123 DeWitt",48,99,696,9
+"Taylor Group","county:139 Ellis",32,647,661,-647
+"Taylor Group","county:149 Fayette",252,60,365,7
+"Taylor Group","county:177 Gonzales",53,362,1011,50
+"Taylor Group","county:183 Gregg",189,50,234,1
+"Taylor Group","county:185 Grimes",13,1074,2016,429
+"Taylor Group","county:187 Guadalupe",41,132,976,14
+"Taylor Group","county:203 Harrison",209,35,276,2
+"Taylor Group","county:213 Henderson",17,74,206,4
+"Taylor Group","county:241 Jasper",67,68,241,-32
+"Taylor Group","county:255 Karnes",31,1801,2981,121
+"Taylor Group","county:287 Lee",173,38,472,7
+"Taylor Group","county:315 Marion",10,151,462,-28
+"Taylor Group","county:331 Milam",11,90,484,-79
+"Taylor Group","county:349 Navarro",32,252,1372,-155
+"Taylor Group","county:351 Newton",63,53,287,13
+"Taylor Group","county:365 Panola",441,47,217,-8
+"Taylor Group","county:373 Polk",19,249,713,57
+"Taylor Group","county:395 Robertson",14,467,9031,5
+"Taylor Group","county:401 Rusk",593,43,283,0
+"Taylor Group","county:403 Sabine",10,66,116,25
+"Taylor Group","county:423 Smith",320,93,339,26
+"Taylor Group","county:457 Tyler",44,106,345,-4
+"Taylor Group","county:459 Upshur",42,223,7645,-7
+"Taylor Group","county:467 Van Zandt",10,563,1182,-469
+"Taylor Group","county:477 Washington",121,80,388,9
+"Taylor Group","county:493 Wilson",56,97,842,-43
+"Taylor Group","county:499 Wood",77,165,768,34
+"Taylor Group","state",3570,70,550,0
+"Tecovas","basin:Midland Basin",20,66,340,-67
+"Tecovas","county:329 Midland",20,66,340,-67
+"Tecovas","state",24,75,340,-67
+"Third Bone Spring","basin:Delaware Basin",4248,261,1580,-10
+"Third Bone Spring","county:109 Culberson",325,529,11460,6
+"Third Bone Spring","county:179 Gray",25,67,220,67
+"Third Bone Spring","county:301 Loving",1185,282,1053,-22
+"Third Bone Spring","county:371 Pecos",56,185,828,-5
+"Third Bone Spring","county:389 Reeves",1841,262,1847,-4
+"Third Bone Spring","county:475 Ward",674,181,842,-11
+"Third Bone Spring","county:495 Winkler",169,336,1396,-45
+"Third Bone Spring","state",4275,259,1540,-8
+"Travis Peak","county:001 Anderson",85,120,903,-36
+"Travis Peak","county:005 Angelina",186,80,553,13
+"Travis Peak","county:037 Bowie",16,30,117,-25
+"Travis Peak","county:067 Cass",53,47,128,19
+"Travis Peak","county:073 Cherokee",436,57,236,-5
+"Travis Peak","county:159 Franklin",31,271,1300,2
+"Travis Peak","county:161 Freestone",2976,31,138,6
+"Travis Peak","county:183 Gregg",894,37,193,-2
+"Travis Peak","county:203 Harrison",2986,32,194,1
+"Travis Peak","county:213 Henderson",345,52,280,5
+"Travis Peak","county:225 Houston",28,268,1718,57
+"Travis Peak","county:289 Leon",515,68,270,-13
+"Travis Peak","county:293 Limestone",1189,34,159,-1
+"Travis Peak","county:315 Marion",173,57,181,0
+"Travis Peak","county:343 Morris",11,30,60,20
+"Travis Peak","county:347 Nacogdoches",1247,40,196,0
+"Travis Peak","county:349 Navarro",45,138,504,-31
+"Travis Peak","county:365 Panola",5438,35,235,0
+"Travis Peak","county:387 Red River",30,38,217,29
+"Travis Peak","county:395 Robertson",851,45,202,8
+"Travis Peak","county:401 Rusk",2506,40,217,0
+"Travis Peak","county:405 San Augustine",145,83,251,26
+"Travis Peak","county:419 Shelby",548,65,428,-3
+"Travis Peak","county:423 Smith",588,62,400,9
+"Travis Peak","county:459 Upshur",521,57,239,-5
+"Travis Peak","county:467 Van Zandt",40,145,2611,-41
+"Travis Peak","county:499 Wood",41,144,1398,-10
+"Travis Peak","state",21956,39,220,1
+"Trinity Group","basin:Val Verde Basin",10,225,888,-21
+"Trinity Group","county:009 Archer",25,232,246,232
+"Trinity Group","county:097 Cooke",38,67,846,3
+"Trinity Group","county:367 Parker",24,94,169,-88
+"Trinity Group","state",124,134,501,4
+"Tubb","basin:Central Basin Platform",6519,51,259,-2
+"Tubb","basin:Delaware Basin",210,399,2818,10
+"Tubb","basin:Midland Basin",523,139,1203,1
+"Tubb","county:003 Andrews",1885,48,469,-5
+"Tubb","county:065 Carson",29,124,335,-1
+"Tubb","county:081 Coke",41,33,84,-21
+"Tubb","county:103 Crane",1947,52,218,5
+"Tubb","county:125 Dickens",11,15,55,7
+"Tubb","county:135 Ector",1774,65,404,0
+"Tubb","county:165 Gaines",1324,44,256,3
+"Tubb","county:173 Glasscock",16,391,2400,228
+"Tubb","county:189 Hale",73,145,384,74
+"Tubb","county:219 Hockley",247,69,318,34
+"Tubb","county:227 Howard",66,50,105,-39
+"Tubb","county:233 Hutchinson",28,77,110,72
+"Tubb","county:263 Kent",54,13,248,0
+"Tubb","county:279 Lamb",57,146,720,-10
+"Tubb","county:303 Lubbock",54,19,330,6
+"Tubb","county:335 Mitchell",100,42,1070,0
+"Tubb","county:341 Moore",157,22,187,-2
+"Tubb","county:353 Nolan",13,257,377,-19
+"Tubb","county:359 Oldham",12,373,993,295
+"Tubb","county:371 Pecos",312,80,1924,-5
+"Tubb","county:375 Potter",228,57,216,7
+"Tubb","county:415 Scurry",45,75,192,-9
+"Tubb","county:421 Sherman",63,26,235,3
+"Tubb","county:431 Sterling",17,84,193,-2
+"Tubb","county:445 Terry",224,61,198,37
+"Tubb","county:475 Ward",359,120,828,-9
+"Tubb","county:495 Winkler",126,99,326,18
+"Tubb","county:501 Yoakum",312,65,192,-32
+"Tubb","state",9626,56,345,0
+"Upper Clear Fork","basin:Central Basin Platform",2591,53,303,3
+"Upper Clear Fork","basin:Midland Basin",240,87,1171,-22
+"Upper Clear Fork","basin:Val Verde Basin",19,155,1138,12
+"Upper Clear Fork","county:003 Andrews",676,56,328,-18
+"Upper Clear Fork","county:103 Crane",88,56,287,-25
+"Upper Clear Fork","county:105 Crockett",29,166,968,-8
+"Upper Clear Fork","county:135 Ector",565,54,212,-8
+"Upper Clear Fork","county:165 Gaines",1571,57,392,16
+"Upper Clear Fork","county:173 Glasscock",16,269,526,34
+"Upper Clear Fork","county:189 Hale",22,81,219,60
+"Upper Clear Fork","county:219 Hockley",147,48,410,-11
+"Upper Clear Fork","county:227 Howard",39,232,1547,77
+"Upper Clear Fork","county:235 Irion",12,126,1233,55
+"Upper Clear Fork","county:303 Lubbock",98,60,453,-36
+"Upper Clear Fork","county:317 Martin",98,100,434,-29
+"Upper Clear Fork","county:329 Midland",31,32,921,3
+"Upper Clear Fork","county:335 Mitchell",1315,26,153,12
+"Upper Clear Fork","county:371 Pecos",37,92,371,-22
+"Upper Clear Fork","county:415 Scurry",130,71,515,2
+"Upper Clear Fork","county:445 Terry",222,64,368,7
+"Upper Clear Fork","county:461 Upton",21,64,457,-50
+"Upper Clear Fork","county:475 Ward",12,200,369,46
+"Upper Clear Fork","county:495 Winkler",19,263,520,-60
+"Upper Clear Fork","county:501 Yoakum",498,159,524,-8
+"Upper Clear Fork","state",5677,52,375,6
+"Upper San Andres","basin:Central Basin Platform",420,35,128,-5
+"Upper San Andres","county:003 Andrews",389,36,118,-4
+"Upper San Andres","county:135 Ector",21,14,208,-5
+"Upper San Andres","county:165 Gaines",13,320,1315,-146
+"Upper San Andres","state",441,36,139,-5
+"Upper Spraberry","basin:Central Basin Platform",39,111,1294,-7
+"Upper Spraberry","basin:Midland Basin",13277,20,107,0
+"Upper Spraberry","basin:Ozona Arch",408,34,233,-4
+"Upper Spraberry","basin:Val Verde Basin",24,38,230,0
+"Upper Spraberry","county:003 Andrews",263,26,137,3
+"Upper Spraberry","county:033 Borden",278,65,296,18
+"Upper Spraberry","county:105 Crockett",45,125,1112,-35
+"Upper Spraberry","county:115 Dawson",326,38,278,-1
+"Upper Spraberry","county:135 Ector",266,129,1617,15
+"Upper Spraberry","county:165 Gaines",27,55,228,-1
+"Upper Spraberry","county:169 Garza",38,124,489,-14
+"Upper Spraberry","county:173 Glasscock",1189,24,152,0
+"Upper Spraberry","county:227 Howard",491,52,406,5
+"Upper Spraberry","county:235 Irion",399,41,279,-6
+"Upper Spraberry","county:305 Lynn",27,44,129,2
+"Upper Spraberry","county:317 Martin",2202,18,70,0
+"Upper Spraberry","county:329 Midland",3358,16,57,0
+"Upper Spraberry","county:383 Reagan",2902,16,63,0
+"Upper Spraberry","county:431 Sterling",20,30,113,20
+"Upper Spraberry","county:445 Terry",18,75,545,-19
+"Upper Spraberry","county:461 Upton",1941,22,101,-1
+"Upper Spraberry","state",13801,20,117,0
+"Vicksburg","county:015 Austin",15,170,270,132
+"Vicksburg","county:025 Bee",296,84,427,-22
+"Vicksburg","county:047 Brooks",221,440,3090,-2
+"Vicksburg","county:071 Chambers",47,561,2224,42
+"Vicksburg","county:089 Colorado",78,177,699,-88
+"Vicksburg","county:123 DeWitt",1273,394,2898,30
+"Vicksburg","county:131 Duval",61,547,2047,89
+"Vicksburg","county:157 Fort Bend",149,1192,3315,103
+"Vicksburg","county:175 Goliad",510,68,289,1
+"Vicksburg","county:199 Hardin",83,396,3045,-139
+"Vicksburg","county:201 Harris",119,412,1157,-32
+"Vicksburg","county:215 Hidalgo",364,739,4481,16
+"Vicksburg","county:239 Jackson",121,126,395,23
+"Vicksburg","county:241 Jasper",16,120,744,-15
+"Vicksburg","county:245 Jefferson",63,198,673,19
+"Vicksburg","county:247 Jim Hogg",14,1026,4134,-13
+"Vicksburg","county:249 Jim Wells",123,267,1375,-25
+"Vicksburg","county:255 Karnes",28,259,906,-197
+"Vicksburg","county:261 Kenedy",49,277,1345,-24
+"Vicksburg","county:273 Kleberg",53,584,1491,352
+"Vicksburg","county:285 Lavaca",418,197,1640,29
+"Vicksburg","county:291 Liberty",182,510,4609,-18
+"Vicksburg","county:297 Live Oak",16,73,2792,33
+"Vicksburg","county:339 Montgomery",65,94,463,10
+"Vicksburg","county:351 Newton",20,408,1614,-169
+"Vicksburg","county:355 Nueces",130,373,1328,49
+"Vicksburg","county:361 Orange",40,139,647,-20
+"Vicksburg","county:373 Polk",59,112,560,1
+"Vicksburg","county:391 Refugio",66,161,888,-34
+"Vicksburg","county:409 San Patricio",108,221,1974,-12
+"Vicksburg","county:427 Starr",447,543,2122,-52
+"Vicksburg","county:457 Tyler",63,256,1238,8
+"Vicksburg","county:469 Victoria",213,116,3549,-24
+"Vicksburg","county:473 Waller",16,219,700,219
+"Vicksburg","county:481 Wharton",258,105,424,7
+"Vicksburg","state",5824,255,2181,4
+"Viola","county:077 Clay",21,22,315,-7
+"Viola","county:097 Cooke",104,71,410,-37
+"Viola","county:113 Dallas",18,967,998,-967
+"Viola","county:121 Denton",982,40,201,6
+"Viola","county:181 Grayson",119,327,2659,48
+"Viola","county:211 Hemphill",12,280,1055,-46
+"Viola","county:233 Hutchinson",11,380,1644,-139
+"Viola","county:251 Johnson",16,153,693,-34
+"Viola","county:337 Montague",185,85,357,-20
+"Viola","county:439 Tarrant",393,66,382,5
+"Viola","county:497 Wise",505,48,190,3
+"Viola","state",2422,56,378,2
+"Waddell","basin:Central Basin Platform",349,219,2527,18
+"Waddell","basin:Delaware Basin",40,542,3487,-267
+"Waddell","county:003 Andrews",22,167,1038,-22
+"Waddell","county:103 Crane",115,168,6384,-4
+"Waddell","county:135 Ector",101,356,2296,63
+"Waddell","county:339 Montgomery",12,45,241,-22
+"Waddell","county:371 Pecos",47,158,1391,18
+"Waddell","county:475 Ward",42,602,2530,-519
+"Waddell","county:495 Winkler",67,299,2663,52
+"Waddell","state",421,251,2588,-4
+"Washita Group","county:159 Franklin",26,15,96,5
+"Washita Group","county:449 Titus",15,47,610,47
+"Washita Group","county:499 Wood",23,652,2536,612
+"Washita Group","state",73,140,1526,24
+"Weches","county:157 Fort Bend",24,357,1114,-329
+"Weches","county:225 Houston",24,412,4304,-416
+"Weches","county:347 Nacogdoches",45,141,206,141
+"Weches","county:455 Trinity",13,557,3646,557
+"Weches","county:477 Washington",37,81,168,-30
+"Weches","county:481 Wharton",16,93,2486,87
+"Weches","state",189,157,1149,25
+"Wichita","basin:Central Basin Platform",917,47,252,-2
+"Wichita","basin:Midland Basin",39,153,2214,75
+"Wichita","county:003 Andrews",655,38,168,-3
+"Wichita","county:103 Crane",102,74,344,21
+"Wichita","county:135 Ector",91,73,361,-10
+"Wichita","county:165 Gaines",76,115,615,-62
+"Wichita","county:169 Garza",35,599,4650,42
+"Wichita","county:173 Glasscock",16,63,224,21
+"Wichita","county:227 Howard",12,14,151,11
+"Wichita","county:335 Mitchell",54,102,611,-53
+"Wichita","county:371 Pecos",21,288,689,-216
+"Wichita","county:415 Scurry",1024,25,123,0
+"Wichita","county:495 Winkler",31,188,2020,90
+"Wichita","county:501 Yoakum",117,154,845,-21
+"Wichita","state",2268,38,296,-2
+"Wichita-Albany","basin:Central Basin Platform",3498,69,383,3
+"Wichita-Albany","basin:Delaware Basin",80,147,1400,-18
+"Wichita-Albany","basin:Midland Basin",1407,195,2344,3
+"Wichita-Albany","basin:Val Verde Basin",31,327,1428,302
+"Wichita-Albany","county:003 Andrews",1062,73,519,-9
+"Wichita-Albany","county:033 Borden",36,861,2538,616
+"Wichita-Albany","county:081 Coke",11,20,40,-15
+"Wichita-Albany","county:101 Cottle",28,236,310,221
+"Wichita-Albany","county:103 Crane",1082,53,212,13
+"Wichita-Albany","county:105 Crockett",42,268,1379,104
+"Wichita-Albany","county:135 Ector",567,65,384,-12
+"Wichita-Albany","county:155 Foard",13,529,681,529
+"Wichita-Albany","county:165 Gaines",345,68,487,34
+"Wichita-Albany","county:169 Garza",27,40,230,32
+"Wichita-Albany","county:173 Glasscock",1001,221,2564,11
+"Wichita-Albany","county:219 Hockley",121,151,741,-96
+"Wichita-Albany","county:227 Howard",100,74,1231,20
+"Wichita-Albany","county:235 Irion",73,48,561,-4
+"Wichita-Albany","county:263 Kent",63,44,560,-2
+"Wichita-Albany","county:317 Martin",10,205,471,-77
+"Wichita-Albany","county:335 Mitchell",34,421,875,-250
+"Wichita-Albany","county:341 Moore",12,62,823,1
+"Wichita-Albany","county:353 Nolan",24,219,1550,-60
+"Wichita-Albany","county:371 Pecos",292,197,946,-35
+"Wichita-Albany","county:375 Potter",12,282,544,-96
+"Wichita-Albany","county:383 Reagan",20,48,671,1
+"Wichita-Albany","county:413 Schleicher",31,122,419,62
+"Wichita-Albany","county:415 Scurry",1064,28,172,0
+"Wichita-Albany","county:431 Sterling",100,316,814,-12
+"Wichita-Albany","county:461 Upton",12,420,1262,-277
+"Wichita-Albany","county:475 Ward",219,140,657,31
+"Wichita-Albany","county:495 Winkler",314,96,454,0
+"Wichita-Albany","county:501 Yoakum",108,128,512,-57
+"Wichita-Albany","state",6877,77,674,1
+"Wilcox Group","county:001 Anderson",99,244,747,-189
+"Wilcox Group","county:013 Atascosa",1086,599,2519,22
+"Wilcox Group","county:015 Austin",111,157,1321,-15
+"Wilcox Group","county:021 Bastrop",38,896,1932,-395
+"Wilcox Group","county:025 Bee",185,171,1346,-16
+"Wilcox Group","county:029 Bexar",19,179,250,133
+"Wilcox Group","county:041 Brazos",239,652,2356,5
+"Wilcox Group","county:051 Burleson",404,602,2088,8
+"Wilcox Group","county:055 Caldwell",33,436,654,-38
+"Wilcox Group","county:089 Colorado",368,80,561,12
+"Wilcox Group","county:123 DeWitt",2315,287,1578,45
+"Wilcox Group","county:127 Dimmit",105,250,1092,-64
+"Wilcox Group","county:131 Duval",304,308,2740,51
+"Wilcox Group","county:149 Fayette",317,450,3358,-9
+"Wilcox Group","county:157 Fort Bend",78,427,1927,-14
+"Wilcox Group","county:163 Frio",96,272,2462,115
+"Wilcox Group","county:175 Goliad",192,239,1155,30
+"Wilcox Group","county:177 Gonzales",1373,419,2423,20
+"Wilcox Group","county:185 Grimes",59,663,4141,-101
+"Wilcox Group","county:187 Guadalupe",19,274,613,209
+"Wilcox Group","county:199 Hardin",82,133,622,29
+"Wilcox Group","county:201 Harris",74,167,1195,19
+"Wilcox Group","county:225 Houston",119,72,490,-55
+"Wilcox Group","county:239 Jackson",28,135,450,28
+"Wilcox Group","county:241 Jasper",152,86,551,-1
+"Wilcox Group","county:247 Jim Hogg",44,169,1292,29
+"Wilcox Group","county:255 Karnes",4310,689,3654,24
+"Wilcox Group","county:283 La Salle",2325,489,2526,0
+"Wilcox Group","county:285 Lavaca",769,113,704,1
+"Wilcox Group","county:287 Lee",139,504,3438,-9
+"Wilcox Group","county:291 Liberty",32,179,990,132
+"Wilcox Group","county:297 Live Oak",1063,492,2567,-26
+"Wilcox Group","county:311 McMullen",2050,396,2170,-14
+"Wilcox Group","county:313 Madison",109,849,3572,34
+"Wilcox Group","county:323 Maverick",12,3,744,-1
+"Wilcox Group","county:331 Milam",147,310,946,6
+"Wilcox Group","county:339 Montgomery",129,121,1968,8
+"Wilcox Group","county:351 Newton",154,82,540,-2
+"Wilcox Group","county:373 Polk",271,69,458,-3
+"Wilcox Group","county:403 Sabine",14,39,487,6
+"Wilcox Group","county:407 San Jacinto",130,73,1013,-24
+"Wilcox Group","county:427 Starr",63,419,7943,80
+"Wilcox Group","county:455 Trinity",27,599,2724,-112
+"Wilcox Group","county:457 Tyler",228,53,282,-7
+"Wilcox Group","county:467 Van Zandt",67,109,281,-4
+"Wilcox Group","county:469 Victoria",80,241,1184,51
+"Wilcox Group","county:471 Walker",39,278,3423,37
+"Wilcox Group","county:473 Waller",67,49,455,3
+"Wilcox Group","county:477 Washington",270,414,2280,68
+"Wilcox Group","county:479 Webb",3633,207,2419,-4
+"Wilcox Group","county:481 Wharton",159,175,1219,2
+"Wilcox Group","county:493 Wilson",238,552,2326,-125
+"Wilcox Group","county:505 Zapata",1154,100,1184,9
+"Wilcox Group","county:507 Zavala",18,182,2428,-3
+"Wilcox Group","state",25702,313,2424,3
+"Wolfcamp","basin:Central Basin Platform",3026,91,474,-4
+"Wolfcamp","basin:Delaware Basin",11496,48,688,1
+"Wolfcamp","basin:Midland Basin",34533,44,335,2
+"Wolfcamp","basin:Ozona Arch",1588,43,447,4
+"Wolfcamp","basin:Val Verde Basin",5403,41,529,2
+"Wolfcamp","county:003 Andrews",2484,61,324,-5
+"Wolfcamp","county:033 Borden",486,65,367,-5
+"Wolfcamp","county:065 Carson",13,317,1287,-41
+"Wolfcamp","county:079 Cochran",20,456,1057,-53
+"Wolfcamp","county:081 Coke",37,346,1361,111
+"Wolfcamp","county:103 Crane",891,58,352,-4
+"Wolfcamp","county:105 Crockett",1545,67,941,4
+"Wolfcamp","county:109 Culberson",1221,87,2861,-4
+"Wolfcamp","county:115 Dawson",294,40,225,-1
+"Wolfcamp","county:135 Ector",1363,50,357,7
+"Wolfcamp","county:137 Edwards",172,157,612,21
+"Wolfcamp","county:151 Fisher",36,347,2850,-34
+"Wolfcamp","county:165 Gaines",228,161,521,6
+"Wolfcamp","county:169 Garza",101,136,1381,-44
+"Wolfcamp","county:173 Glasscock",3138,40,397,6
+"Wolfcamp","county:189 Hale",11,292,1064,19
+"Wolfcamp","county:195 Hansford",58,193,1082,45
+"Wolfcamp","county:205 Hartley",55,136,882,23
+"Wolfcamp","county:211 Hemphill",31,40,207,4
+"Wolfcamp","county:219 Hockley",75,286,1066,126
+"Wolfcamp","county:227 Howard",3271,62,439,1
+"Wolfcamp","county:233 Hutchinson",29,88,373,-33
+"Wolfcamp","county:235 Irion",2887,46,542,0
+"Wolfcamp","county:263 Kent",150,227,1288,17
+"Wolfcamp","county:279 Lamb",10,527,1360,-502
+"Wolfcamp","county:295 Lipscomb",34,38,351,1
+"Wolfcamp","county:301 Loving",3088,35,555,-3
+"Wolfcamp","county:305 Lynn",18,137,594,-82
+"Wolfcamp","county:317 Martin",6327,41,219,2
+"Wolfcamp","county:329 Midland",5800,40,249,0
+"Wolfcamp","county:335 Mitchell",146,101,811,-7
+"Wolfcamp","county:341 Moore",60,65,335,4
+"Wolfcamp","county:353 Nolan",66,133,3265,-90
+"Wolfcamp","county:357 Ochiltree",59,26,104,-10
+"Wolfcamp","county:359 Oldham",11,289,2090,-123
+"Wolfcamp","county:371 Pecos",827,227,1374,9
+"Wolfcamp","county:375 Potter",60,531,1456,-88
+"Wolfcamp","county:383 Reagan",3605,47,528,5
+"Wolfcamp","county:389 Reeves",5684,42,594,4
+"Wolfcamp","county:393 Roberts",92,156,732,-10
+"Wolfcamp","county:413 Schleicher",693,104,1123,5
+"Wolfcamp","county:415 Scurry",1836,29,366,-2
+"Wolfcamp","county:417 Shackelford",14,96,914,-84
+"Wolfcamp","county:431 Sterling",745,125,1277,8
+"Wolfcamp","county:433 Stonewall",15,5,436,-3
+"Wolfcamp","county:435 Sutton",4231,33,338,1
+"Wolfcamp","county:443 Terrell",212,289,3263,53
+"Wolfcamp","county:445 Terry",122,69,960,32
+"Wolfcamp","county:447 Throckmorton",48,85,417,-56
+"Wolfcamp","county:451 Tom Green",313,44,305,9
+"Wolfcamp","county:461 Upton",6267,43,358,5
+"Wolfcamp","county:465 Val Verde",44,366,1390,1
+"Wolfcamp","county:475 Ward",1001,108,624,-6
+"Wolfcamp","county:483 Wheeler",14,277,496,14
+"Wolfcamp","county:495 Winkler",477,157,813,11
+"Wolfcamp","county:501 Yoakum",224,100,515,-12
+"Wolfcamp","state",60799,48,483,2
+"Wolfcamp A","basin:Delaware Basin",185,268,2647,-44
+"Wolfcamp A","basin:Midland Basin",193,79,523,8
+"Wolfcamp A","basin:Ozona Arch",86,50,727,-1
+"Wolfcamp A","basin:Val Verde Basin",117,106,694,28
+"Wolfcamp A","county:003 Andrews",10,106,370,1
+"Wolfcamp A","county:105 Crockett",75,32,125,28
+"Wolfcamp A","county:109 Culberson",65,944,7562,-126
+"Wolfcamp A","county:173 Glasscock",40,53,244,-43
+"Wolfcamp A","county:235 Irion",27,598,953,-598
+"Wolfcamp A","county:317 Martin",31,52,191,-20
+"Wolfcamp A","county:383 Reagan",87,108,1284,19
+"Wolfcamp A","county:389 Reeves",50,147,279,13
+"Wolfcamp A","county:443 Terrell",94,124,712,-2
+"Wolfcamp A","county:461 Upton",16,146,510,37
+"Wolfcamp A","county:475 Ward",49,376,1052,-100
+"Wolfcamp A","state",588,115,1098,1
+"Wolfcamp B","basin:Delaware Basin",154,88,765,-14
+"Wolfcamp B","basin:Midland Basin",360,90,821,5
+"Wolfcamp B","basin:Ozona Arch",96,34,290,3
+"Wolfcamp B","basin:Val Verde Basin",94,163,717,-66
+"Wolfcamp B","county:105 Crockett",57,12,135,3
+"Wolfcamp B","county:109 Culberson",15,1100,8550,-350
+"Wolfcamp B","county:173 Glasscock",43,104,389,102
+"Wolfcamp B","county:235 Irion",37,80,614,-15
+"Wolfcamp B","county:317 Martin",44,54,211,-18
+"Wolfcamp B","county:329 Midland",30,120,746,28
+"Wolfcamp B","county:383 Reagan",117,100,2554,35
+"Wolfcamp B","county:389 Reeves",86,35,167,-2
+"Wolfcamp B","county:443 Terrell",94,163,717,-66
+"Wolfcamp B","county:461 Upton",109,107,2148,-9
+"Wolfcamp B","county:475 Ward",32,185,388,-126
+"Wolfcamp B","county:495 Winkler",14,299,3361,260
+"Wolfcamp B","state",712,87,706,-1
+"Wolfcamp C","basin:Delaware Basin",36,89,1096,-9
+"Wolfcamp C","basin:Midland Basin",144,69,523,9
+"Wolfcamp C","basin:Ozona Arch",47,34,470,13
+"Wolfcamp C","basin:Val Verde Basin",109,165,457,-18
+"Wolfcamp C","county:105 Crockett",32,22,118,17
+"Wolfcamp C","county:109 Culberson",16,60,14306,-19
+"Wolfcamp C","county:173 Glasscock",40,82,598,79
+"Wolfcamp C","county:317 Martin",11,52,681,-41
+"Wolfcamp C","county:383 Reagan",41,33,284,-1
+"Wolfcamp C","county:389 Reeves",11,27,216,-1
+"Wolfcamp C","county:443 Terrell",109,165,457,-18
+"Wolfcamp C","county:461 Upton",47,130,529,-66
+"Wolfcamp C","state",341,95,516,4
+"Wolfcamp D","basin:Delaware Basin",13,435,2323,-87
+"Wolfcamp D","basin:Midland Basin",80,98,393,-9
+"Wolfcamp D","basin:Val Verde Basin",42,314,1208,-114
+"Wolfcamp D","county:173 Glasscock",14,250,295,-244
+"Wolfcamp D","county:317 Martin",13,179,428,-100
+"Wolfcamp D","county:383 Reagan",31,76,121,25
+"Wolfcamp D","county:389 Reeves",10,435,2323,-38
+"Wolfcamp D","county:443 Terrell",42,314,1208,-114
+"Wolfcamp D","county:461 Upton",17,155,8485,-6
+"Wolfcamp D","state",136,155,859,-17
+"Wolfcamp XY","basin:Delaware Basin",77,86,226,40
+"Wolfcamp XY","county:215 Hidalgo",28,217,704,55
+"Wolfcamp XY","county:301 Loving",45,86,203,0
+"Wolfcamp XY","county:389 Reeves",10,168,476,40
+"Wolfcamp XY","county:475 Ward",22,79,208,58
+"Wolfcamp XY","county:481 Wharton",10,150,754,55
+"Wolfcamp XY","state",143,98,619,27
+"Wolfe City","county:139 Ellis",36,14,26,-10
+"Wolfe City","county:349 Navarro",137,46,261,-15
+"Wolfe City","state",188,32,247,-12
+"Woodbine","county:001 Anderson",266,164,798,-42
+"Woodbine","county:037 Bowie",12,78,358,15
+"Woodbine","county:041 Brazos",337,51,288,3
+"Woodbine","county:063 Camp",10,250,569,-155
+"Woodbine","county:073 Cherokee",272,45,246,-5
+"Woodbine","county:159 Franklin",144,158,660,32
+"Woodbine","county:161 Freestone",271,65,393,11
+"Woodbine","county:183 Gregg",343,17,74,1
+"Woodbine","county:185 Grimes",79,76,284,-5
+"Woodbine","county:203 Harrison",176,115,1163,9
+"Woodbine","county:213 Henderson",238,57,442,-4
+"Woodbine","county:223 Hopkins",49,177,917,48
+"Woodbine","county:225 Houston",247,41,175,2
+"Woodbine","county:241 Jasper",22,51,142,5
+"Woodbine","county:257 Kaufman",33,136,252,-7
+"Woodbine","county:289 Leon",543,43,243,6
+"Woodbine","county:293 Limestone",121,65,409,-17
+"Woodbine","county:313 Madison",444,58,360,12
+"Woodbine","county:343 Morris",20,56,194,54
+"Woodbine","county:347 Nacogdoches",73,80,646,2
+"Woodbine","county:349 Navarro",152,62,904,6
+"Woodbine","county:373 Polk",102,67,386,5
+"Woodbine","county:395 Robertson",95,70,520,9
+"Woodbine","county:401 Rusk",411,29,353,-6
+"Woodbine","county:423 Smith",410,70,309,2
+"Woodbine","county:449 Titus",153,147,606,-8
+"Woodbine","county:455 Trinity",24,217,720,-28
+"Woodbine","county:457 Tyler",25,179,500,140
+"Woodbine","county:459 Upshur",114,28,386,6
+"Woodbine","county:467 Van Zandt",246,249,731,152
+"Woodbine","county:471 Walker",24,122,569,-34
+"Woodbine","county:499 Wood",741,178,509,68
+"Woodbine","state",6250,66,454,6
+"Woodford","basin:Central Basin Platform",633,179,1461,-43
+"Woodford","basin:Delaware Basin",233,722,2837,70
+"Woodford","basin:Midland Basin",1064,54,320,0
+"Woodford","basin:Val Verde Basin",112,342,1845,165
+"Woodford","county:003 Andrews",325,129,783,-61
+"Woodford","county:033 Borden",38,98,438,-8
+"Woodford","county:079 Cochran",13,134,2323,-36
+"Woodford","county:103 Crane",154,139,1385,4
+"Woodford","county:105 Crockett",46,316,1907,202
+"Woodford","county:109 Culberson",11,585,1748,-45
+"Woodford","county:115 Dawson",61,121,409,68
+"Woodford","county:135 Ector",62,206,950,77
+"Woodford","county:165 Gaines",137,208,751,98
+"Woodford","county:173 Glasscock",170,33,107,-4
+"Woodford","county:181 Grayson",17,3734,5919,-3734
+"Woodford","county:211 Hemphill",11,787,1144,-674
+"Woodford","county:219 Hockley",12,18,26,-4
+"Woodford","county:227 Howard",119,25,143,-3
+"Woodford","county:317 Martin",237,35,133,0
+"Woodford","county:329 Midland",111,94,354,9
+"Woodford","county:335 Mitchell",15,12,79,2
+"Woodford","county:371 Pecos",93,764,4910,-238
+"Woodford","county:383 Reagan",54,88,275,-19
+"Woodford","county:389 Reeves",91,593,2845,39
+"Woodford","county:431 Sterling",35,24,120,1
+"Woodford","county:435 Sutton",13,208,954,208
+"Woodford","county:443 Terrell",48,328,1126,105
+"Woodford","county:445 Terry",22,169,546,5
+"Woodford","county:461 Upton",182,120,645,-24
+"Woodford","county:475 Ward",103,512,1816,178
+"Woodford","county:483 Wheeler",32,606,2065,224
+"Woodford","county:495 Winkler",96,357,4500,86
+"Woodford","county:501 Yoakum",87,145,731,10
+"Woodford","state",2430,122,1165,0
+"Yates","basin:Central Basin Platform",21144,28,149,0
+"Yates","basin:Delaware Basin",559,218,1657,4
+"Yates","basin:Midland Basin",29744,45,490,-1
+"Yates","basin:Ozona Arch",744,32,210,-5
+"Yates","basin:Val Verde Basin",15,330,930,-59
+"Yates","county:003 Andrews",7025,26,184,-1
+"Yates","county:033 Borden",809,56,397,1
+"Yates","county:079 Cochran",715,24,208,0
+"Yates","county:103 Crane",2578,34,160,3
+"Yates","county:105 Crockett",522,42,250,-3
+"Yates","county:107 Crosby",409,24,137,1
+"Yates","county:115 Dawson",781,32,249,-1
+"Yates","county:135 Ector",4210,26,133,-5
+"Yates","county:165 Gaines",4156,25,135,0
+"Yates","county:169 Garza",596,62,700,0
+"Yates","county:173 Glasscock",2916,52,475,-8
+"Yates","county:189 Hale",102,90,308,-15
+"Yates","county:219 Hockley",2046,24,404,-4
+"Yates","county:227 Howard",4992,50,480,1
+"Yates","county:235 Irion",115,30,111,-6
+"Yates","county:263 Kent",130,236,906,69
+"Yates","county:279 Lamb",66,320,668,252
+"Yates","county:303 Lubbock",199,26,181,-6
+"Yates","county:305 Lynn",47,35,423,-9
+"Yates","county:317 Martin",6705,48,616,-2
+"Yates","county:329 Midland",7621,50,485,1
+"Yates","county:335 Mitchell",1085,30,153,2
+"Yates","county:371 Pecos",1448,73,590,7
+"Yates","county:383 Reagan",487,36,147,-6
+"Yates","county:415 Scurry",1519,24,331,3
+"Yates","county:431 Sterling",367,33,208,-2
+"Yates","county:445 Terry",679,22,181,0
+"Yates","county:461 Upton",3917,35,404,5
+"Yates","county:475 Ward",3403,32,203,3
+"Yates","county:485 Wichita",18,499,1079,110
+"Yates","county:495 Winkler",2255,39,231,4
+"Yates","county:501 Yoakum",2914,30,277,-3
+"Yates","state",64858,36,313,0
+"Yegua","county:015 Austin",78,186,902,90
+"Yegua","county:025 Bee",155,119,395,14
+"Yegua","county:047 Brooks",12,1798,2389,1798
+"Yegua","county:089 Colorado",371,103,432,6
+"Yegua","county:123 DeWitt",1996,356,1864,33
+"Yegua","county:131 Duval",353,252,1025,-7
+"Yegua","county:157 Fort Bend",155,163,1219,8
+"Yegua","county:175 Goliad",366,92,376,-7
+"Yegua","county:185 Grimes",14,37,824,-282
+"Yegua","county:199 Hardin",228,183,4930,-47
+"Yegua","county:201 Harris",171,284,1081,19
+"Yegua","county:239 Jackson",139,244,1336,48
+"Yegua","county:241 Jasper",125,82,954,-8
+"Yegua","county:245 Jefferson",46,309,1415,115
+"Yegua","county:247 Jim Hogg",126,123,613,1
+"Yegua","county:249 Jim Wells",97,121,980,-3
+"Yegua","county:255 Karnes",3568,518,3225,34
+"Yegua","county:283 La Salle",1232,184,982,-11
+"Yegua","county:285 Lavaca",760,229,1466,-13
+"Yegua","county:291 Liberty",297,1165,6012,5
+"Yegua","county:297 Live Oak",204,157,1464,-9
+"Yegua","county:311 McMullen",1080,395,2627,-29
+"Yegua","county:339 Montgomery",74,151,915,-6
+"Yegua","county:351 Newton",74,90,406,-52
+"Yegua","county:361 Orange",58,599,1769,-136
+"Yegua","county:373 Polk",331,78,523,-10
+"Yegua","county:407 San Jacinto",123,74,296,-4
+"Yegua","county:427 Starr",123,521,4098,-165
+"Yegua","county:457 Tyler",195,68,365,-7
+"Yegua","county:469 Victoria",137,125,1176,21
+"Yegua","county:471 Walker",26,85,483,-20
+"Yegua","county:473 Waller",55,74,792,26
+"Yegua","county:479 Webb",477,68,610,-3
+"Yegua","county:481 Wharton",579,127,885,-3
+"Yegua","county:505 Zapata",119,181,1385,8
+"Yegua","state",13975,248,2200,1
