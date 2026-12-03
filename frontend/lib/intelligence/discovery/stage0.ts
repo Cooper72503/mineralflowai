@@ -53,6 +53,8 @@ export const SCREEN = {
   infillMaxPerCluster: 5,
   fieldFootprintMiles: 1,
   profilingCeiling: { perCandidate: 8, min: 200, max: 800 },
+  /** Wells held in memory for one screen (RRC district 7B with its neighbours is about 250,000 wells, 0.9 GB). */
+  maxWellsRead: 300_000,
 } as const;
 
 export type HydrocarbonEvidence = "test" | "completion" | "field_record" | "field_table" | "published";
@@ -192,7 +194,10 @@ export async function runStage0(spec: CampaignSpec, o: Stage0Options): Promise<S
   if (needWells && a.kind !== "statewide") {
     const near = box ? expandBox(box, R + (a.kind === "field" ? SCREEN.fieldFootprintMiles : 0)) : null;
     offsetCounties = near ? Object.keys(manifest.counties).filter(c => !subjectCounties.includes(c) && extentOf(c) && boxesTouch(extentOf(c)!, near)) : [];
-    for (const c of [...subjectCounties, ...offsetCounties]) facts.push(...readCountyFacts(o.store, c));
+    for (const c of [...subjectCounties, ...offsetCounties]) {
+      facts.push(...readCountyFacts(o.store, c));
+      if (facts.length > SCREEN.maxWellsRead) throw Error(`The area and its ${R}-mile offset margin hold more than ${SCREEN.maxWellsRead.toLocaleString("en-US")} wells, more than one screen reads at a time. Narrow the area (fewer counties, a field, or a drawn area) or name a formation.`);
+    }
     count("wells read", facts.length);
   }
   if (a.kind === "field" && fieldNumbers) {
@@ -462,8 +467,10 @@ export async function runStage0(spec: CampaignSpec, o: Stage0Options): Promise<S
           ...(r.depthFt ? { depthFt: { value: r.depthFt, unit: "ft" as const, source: { kind: "production_record" as const, citation: src(r), locator: r.fieldName } } } : {}),
         });
         const crit = screen.status === "calculated" ? screen.value.criteria.map(c => `${c.criterion.toLowerCase()} ${c.status === "undetermined" ? "undetermined (not held)" : `${c.status} (${c.detail.replace(/\.$/, "")})`}`).join("; ") : "not run";
-        const against = screen.status === "calculated" && screen.value.overall === "fails" ? ["A published CO2-miscible criterion fails on the field's filed values; a waterflood or immiscible process would need its own screen."] : [];
-        const cautions = f ? [] : ["The field name does not state the producing formation."];
+        // A failed CO2-miscible criterion narrows the process, not the opportunity: waterflood and immiscible processes have their own screens.
+        const cautions = screen.status === "calculated" && screen.value.overall === "fails" ? ["A published CO2-miscible criterion fails on the field's filed values; a waterflood or immiscible process would need its own screen."] : [];
+        if (!f) cautions.push("The field name does not state the producing formation.");
+        const against: string[] = [];
         push({ id: `secondary_tertiary_recovery|${r.fieldNo || r.fieldName}`, subject: subjectOf(r), opportunityType: "secondary_tertiary_recovery", formation: f ? (f.asFiled ? f.label : f.key) : null, formationAsFiled: !!f?.asFiled, cautions, against,
           screeningBasis: [
             `${head(r)}: cumulative oil ${bbl(cum)} through report year ${r.asOf} (${src(r)}); at least ${bbl(SCREEN.largeCumulativeBbl)} is the screen's "large cumulative".`,

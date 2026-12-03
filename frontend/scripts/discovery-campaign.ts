@@ -3,7 +3,7 @@
  * model calls, no TRRC query apps, no downloads. Prints candidate counts per type, the stage-1 classes and tiers, the
  * runtime, and the top of the ranking.
  *
- *   npx tsx scripts/discovery-campaign.ts --store <bulk store dir> ["<request>"] [--cost <development-cost.ts>] [--json <out.json>]
+ *   npx tsx scripts/discovery-campaign.ts --store <bulk store dir> ["<request>"] [--circle lat,lng,miles] [--cost <development-cost.ts>] [--json <out.json>]
  *
  * Formation profiles are not wired on this branch: stage 1 runs with a stub profile that holds no formations, so rock
  * tiers rest on stage 0's screening facts (see lib/intelligence/discovery/wiring.ts). --cost points at a module
@@ -20,11 +20,13 @@ import { runStage1, type CostModel } from "../lib/intelligence/discovery/stage1"
 
 const args = process.argv.slice(2);
 const flag = (k: string) => { const i = args.indexOf(k); if (i < 0) return null; const v = args[i + 1]; args.splice(i, 2); return v; };
-const dir = flag("--store"), costPath = flag("--cost"), jsonOut = flag("--json");
+const dir = flag("--store"), costPath = flag("--cost"), jsonOut = flag("--json"), circle = flag("--circle");
 const query = args[0] ?? "Find overlooked conventional oil opportunities in Fisher County.";
 if (!dir) { console.error("--store <bulk store dir> is required"); process.exit(2); }
 
-const parsed = parseCampaignRequest(query);
+// --circle lat,lng,miles stands in for an area drawn on the map.
+const c = circle?.split(",").map(Number);
+const parsed = parseCampaignRequest(query, c?.length === 3 ? { mapArea: { kind: "circle", lat: c[0], lng: c[1], radiusMiles: c[2] } } : {});
 if (!parsed.ok) { console.error(parsed.message); process.exit(2); }
 const spec = parsed.spec;
 const store = { dir, manifest: JSON.parse(readFileSync(path.join(dir, "manifest.json"), "utf8")) as StoreManifest };

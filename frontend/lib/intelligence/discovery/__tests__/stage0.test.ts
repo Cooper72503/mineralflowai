@@ -108,3 +108,13 @@ describe("stage 0 generators on a fixture store", () => {
     expect(r.datasets.map(d => d.name)).toContain("TRRC Full Wellbore (dbf900)");
   });
 });
+
+describe("stage 0 memory bound", () => {
+  it("refuses an area holding more wells than one screen reads, saying how to narrow it", async () => {
+    const { SCREEN } = await import("../stage0");
+    const saved = SCREEN.maxWellsRead;
+    (SCREEN as { maxWellsRead: number }).maxWellsRead = 5;
+    try { await expect(runStage0(spec(["bypassed_pay"]), { store })).rejects.toThrow(/Narrow the area/); }
+    finally { (SCREEN as { maxWellsRead: number }).maxWellsRead = saved; }
+  });
+});
