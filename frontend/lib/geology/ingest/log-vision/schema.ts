@@ -76,6 +76,13 @@ export type ProposedCurve = Proposal["curves"][number];
 export function parseProposal(json: unknown): { ok: true; proposal: Proposal; dropped: number } | { ok: false; reason: string } {
   const r = Proposal.safeParse(json);
   if (!r.success) return { ok: false, reason: r.error.issues.slice(0, 4).map(i => `${i.path.join(".") || "(root)"}: ${i.message}`).join("; ") };
-  return { ok: true, proposal: r.data, dropped: countKeys(json) - countKeys(r.data) };
+  return { ok: true, proposal: r.data, dropped: outsideSchema(json, PROPOSAL_SCHEMA) };
 }
-const countKeys = (x: unknown): number => Array.isArray(x) ? x.reduce((s: number, v) => s + countKeys(v), 0) : x && typeof x === "object" ? Object.values(x).reduce((s: number, v) => s + 1 + countKeys(v), 0) : 0;
+
+/** Number of object keys in `x` that the JSON schema `s` does not define (each counted once, with whatever it holds). */
+export function outsideSchema(x: unknown, s: unknown): number {
+  const sc = s as { type?: string; items?: unknown; properties?: Record<string, unknown> } | undefined;
+  if (Array.isArray(x)) return sc?.type === "array" ? x.reduce((n: number, v) => n + outsideSchema(v, sc.items), 0) : 0;
+  if (x && typeof x === "object" && sc?.type === "object" && sc.properties) return Object.entries(x).reduce((n: number, [k, v]) => n + (k in sc.properties! ? outsideSchema(v, sc.properties![k]) : 1), 0);
+  return 0;
+}

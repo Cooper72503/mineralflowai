@@ -53,7 +53,7 @@ export async function prepareImages(img: GrayImage, dpi: number, section: { y0: 
   const bh = Math.max(1, Math.min(section.y1 - section.y0, maxRows)), by0 = Math.max(section.y0, Math.round((section.y0 + section.y1) / 2 - bh / 2));
   const ko = reductionFor(W, H);
   const regions: { id: ImageId; description: string; x0: number; y0: number; w: number; h: number; k: number }[] = [
-    { id: "scale_box", description: "the scale box above the depth section and the top of its log body", x0: 0, y0: sy0, w: W, h: sy1 - sy0, k },
+    { id: "scale_box", description: "the top of the depth section: its scale box and the top of its log body", x0: 0, y0: sy0, w: W, h: sy1 - sy0, k },
     { id: "body", description: "a strip of the same section's log body, full page width", x0: 0, y0: by0, w: W, h: Math.min(bh, H - by0), k },
     { id: "overview", description: "the whole page, reduced", x0: 0, y0: 0, w: W, h: H, k: ko },
   ];

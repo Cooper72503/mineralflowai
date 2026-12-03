@@ -10,9 +10,13 @@ import { PROPOSAL_SCHEMA } from "./schema";
 export const PREP = {
   maxLongEdgePx: 2576,
   maxPixels: 3_600_000,
-  /** The scale-box image: from this far above the section's first row to this far below it (inches). */
+  /**
+   * The scale-box image: from this far above the section's first row to this far below it (inches). It reaches well
+   * into the section because on many logs the scale box is framed by the track rulings, so the section the digitizer
+   * detects begins at the top of the scale box rather than at the top of the log body.
+   */
   scaleBoxAboveIn: 2.5,
-  scaleBoxBelowIn: 0.4,
+  scaleBoxBelowIn: 3,
 } as const;
 
 /** Verification tolerances (docs/validation/raster-log-hybrid-protocol-2026-12-02.md, rules H1–H7). */
@@ -22,10 +26,16 @@ export const TOL = {
   h1EdgeFracWidth: 0.005,
   /** H2: the model's box around a scale number is padded by this fraction of its own height (the protocol allows at most 1). */
   h2PadFracHeight: 0.6,
+  /** H4: the scale-box OCR band ends this far (in) below the lowest of the curve's scale numbers. */
+  h4BelowNumbersIn: 0.3,
   /** H6: the proposed depth column must cover at least this fraction of the depth column the digitizer found. */
   h6ColumnOverlap: 0.5,
   /** H7: a reported section change within this distance (in) of a section boundary the digitizer found agrees with it. */
   h7SectionMarginIn: 0.5,
+  /** H7: ... or within this many pixels of the image the change was reported in (a reduced image places it coarsely). */
+  h7SectionMarginImagePx: 3,
+  /** H7: when the curve's confirmed scale numbers lie inside the window, the window starts this far (in) below them. */
+  h7BelowNumbersIn: 0.1,
   /** H7: what remains above the first change must be at least this long (in), or the curve is refused. */
   h7MinPartIn: 1,
 } as const;
@@ -35,12 +45,12 @@ export const PROMPT = `You are reading a scanned well log: a raster image of a p
 Never report, estimate or describe a curve's value at any depth, and do not interpret the log.
 
 The images (pixel coordinates are in each image's own pixels: x to the right, y downward, origin at the top-left corner of that image; always name the image a position refers to):
-- "scale_box": the header area directly above one depth section of the log: the scale box, where each curve's name, unit and left and right scale numbers are printed, and the top of the log body below it.
+- "scale_box": the top of one depth section of the log: the scale box, where each curve's name, unit and left and right scale numbers are printed, and the top of the log body below it. The scale box may sit above the section's rulings or inside a frame that continues them; other header text may appear above it.
 - "body": a strip of the same section's log body, the full width of the page: the tracks with their grid lines, the curves, and the depth column with its depth numbers. It has the same horizontal pixel scale as "scale_box"; its x positions match "scale_box" x positions.
 - "overview": the whole page, reduced.
 
 Report:
-1. tracks: each track of the log body, left to right, with ids "T1", "T2", ... A track is a band between heavy vertical boundary rulings that holds curves and grid lines; the narrow column with the depth numbers is not a track. Give the x of the track's left and right boundary rulings (the centre of each ruling).
+1. tracks: each track of the log body, left to right, with ids "T1", "T2", ... A track is a band between heavy vertical boundary rulings that holds curves and grid lines; the narrow column with the depth numbers is not a track. Give the x of the track's left and right boundary rulings (the centre of each ruling, measured in the "body" image), not the edge of the page or of a frame around it. Every heavy ruling that runs the length of the body is a track boundary, even when one logarithmic grid or one curve's scale spans across it, as tracks 2 and 3 of a standard log often are: report the two tracks separately and give that curve both track ids.
 2. depth_column: the x range of the column where the depth numbers are printed (between its two boundary rulings): one entry, or none.
 3. depth_numbers: up to 12 depth numbers printed in the depth column of the "body" image, each exactly as printed, with a tight box around the printed digits.
 4. curves: every curve whose scale is printed in the scale box. For each:

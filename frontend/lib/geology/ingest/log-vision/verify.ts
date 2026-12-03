@@ -80,8 +80,8 @@ export function ruleH5(p: Proposal, c: ProposedCurve): RuleResult {
 }
 
 /** H2: each scale end re-read by OCR in the model's box (padded by part of its own height) reads the number printed. */
-export async function ruleH2(c: ProposedCurve, images: PreparedImage[], ctx: Pick<HybridContext, "img" | "dpi" | "ocr">): Promise<RuleResult & { left?: number; right?: number; confidence?: number }> {
-  const ends: { side: string; v: number; conf: number }[] = [];
+export async function ruleH2(c: ProposedCurve, images: PreparedImage[], ctx: Pick<HybridContext, "img" | "dpi" | "ocr">): Promise<RuleResult & { left?: number; right?: number; confidence?: number; bottom?: number }> {
+  const ends: { side: string; v: number; conf: number; bottom: number }[] = [];
   for (const [side, e] of [["left", c.scale_left], ["right", c.scale_right]] as const) {
     if (!e) return { rule: "H2", passed: false, detail: `no ${side} scale number proposed for "${c.name}"` };
     const want = printedNumber(e.text);
@@ -93,9 +93,9 @@ export async function ruleH2(c: ProposedCurve, images: PreparedImage[], ctx: Pic
     const r = await tightReread(crop, b, pad, ctx.dpi, ctx.ocr);
     if (!Number.isFinite(r.value)) return { rule: "H2", passed: false, detail: `the ${side} scale number of "${c.name}" (printed "${e.text}" per the proposal, box ${Math.round(b.x0)},${Math.round(b.y0)}–${Math.round(b.x1)},${Math.round(b.y1)} px) could not be read by OCR (read "${r.text}")` };
     if (r.value !== want) return { rule: "H2", passed: false, detail: `the ${side} scale number of "${c.name}": OCR reads ${r.value} where the proposal says "${e.text}" is printed` };
-    ends.push({ side, v: r.value, conf: r.confidence });
+    ends.push({ side, v: r.value, conf: r.confidence, bottom: b.y1 });
   }
-  return { rule: "H2", passed: true, detail: `OCR reads ${ends[0].v} (left, confidence ${Math.round(ends[0].conf)}) and ${ends[1].v} (right, confidence ${Math.round(ends[1].conf)}) in the proposed boxes, as printed`, left: ends[0].v, right: ends[1].v, confidence: Math.min(ends[0].conf, ends[1].conf) };
+  return { rule: "H2", passed: true, detail: `OCR reads ${ends[0].v} (left, confidence ${Math.round(ends[0].conf)}) and ${ends[1].v} (right, confidence ${Math.round(ends[1].conf)}) in the proposed boxes, as printed`, left: ends[0].v, right: ends[1].v, confidence: Math.min(ends[0].conf, ends[1].conf), bottom: Math.max(ends[0].bottom, ends[1].bottom) };
 }
 
 /** H3: linear or logarithmic agrees with gridKind() of the span's grid; with no grid kind, a log claim needs positive ends a power of ten apart. */
@@ -117,14 +117,20 @@ export function ruleH3(c: ProposedCurve, spanTracks: TrackInfo[] | undefined, en
   return { rule: "H3", passed: l !== r, detail: `proposed linear; the grid gives no kind, so the ends must differ: ${l} and ${r}` };
 }
 
-/** H4: the proposed name appears as whole words in the OCR text of the scale box; it is no ratio; name and unit give the requested family. */
-export async function ruleH4(c: ProposedCurve, family: string, spanTracks: TrackInfo[] | undefined, ctx: Pick<HybridContext, "img" | "dpi" | "ocr" | "section">): Promise<RuleResult> {
+/**
+ * H4: the proposed name appears as whole words in the OCR text of the scale box; it is no ratio; name and unit give
+ * the requested family. The scale box read is the one holding the curve's scale numbers: the OCR band of the existing
+ * scale-box reader ends a little below the lowest of those numbers (`numbersBottom`, working rows), or at the
+ * section's first row when no number position is known.
+ */
+export async function ruleH4(c: ProposedCurve, family: string, spanTracks: TrackInfo[] | undefined, ctx: Pick<HybridContext, "img" | "dpi" | "ocr" | "section">, numbersBottom?: number): Promise<RuleResult> {
   const fam = family.replace("_", " ");
   if (namedFamily(c.name) !== family) return { rule: "H4", passed: false, detail: `"${c.name}" does not name a ${fam} curve as whole words (a ratio names none)` };
   const cf = curveFamily(c.name, c.unit ?? "");
   if (cf !== family) return { rule: "H4", passed: false, detail: `name "${c.name}" and unit "${c.unit ?? ""}" give the family ${cf.replace("_", " ")}, not ${fam}` };
   if (!spanTracks?.length) return { rule: "H4", passed: false, detail: "the curve's span was not confirmed (H1), so its scale box cannot be read" };
-  const sb = await scaleBoxWords(ctx.img, ctx.dpi, spanTracks[0].x0, spanTracks[spanTracks.length - 1].x1, ctx.section.y0, ctx.ocr);
+  const bodyTop = numbersBottom !== undefined ? numbersBottom + TOL.h4BelowNumbersIn * ctx.dpi : ctx.section.y0;
+  const sb = await scaleBoxWords(ctx.img, ctx.dpi, spanTracks[0].x0, spanTracks[spanTracks.length - 1].x1, bodyTop, ctx.ocr);
   const text = sb?.text ?? "";
   if (!hasWholeName(text, c.name)) return { rule: "H4", passed: false, detail: `"${c.name}" does not appear as whole words in the OCR text of the scale box ("${text.slice(0, 160)}")` };
   return { rule: "H4", passed: true, detail: `"${c.name}" (${c.unit ?? "no unit"}) appears in the OCR text of the scale box and names a ${fam} curve` };
@@ -163,21 +169,34 @@ export function ruleH6(p: Proposal, images: PreparedImage[], ctx: Pick<HybridCon
  * H7: a scale, backup or section change reported inside the window splits it; only the part above the first change
  * is covered by the scale verified in the scale box above the section, and the parts below are refused. A section
  * change where the digitizer found one continuous section contradicts it and refuses the part below.
+ *
+ * When the curve's confirmed scale numbers (H2) lie inside the window — the scale box is framed by the track rulings,
+ * so the detected section starts at the top of the scale box — the rows down to just below those numbers are header,
+ * not log body, and are left out; a section start reported there agrees with the scale box.
  */
-export function ruleH7(p: Proposal, images: PreparedImage[], ctx: Pick<HybridContext, "section" | "rows" | "dpi">): RuleResult & { rows?: [number, number] } {
-  const margin = TOL.h7SectionMarginIn * ctx.dpi, [r0, r1] = ctx.rows, cuts: { y: number; why: string }[] = [];
+export function ruleH7(p: Proposal, images: PreparedImage[], ctx: Pick<HybridContext, "section" | "rows" | "dpi">, numbersBottom?: number): RuleResult & { rows?: [number, number] } {
+  let [r0] = ctx.rows;
+  const r1 = ctx.rows[1], notes: string[] = [], cuts: { y: number; why: string }[] = [];
+  if (numbersBottom !== undefined && numbersBottom >= r0 && numbersBottom < r1) {
+    r0 = Math.ceil(numbersBottom + TOL.h7BelowNumbersIn * ctx.dpi);
+    notes.push(`rows ${ctx.rows[0]}–${r0} lie in the scale box (the curve's scale numbers end at row ${Math.round(numbersBottom)}) and are left out`);
+  }
+  const top = Math.max(ctx.section.y0, r0);
   for (const ch of p.changes) {
     const im = imgOf(images, ch.image), y = im.y0 + ch.y * im.factor;
     if (ch.y < -1 || ch.y > im.height + 1) continue;
-    if (ch.kind === "section" && (Math.abs(y - ctx.section.y0) <= margin || Math.abs(y - ctx.section.y1) <= margin || y < ctx.section.y0 || y > ctx.section.y1)) continue;
+    const margin = Math.max(TOL.h7SectionMarginIn * ctx.dpi, TOL.h7SectionMarginImagePx * im.factor);
+    if (ch.kind === "section" && (y <= top + margin || Math.abs(y - ctx.section.y1) <= margin || y > ctx.section.y1)) continue;
     if (y <= r0 || y >= r1) continue;
     cuts.push({ y, why: ch.kind === "section" ? `a section change the digitizer's section detection does not show (${ch.description})` : `a ${ch.kind} change (${ch.description})` });
   }
-  if (!cuts.length) return { rule: "H7", passed: true, detail: "no scale, backup or section change reported inside the window", rows: [r0, r1] };
+  const head = notes.length ? `${notes.join("; ")}; ` : "";
+  if (r1 - r0 < TOL.h7MinPartIn * ctx.dpi) return { rule: "H7", passed: false, detail: `${head}less than ${TOL.h7MinPartIn} in of the window remains below the scale box` };
+  if (!cuts.length) return { rule: "H7", passed: true, detail: `${head}no scale, backup or section change reported inside the window`, rows: [r0, r1] };
   cuts.sort((a, b) => a.y - b.y);
   const end = Math.floor(cuts[0].y), rest = `rows ${end}–${r1} refused (${cuts.map(c => `${c.why} at row ${Math.round(c.y)}`).join("; ")})`;
-  if (end - r0 < TOL.h7MinPartIn * ctx.dpi) return { rule: "H7", passed: false, detail: `less than ${TOL.h7MinPartIn} in of the window lies above the first reported change; ${rest}` };
-  return { rule: "H7", passed: true, detail: `window split: rows ${r0}–${end} carry the verified scale; ${rest}`, rows: [r0, end] };
+  if (end - r0 < TOL.h7MinPartIn * ctx.dpi) return { rule: "H7", passed: false, detail: `${head}less than ${TOL.h7MinPartIn} in of the window lies above the first reported change; ${rest}` };
+  return { rule: "H7", passed: true, detail: `${head}window split: rows ${r0}–${end} carry the verified scale; ${rest}`, rows: [r0, end] };
 }
 
 /** Run every rule on a proposal. The outcome is verified only when every rule passed. */
@@ -189,9 +208,11 @@ export async function verifyProposal(p: Proposal, images: PreparedImage[], ctx: 
   const h5 = ruleH5(p, c);
   const h2 = await ruleH2(c, images, ctx);
   const h3 = ruleH3(c, h1.tracks, h2);
-  const h4 = await ruleH4(c, ctx.family, h1.tracks, ctx);
+  // Where the curve's scale numbers are printed: confirmed by OCR (H2), or else as proposed, only to find the scale box H4 reads.
+  const proposedBottom = [c.scale_left, c.scale_right].flatMap(e => { const b = e ? boxToWorking(imgOf(images, e.image), e.box) : null; return b ? [b.y1] : []; });
+  const h4 = await ruleH4(c, ctx.family, h1.tracks, ctx, h2.bottom ?? (proposedBottom.length ? Math.max(...proposedBottom) : undefined));
   const h6 = ruleH6(p, images, ctx);
-  const h7 = ruleH7(p, images, ctx);
+  const h7 = ruleH7(p, images, ctx, h2.passed ? h2.bottom : undefined);
   const rules: RuleResult[] = [h1, h2, h3, { ...h4, detail: `${pick.detail}; ${h4.detail}` }, h5, h6, h7].map(({ rule, passed, detail }) => ({ rule, passed, detail }));
   if (!rules.every(r => r.passed)) return { curve: c, rules };
   return { curve: c, rules, track: h1.track, span: h1.span, rows: h7.rows,
