@@ -56,6 +56,10 @@ export interface Stage1Options {
 export interface ScreenedCandidate extends Candidate {
   rank: number;
   cautions: string[];
+  /** Facts against it (stage 0, the profile, a deep investigation); any one rejects. */
+  against: string[];
+  /** Hydrocarbon evidence in the formation was found (subject or offsets). */
+  hydrocarbons: boolean;
   /** Every evidence class the assessment rests on, strongest first. */
   evidenceClasses: EvidenceClass[];
   activity: Activity | null;
@@ -176,15 +180,7 @@ export function assess(c: Stage0Candidate, profile: SubjectFormationProfile | nu
     ...(fa?.hypotheses ?? []).map(h => `Hypothesis: ${h.statement} (test: ${h.tests})`),
   ];
   const against = [...c.against, ...rock.against];
-  const reasons: string[] = [];
-  let cls: CandidateClass;
-  if (against.length) { cls = "rejected"; reasons.push(...against); }
-  else if (rock.tier === "R5_none") { cls = "rejected"; reasons.push("No rock or hydrocarbon evidence for the formation at the subject or its offsets."); }
-  else if ((rock.tier === "R1_measured_subject" || rock.tier === "R2_measured_offsets") && rock.hydrocarbons) { cls = "supported_opportunity"; reasons.push(rock.basis, "Hydrocarbon evidence in the formation and nothing found against it."); }
-  else {
-    cls = "research_lead";
-    reasons.push(rock.tier === "R1_measured_subject" || rock.tier === "R2_measured_offsets" ? "Rock is measured, but no hydrocarbon evidence in the formation was found." : `Rock not measured (${rock.tier.slice(0, 2)}): the next test is a log evaluation of the interval or of offsets in it.`);
-  }
+  const { classification: cls, reasons } = classify({ tier: rock.tier, basis: rock.basis, hydrocarbons: rock.hydrocarbons, against });
   if (profileGap) reasons.push(profileGap);
   reasons.push(...rock.gaps);
   const evidenceClasses = [...new Set([...rock.evidence.map(p => p.class), ...(cost.estimateUsd.value ? [cost.estimateUsd.provenance.class] : []), ...(upside.some(u => u.startsWith("Hypothesis")) ? ["hypothesis" as const] : [])])]
@@ -192,8 +188,17 @@ export function assess(c: Stage0Candidate, profile: SubjectFormationProfile | nu
   return {
     id: c.id, subject: c.subject, opportunityType: c.opportunityType, formation: c.formation, screeningBasis: c.screeningBasis, profile,
     assessment: { rock: { tier: rock.tier, basis: rock.basis, evidence: rock.evidence }, cost, economics, upside: { notes: upside } },
-    classification: cls, reasons, investigationId: null, rank: 0, cautions: c.cautions, evidenceClasses, activity: c.activity,
+    classification: cls, reasons, investigationId: null, rank: 0, cautions: c.cautions, against, hydrocarbons: rock.hydrocarbons, evidenceClasses, activity: c.activity,
   };
+}
+
+/** The class from the rock tier, hydrocarbon evidence and anything against it (stage 1, and again after stage 2). */
+export function classify(x: { tier: RockTier; basis: string; hydrocarbons: boolean; against: string[] }): { classification: CandidateClass; reasons: string[] } {
+  const measured = x.tier === "R1_measured_subject" || x.tier === "R2_measured_offsets";
+  if (x.against.length) return { classification: "rejected", reasons: [...x.against] };
+  if (x.tier === "R5_none") return { classification: "rejected", reasons: ["No rock or hydrocarbon evidence for the formation at the subject or its offsets."] };
+  if (measured && x.hydrocarbons) return { classification: "supported_opportunity", reasons: [x.basis, "Hydrocarbon evidence in the formation and nothing found against it."] };
+  return { classification: "research_lead", reasons: [measured ? "Rock is measured, but no hydrocarbon evidence in the formation was found." : `Rock not measured (${x.tier.slice(0, 2)}): the next test is a log evaluation of the interval or of offsets in it.`] };
 }
 
 /**
