@@ -243,3 +243,17 @@ export function* countyWellPicks(dir: string, county: string, shift: DatumShiftF
     yield reconcileWell(api10, obs, bestLocation(locs.get(api10)?.[0] ?? null, w, c, shift));
   }
 }
+
+/** Base picks ("BASE …") a well filed, per canonical unit: the shallowest per filing, the reference filing's value (R2 order). */
+export function basePicksOf(completions: BulkCompletion[], wellbore: BulkWellbore | null): { formation: string; depthFt: number; ref: string; filedName: string }[] {
+  const rows: { formation: string; depthFt: number; ref: string; filedName: string; elev: boolean; packet: boolean; date: string }[] = [];
+  const add = (name: string, depth: number | null | undefined, ref: string, elev: boolean, packet: boolean, date: string | null) => {
+    const d = pos(depth), n = normaliseFormation(name);
+    if (d !== null && n.canonical && n.boundary === "base") rows.push({ formation: n.canonical, depthFt: d, ref, filedName: name.trim(), elev, packet, date: date ?? "" });
+  };
+  for (const c of completions) for (const f of c.formations ?? []) if (f.encountered !== false) add(f.name ?? "", f.tvdFt, `${c.form ?? "W-2"} packet ${c.packetId}`, elev(c.elevationFt) !== null, true, c.approvedOn ?? c.submittedOn);
+  for (const f of wellbore?.completions ?? []) for (const x of f.formations ?? []) add(x.name ?? "", x.depthFt, `Full Wellbore filing of ${f.filedOn ?? f.date ?? "unknown date"}`, elev(f.elevationFt) !== null, false, f.filedOn ?? f.date);
+  const best = new Map<string, (typeof rows)[number]>();
+  for (const r of rows.sort((a, b) => Number(b.elev) - Number(a.elev) || Number(b.packet) - Number(a.packet) || b.date.localeCompare(a.date) || a.depthFt - b.depthFt)) if (!best.has(r.formation)) best.set(r.formation, r);
+  return [...best.values()].map(({ formation, depthFt, ref, filedName }) => ({ formation, depthFt, ref, filedName }));
+}
