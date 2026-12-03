@@ -515,12 +515,18 @@ export async function runStage0(spec: CampaignSpec, o: Stage0Options): Promise<S
     }
   }
 
-  // ── which hits are profiled: all, up to the ceiling; beyond it, by hydrocarbon evidence kind, then identifier ──
+  // ── which hits are profiled: all, up to the ceiling. Beyond it, the types take turns; within a type, a filed test
+  // recovering hydrocarbons in the formation first, then completion records, then field records, then a fixed
+  // pseudo-random order (a hash of the identifier), so neither a well's age (API number) nor its location decides. ──
   const ceiling = o.ceiling ?? Math.min(SCREEN.profilingCeiling.max, Math.max(SCREEN.profilingCeiling.min, SCREEN.profilingCeiling.perCandidate * spec.limits.candidates));
   const order: (HydrocarbonEvidence | null)[] = ["test", "completion", "field_record", "field_table", "published", null];
-  const sorted = out.length > ceiling ? [...out].sort((x, y) => order.indexOf(x.hydrocarbonEvidence) - order.indexOf(y.hydrocarbonEvidence) || x.id.localeCompare(y.id)) : out;
-  const kept = sorted.slice(0, ceiling);
-  if (out.length > ceiling) limitations.push(`${out.length - ceiling} of ${out.length} hits were not profiled (ceiling ${ceiling}); those with a filed test recovering hydrocarbons in the formation were taken first, then completion records, then field records. Narrow the area or name a formation to profile them all.`);
+  let kept = out;
+  if (out.length > ceiling) {
+    const queues = OPPORTUNITY_TYPES.map(t => out.filter(c => c.opportunityType === t).sort((x, y) => order.indexOf(x.hydrocarbonEvidence) - order.indexOf(y.hydrocarbonEvidence) || neutralOrder(x.id) - neutralOrder(y.id) || x.id.localeCompare(y.id)));
+    kept = [];
+    for (let i = 0; kept.length < ceiling; i++) for (const q of queues) if (q[i] && kept.length < ceiling) kept.push(q[i]);
+    limitations.push(`${out.length - ceiling} of ${out.length} hits were not profiled (ceiling ${ceiling}): the opportunity types took turns, and within a type those with a filed test recovering hydrocarbons in the formation came first, then completion records, then field records, then a fixed pseudo-random order. Narrow the area or name a formation to profile them all.`);
+  }
 
   const used = new Set<string>(["fieldNames", "fieldProduction"]);
   if (facts.length) ["wellbore", "completions", "locations"].forEach(k => used.add(k));
@@ -530,3 +536,10 @@ export async function runStage0(spec: CampaignSpec, o: Stage0Options): Promise<S
 
 /** Canonical keys are unit names; as-filed keys start with "~". */
 const isCanonical = (k: string) => !k.startsWith("~");
+
+/** A fixed pseudo-random order (FNV-1a of the identifier): deterministic, and unrelated to age, status or location. */
+export function neutralOrder(id: string): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < id.length; i++) { h ^= id.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+  return h >>> 0;
+}

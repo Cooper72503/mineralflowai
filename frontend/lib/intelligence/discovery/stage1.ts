@@ -21,7 +21,7 @@ import type {
 } from "../contracts";
 import { CLASS_ORDER, COST_ORDER, ROCK_ORDER } from "../contracts";
 import { formationKey, within } from "./formation-key";
-import type { Activity, Stage0Candidate, Stage0Result } from "./stage0";
+import { neutralOrder, type Activity, type Stage0Candidate, type Stage0Result } from "./stage0";
 import { OPPORTUNITY_LABEL } from "./vocab";
 
 /** The formation profile (WS-F's profileSubject); injected so stage 1 runs on whichever profile is wired. */
@@ -202,8 +202,9 @@ export function classify(x: { tier: RockTier; basis: string; hydrocarbons: boole
 }
 
 /**
- * Strict lexicographic order: class, rock tier, cost tier, economics status, upside count (more first), then the
- * candidate id only to make ties deterministic. Distance, age and wellbore status are not keys.
+ * Strict lexicographic order: class, rock tier, cost tier, economics status, upside count (more first). Ties are
+ * broken by a fixed pseudo-random order of the candidate id (not the id itself, whose API number follows a well's
+ * age). Distance, age and wellbore status are not keys.
  */
 export function compareCandidates(a: ScreenedCandidate, b: ScreenedCandidate): number {
   const ra = a.assessment!, rb = b.assessment!;
@@ -212,6 +213,7 @@ export function compareCandidates(a: ScreenedCandidate, b: ScreenedCandidate): n
     || COST_ORDER.indexOf(ra.cost.tier) - COST_ORDER.indexOf(rb.cost.tier)
     || ECONOMICS_ORDER.indexOf(ra.economics.status) - ECONOMICS_ORDER.indexOf(rb.economics.status)
     || rb.upside.notes.length - ra.upside.notes.length
+    || neutralOrder(a.id) - neutralOrder(b.id)
     || a.id.localeCompare(b.id);
 }
 export function rankCandidates(cs: ScreenedCandidate[]): ScreenedCandidate[] {

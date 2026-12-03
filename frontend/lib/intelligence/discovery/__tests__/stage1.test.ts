@@ -110,11 +110,11 @@ describe("lexicographic ranking", () => {
     const reentry = make("plugged_redevelopment|4215100003|Strawn", true, 0.05, 2024, "reentry_plugged");
     const recomplete = make("bypassed_pay|4215100004|Strawn", true, 1.9, 1940, "recompletion");
     expect(rankCandidates([reentry, recomplete]).map(c => c.id)).toEqual([recomplete.id, reentry.id]);
-    // Equal on every key: the identifier breaks the tie, never distance.
+    // Equal on every key: a fixed order of the identifiers breaks the tie, never distance or age.
     const x = make("bypassed_pay|4215100005|Strawn", true, 0.05, 2024), y = make("bypassed_pay|4215100006|Strawn", true, 1.9, 1940);
-    expect(compareCandidates(x, y)).toBeLessThan(0);
     const x2 = make("bypassed_pay|4215100005|Strawn", true, 1.9, 1940), y2 = make("bypassed_pay|4215100006|Strawn", true, 0.05, 2024);
-    expect(compareCandidates(x2, y2)).toBeLessThan(0);
+    expect(compareCandidates(x, y)).not.toBe(0);
+    expect(Math.sign(compareCandidates(x2, y2))).toBe(Math.sign(compareCandidates(x, y)));
   });
 
   it("class precedes rock: a rejected R1 ranks below a research lead", () => {
