@@ -19,17 +19,31 @@ export const KNOWN_PRICES: Record<string, TokenPrices> = {
 export const costOf = (u: ModelReply["usage"], p: TokenPrices) =>
   (u.inputTokens * p.input + u.outputTokens * p.output + u.cachedInputTokens * p.cachedInput + (u.cacheWriteTokens ?? 0) * p.cacheWrite) / 1e6;
 
-export interface BudgetLedger { limitUsd: number; spentUsd: number; calls: { costUsd: number }[] }
+/**
+ * An investigation's spending ledger. Every priced model call made for the investigation is charged to it — the
+ * reasoning model's turns and the vision model's log-layout proposals (lib/geology/ingest/log-vision) alike — so one
+ * cap covers both.
+ */
+export interface BudgetLedger { limitUsd: number; spentUsd: number; calls: { costUsd: number; kind?: string }[] }
 
-export function withBudget(model: ReasoningModel, prices: TokenPrices, limitUsd: number): { model: ReasoningModel; budget: BudgetLedger } {
-  const budget: BudgetLedger = { limitUsd, spentUsd: 0, calls: [] };
+export const newBudget = (limitUsd: number): BudgetLedger => ({ limitUsd, spentUsd: 0, calls: [] });
+
+/** Why the next call may not be made — the spend so far plus the largest call seen could exceed the cap — or null when it may. */
+export function overBudget(b: BudgetLedger): string | null {
+  const largest = b.calls.reduce((m, c) => Math.max(m, c.costUsd), 0);
+  return b.spentUsd + largest > b.limitUsd ? `Spending limit of $${b.limitUsd.toFixed(2)} reached: $${b.spentUsd.toFixed(2)} spent, and the next call could cost up to $${largest.toFixed(2)}.` : null;
+}
+
+/** Record a call's cost. */
+export function charge(b: BudgetLedger, costUsd: number, kind?: string) { b.spentUsd += costUsd; b.calls.push(kind ? { costUsd, kind } : { costUsd }); }
+
+export function withBudget(model: ReasoningModel, prices: TokenPrices, limitUsd: number, shared?: BudgetLedger): { model: ReasoningModel; budget: BudgetLedger } {
+  const budget: BudgetLedger = shared ?? newBudget(limitUsd);
   return { budget, model: { provider: model.provider, id: model.id, async next(req) {
-    const largest = budget.calls.reduce((m, c) => Math.max(m, c.costUsd), 0);
-    if (budget.spentUsd + largest > limitUsd) throw Error(`Spending limit of $${limitUsd.toFixed(2)} reached: $${budget.spentUsd.toFixed(2)} spent, and the next call could cost up to $${largest.toFixed(2)}. The investigation stopped before calling the model again.`);
+    const over = overBudget(budget);
+    if (over) throw Error(`${over} The investigation stopped before calling the model again.`);
     const reply = await model.next(req);
-    const costUsd = costOf(reply.usage, prices);
-    budget.spentUsd += costUsd;
-    budget.calls.push({ costUsd });
+    charge(budget, costOf(reply.usage, prices));
     return reply;
   } } };
 }
