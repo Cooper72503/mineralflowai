@@ -12,7 +12,9 @@ import { mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { auditMarkdown } from "./audit";
-import { costOf, KNOWN_PRICES, withBudget, type TokenPrices } from "./inference/budget";
+import { costOf, KNOWN_PRICES, newBudget, withBudget, type TokenPrices } from "./inference/budget";
+import { visionModelFromEnv, visionPrices } from "../geology/ingest/log-vision/from-env";
+import type { VisionService } from "../geology/ingest/log-vision/hybrid";
 import { reasoningModelFromEnv } from "./inference/from-env";
 import type { ReasoningModel } from "./inference/types";
 import { investigate } from "./investigate";
@@ -70,7 +72,9 @@ export async function runBrainJob(o: BrainJobOptions): Promise<BrainJobOutput> {
   const prices: TokenPrices | null = process.env.MINERALFLOW_MODEL_PRICES ? JSON.parse(process.env.MINERALFLOW_MODEL_PRICES) : KNOWN_PRICES[`${base.provider}/${base.id}`] ?? null;
   if (!prices && base.provider !== "self-hosted") throw Error(`No token prices for ${base.provider}/${base.id}; the spending cap cannot be enforced, so the investigation was not started.`);
   if (!(o.maxUsd > 0)) throw Error("No budget remains for this investigation.");
-  const capped = prices ? withBudget(base, prices, o.maxUsd).model : base;
+  // One ledger for every model call of this run (reasoning and log vision), so the cap covers both.
+  const budget = newBudget(o.maxUsd);
+  const capped = prices ? withBudget(base, prices, o.maxUsd, budget).model : base;
   const calls: { turn: number; started: string; seconds: number; inputTokens: number; outputTokens: number; cachedInputTokens: number; cacheWriteTokens?: number; costUsd: number | null; toolCalls: number; stop: string }[] = [];
   const model: ReasoningModel = { provider: capped.provider, id: capped.id, async next(req) {
     const t0 = Date.now(), started = new Date().toISOString();
@@ -78,7 +82,16 @@ export async function runBrainJob(o: BrainJobOptions): Promise<BrainJobOutput> {
     calls.push({ turn: calls.length + 1, started, seconds: (Date.now() - t0) / 1000, ...r.usage, costUsd: prices ? costOf(r.usage, prices) : null, toolCalls: r.toolCalls.length, stop: r.stop });
     return r;
   } };
-  const spent = () => calls.reduce((t, c) => t + (c.costUsd ?? 0), 0);
+  // Log vision (digitize_scanned_log): on when a vision model is configured with a known price; its calls are charged
+  // to the same ledger and stop at the same cap.
+  const visionCalls: { at: string; model: string; costUsd: number; inputTokens: number; outputTokens: number; cachedInputTokens: number; cacheWriteTokens?: number }[] = [];
+  let logVision: VisionService | undefined;
+  try {
+    const vm = visionModelFromEnv(), vp = vm ? visionPrices(vm) : null;
+    if (vm && vp) logVision = { model: vm, prices: vp, budget, onCall: c => { visionCalls.push({ at: new Date().toISOString(), model: c.model, costUsd: c.costUsd, ...c.usage }); } };
+    else o.log?.(vm ? `Log vision off: no token prices for ${vm.provider}/${vm.id}, so its spend cannot be capped.` : "Log vision off: no vision model configured.");
+  } catch (e) { o.log?.(`Log vision off: ${e instanceof Error ? e.message : String(e)}`); }
+  const spent = () => calls.reduce((t, c) => t + (c.costUsd ?? 0), 0) + visionCalls.reduce((t, c) => t + c.costUsd, 0);
   const prior = o.priorCostUsd ?? 0;
   const adapters = { ...liveAdapters({ outDir: o.outDir, log: o.log }), wellIndex: (county: string) => countyWellAssociations(o.db, county),
     // Attached digital logs, fetched from private storage and checked against the hash recorded at upload.
@@ -91,7 +104,7 @@ export async function runBrainJob(o: BrainJobOptions): Promise<BrainJobOutput> {
       return { name: l.name, sha256, bytes: bytes.length, text: bytes.toString("latin1") };
     })),
     // TRRC's statewide well-log catalog and MineralFlow's library of acquired log files.
-    wellLogCatalog: catalogSource(o.db), logLibrary: logLibrary(o.db, o.ownerId ?? null) };
+    wellLogCatalog: catalogSource(o.db), logLibrary: logLibrary(o.db, o.ownerId ?? null), ...(logVision ? { logVision } : {}) };
   const events: ProgressEvent[] = [];
   let lastSeq = 0;
   const started = new Date().toISOString();
@@ -122,7 +135,7 @@ export async function runBrainJob(o: BrainJobOptions): Promise<BrainJobOutput> {
   return {
     outcome: result.status, model: result.model, turns: result.turns, costUsd, audit, documents, documentsDir: docsDir,
     result: { version: "brain-investigation-v1", request: o.request, outcome: result.status, model: result.model, turns: result.turns, maxTurns, usage: result.usage, costUsd, maxUsd: prior + o.maxUsd, startedAt: started, finishedAt: finished,
-      calls, finding: result.ledger.finding, ledger: result.ledger.toJSON(), conversation: result.conversation, events },
+      calls, visionCalls, finding: result.ledger.finding, ledger: result.ledger.toJSON(), conversation: result.conversation, events },
   };
 }
 

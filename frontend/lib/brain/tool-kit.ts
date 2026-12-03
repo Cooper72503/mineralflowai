@@ -1,5 +1,7 @@
 /** Shared types and schema helpers for the investigator's tools. */
 import type { JsonSchema, ToolSpec } from "./schema";
+import type { VisionService } from "../geology/ingest/log-vision/hybrid";
+import type { VisionReply } from "../geology/ingest/log-vision/types";
 import type { EvidenceItem, Ledger } from "./ledger";
 import type { Adapters, FieldWell } from "../geology/discovery/research-field";
 import type { UsgsLogRow } from "../geology/discovery/usgs-logs";
@@ -43,6 +45,11 @@ export interface BrainAdapters extends Adapters {
   wellLogCatalog?: WellLogCatalogSource;
   /** Well-log files MineralFlow holds (acquired from TRRC or another source, or attached by the requester), with provenance. */
   logLibrary?: LogLibrary;
+  /**
+   * A multimodal model that proposes a scanned log's layout for digitize_scanned_log (metadata only, verified from the
+   * pixels by rules H1–H7), charged to the investigation's budget. Absent: logs are read without visual metadata.
+   */
+  logVision?: VisionService;
 }
 
 /** One imaged log in TRRC's catalog (see lib/geology/welllogs/catalog.ts for the full record). */
@@ -85,7 +92,9 @@ export interface ToolContext {
     /** The investigation's parsed digital logs (tools-petro). */
     parsedLogs?: Promise<unknown>;
     /** Image log files acquire_well_logs loaded for digitizing, by SHA-256. */
-    acquiredImages?: Map<string, { name: string; format: string; bytes: Uint8Array; provenance: string; api10: string | null; catalogId: string | null }> };
+    acquiredImages?: Map<string, { name: string; format: string; bytes: Uint8Array; provenance: string; api10: string | null; catalogId: string | null }>;
+    /** Layout proposals already paid for in this investigation, by request hash (log-vision/hybrid.ts). */
+    visionReplies?: Map<string, VisionReply> };
   /** The current model turn and the turn budget, maintained by the reasoning loop. */
   turn?: number;
   maxTurns?: number;

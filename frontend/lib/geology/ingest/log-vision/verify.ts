@@ -30,18 +30,57 @@ export function hasWholeName(text: string, name: string): boolean {
   return false;
 }
 
-/** Choose the proposed curve for the requested family: names identifying the family (whole words, no ratio), then the requested mnemonic. */
-export function chooseCurve(p: Proposal, family: string, mnemonic: string): { curve: ProposedCurve | null; detail: string } {
-  const named = p.curves.filter(c => namedFamily(c.name) === family);
+/**
+ * The measurement a printed unit belongs to, or null when the unit is absent or not recognised. A curve whose unit
+ * belongs to another measurement than the requested unit's is a different curve, whatever its name says (e.g.
+ * "SONIC POROSITY" in p.u. is a porosity computed from the sonic, not the transit time).
+ */
+export function unitClass(unit: string | null | undefined): string | null {
+  const u = (unit ?? "").toUpperCase().replace(/\s+/g, "").replace(/[µΜ]/g, "U");
+  if (!u) return null;
+  if (/^(U|MICRO)?(S|SEC)\/(FT|F|M)$|^USEC\/FT$|^USF$|^US\/FT$/.test(u)) return "slowness";
+  if (/^(PU|P\.U\.|%|V\/V|M3\/M3|DEC|FRAC|PERCENT|LPU|SSPU|LSPU)$/.test(u)) return "porosity";
+  if (/^OHM-?MM?$|^OHM-?M2\/M$|^OHMM$|^OHMS?$/.test(u)) return "resistivity";
+  if (/^(G?API|GAPI|NAPI|APIUNITS|APIGR)$/.test(u)) return "API-unit";
+  if (/^MV$|^MILLIVOLTS?$/.test(u)) return "potential";
+  if (/^(G\/CC|G\/C3|G\/CM3|KG\/M3)$/.test(u)) return "density";
+  if (/^(IN|INCH|INCHES|MM|CM)$/.test(u)) return "length";
+  if (/^(LB|LBS|LBF|KLB|DAN|KN|N)$/.test(u)) return "force";
+  return null;
+}
+
+/** Name words that single out the depth of investigation a resistivity mnemonic stands for (log nomenclature). */
+const DEPTH_WORDS: Record<string, string[]> = {
+  DEEP: ["ILD", "RILD", "LLD", "RLLD", "RT", "RD", "AT90", "AO90", "RLA5", "M2R9", "HDRS", "IDPH"],
+  MEDIUM: ["ILM", "RILM", "AT60", "AO60", "HMRS", "IMPH", "RM"],
+  SHALLOW: ["LLS", "RLLS", "SFL", "SFLU", "MSFL", "RXO", "RS"],
+};
+
+/**
+ * Choose the proposed curve for the requested family: names identifying the family (whole words, no ratio) whose
+ * printed unit is not another measurement's; then the requested mnemonic as a whole word; then, for resistivity, the
+ * one curve named by the requested mnemonic's depth of investigation ("DEEP" for ILD, LLD, RT, ...).
+ */
+export function chooseCurve(p: Proposal, family: string, mnemonic: string, unit = ""): { curve: ProposedCurve | null; detail: string } {
+  const fam = family.replace("_", " "), want = unitClass(unit);
+  const otherUnit = (c: ProposedCurve) => { const k = unitClass(c.unit); return !!(want && k && k !== want); };
+  const byName = p.curves.filter(c => namedFamily(c.name) === family), named = byName.filter(c => !otherUnit(c));
   const all = p.curves.map(c => `"${c.name}"`).join(", ") || "none";
-  if (!named.length) return { curve: null, detail: `no proposed curve's name identifies a ${family.replace("_", " ")} curve (proposed: ${all})` };
-  if (named.length === 1) return { curve: named[0], detail: `"${named[0].name}" is the only proposed ${family.replace("_", " ")} curve` };
+  const excluded = byName.filter(otherUnit).map(c => `"${c.name}" (${c.unit})`);
+  const note = excluded.length ? `; ${excluded.join(", ")} left out: its unit is not a ${want} unit like the requested ${unit}` : "";
+  if (!named.length) return { curve: null, detail: `no proposed curve's name identifies a ${fam} curve (proposed: ${all})${note}` };
+  if (named.length === 1) return { curve: named[0], detail: `"${named[0].name}" is the only proposed ${fam} curve${note}` };
   const m = mnemonic.toUpperCase();
   const exact = named.filter(c => words(c.name).includes(m));
-  if (exact.length === 1) return { curve: exact[0], detail: `"${exact[0].name}" names the requested ${m} among ${named.length} ${family.replace("_", " ")} curves` };
+  if (exact.length === 1) return { curve: exact[0], detail: `"${exact[0].name}" names the requested ${m} among ${named.length} ${fam} curves${note}` };
   const part = named.filter(c => c.name.toUpperCase().includes(m));
-  if (part.length === 1) return { curve: part[0], detail: `"${part[0].name}" contains the requested ${m} among ${named.length} ${family.replace("_", " ")} curves` };
-  return { curve: null, detail: `${named.length} proposed curves name a ${family.replace("_", " ")} curve (${named.map(c => `"${c.name}"`).join(", ")}) and none is singled out by the requested ${m}` };
+  if (part.length === 1) return { curve: part[0], detail: `"${part[0].name}" contains the requested ${m} among ${named.length} ${fam} curves${note}` };
+  const depth = Object.entries(DEPTH_WORDS).find(([, ms]) => ms.includes(m))?.[0];
+  if (family === "resistivity" && depth) {
+    const d = named.filter(c => words(c.name).includes(depth));
+    if (d.length === 1) return { curve: d[0], detail: `"${d[0].name}" is the one ${depth.toLowerCase()} resistivity curve among ${named.length}, as the requested ${m} reads ${depth.toLowerCase()}${note}` };
+  }
+  return { curve: null, detail: `${named.length} proposed curves name a ${fam} curve (${named.map(c => `"${c.name}"`).join(", ")}) and none is singled out by the requested ${m}${note}` };
 }
 
 const imgOf = (images: PreparedImage[], id: string) => images.find(i => i.id === id)!;
@@ -123,11 +162,13 @@ export function ruleH3(c: ProposedCurve, spanTracks: TrackInfo[] | undefined, en
  * scale-box reader ends a little below the lowest of those numbers (`numbersBottom`, working rows), or at the
  * section's first row when no number position is known.
  */
-export async function ruleH4(c: ProposedCurve, family: string, spanTracks: TrackInfo[] | undefined, ctx: Pick<HybridContext, "img" | "dpi" | "ocr" | "section">, numbersBottom?: number): Promise<RuleResult> {
+export async function ruleH4(c: ProposedCurve, family: string, spanTracks: TrackInfo[] | undefined, ctx: Pick<HybridContext, "img" | "dpi" | "ocr" | "section">, numbersBottom?: number, requestedUnit = ""): Promise<RuleResult> {
   const fam = family.replace("_", " ");
   if (namedFamily(c.name) !== family) return { rule: "H4", passed: false, detail: `"${c.name}" does not name a ${fam} curve as whole words (a ratio names none)` };
   const cf = curveFamily(c.name, c.unit ?? "");
   if (cf !== family) return { rule: "H4", passed: false, detail: `name "${c.name}" and unit "${c.unit ?? ""}" give the family ${cf.replace("_", " ")}, not ${fam}` };
+  const uc = unitClass(c.unit), want = unitClass(requestedUnit);
+  if (uc && want && uc !== want) return { rule: "H4", passed: false, detail: `"${c.name}" is printed in ${c.unit}, a ${uc} unit, not a ${want} unit like the requested ${requestedUnit}` };
   if (!spanTracks?.length) return { rule: "H4", passed: false, detail: "the curve's span was not confirmed (H1), so its scale box cannot be read" };
   const bodyTop = numbersBottom !== undefined ? numbersBottom + TOL.h4BelowNumbersIn * ctx.dpi : ctx.section.y0;
   const sb = await scaleBoxWords(ctx.img, ctx.dpi, spanTracks[0].x0, spanTracks[spanTracks.length - 1].x1, bodyTop, ctx.ocr);
@@ -201,7 +242,7 @@ export function ruleH7(p: Proposal, images: PreparedImage[], ctx: Pick<HybridCon
 
 /** Run every rule on a proposal. The outcome is verified only when every rule passed. */
 export async function verifyProposal(p: Proposal, images: PreparedImage[], ctx: HybridContext): Promise<{ curve: ProposedCurve | null; rules: RuleResult[]; track?: number; span?: number; scale?: ScaleInput; rows?: [number, number] }> {
-  const pick = chooseCurve(p, ctx.family, ctx.mnemonic);
+  const pick = chooseCurve(p, ctx.family, ctx.mnemonic, ctx.unit);
   if (!pick.curve) return { curve: null, rules: [{ rule: "H4", passed: false, detail: pick.detail }] };
   const c = pick.curve;
   const h1 = ruleH1(p, c, images, ctx);
@@ -210,7 +251,7 @@ export async function verifyProposal(p: Proposal, images: PreparedImage[], ctx: 
   const h3 = ruleH3(c, h1.tracks, h2);
   // Where the curve's scale numbers are printed: confirmed by OCR (H2), or else as proposed, only to find the scale box H4 reads.
   const proposedBottom = [c.scale_left, c.scale_right].flatMap(e => { const b = e ? boxToWorking(imgOf(images, e.image), e.box) : null; return b ? [b.y1] : []; });
-  const h4 = await ruleH4(c, ctx.family, h1.tracks, ctx, h2.bottom ?? (proposedBottom.length ? Math.max(...proposedBottom) : undefined));
+  const h4 = await ruleH4(c, ctx.family, h1.tracks, ctx, h2.bottom ?? (proposedBottom.length ? Math.max(...proposedBottom) : undefined), ctx.unit);
   const h6 = ruleH6(p, images, ctx);
   const h7 = ruleH7(p, images, ctx, h2.passed ? h2.bottom : undefined);
   const rules: RuleResult[] = [h1, h2, h3, { ...h4, detail: `${pick.detail}; ${h4.detail}` }, h5, h6, h7].map(({ rule, passed, detail }) => ({ rule, passed, detail }));

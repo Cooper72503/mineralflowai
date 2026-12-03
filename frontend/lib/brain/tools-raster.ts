@@ -13,7 +13,9 @@ import { createHash } from "node:crypto";
 import type { DigitizedCurveEvidence } from "./contracts";
 import type { UsgsLogRow } from "../geology/discovery/usgs-logs";
 import { USGS_LOG_RELEASE } from "../geology/discovery/usgs-logs";
-import { digitizeScan, digitizeScanBytes, tesseractEngine, RASTER_VALIDATION, type OcrEngine, type ScaleInput } from "../geology/ingest/raster-log";
+import { digitizeScan, digitizeScanBytes, tesseractEngine, type OcrEngine, type ScaleInput } from "../geology/ingest/raster-log";
+import { visionHook } from "../geology/ingest/log-vision/hybrid";
+import type { HybridRecord, VisionHook } from "../geology/ingest/log-vision/types";
 import { err, int, json, num, obj, str, type LibraryLogFile, type ToolContext, type ToolDef } from "./tool-kit";
 
 let ocrFactory: () => Promise<OcrEngine> = tesseractEngine;
@@ -28,6 +30,20 @@ async function usgsRows(ctx: ToolContext): Promise<UsgsLogRow[] | null> {
   }
   return ctx.cache.usgs;
 }
+
+/**
+ * The visual layer for this investigation, when a vision model is configured: its calls are charged to the
+ * investigation's budget (the adapter's ledger) and a proposal already obtained for the same images is reused.
+ */
+function visionFor(ctx: ToolContext): VisionHook | null {
+  const svc = ctx.adapters.logVision;
+  if (!svc) return null;
+  const replies = (ctx.cache.visionReplies ??= new Map());
+  return visionHook({ ...svc, cache: svc.cache ?? { get: k => replies.get(k), set: (k, r) => replies.set(k, r) } });
+}
+
+/** What the evidence records about the visual metadata: model, prompt version, cost, each rule's result, and the proposal. */
+const visualMetadata = (h: HybridRecord | undefined) => h ? { outcome: h.outcome, provider: h.provider, modelId: h.modelId, answeredBy: h.answeredBy, promptVersion: h.promptVersion, costUsd: h.costUsd, cached: h.cached, usage: h.usage, curve: h.curve, rules: h.rules, images: h.images, proposal: h.proposal } : null;
 
 const norm = (s: string) => s.toLowerCase().replace(/\s+/g, " ").trim();
 const numbersIn = (s: string) => (s.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number);
@@ -51,12 +67,13 @@ const FLAGS = [
   "Digitized from a raster image of a printed log: a traced pixel path mapped through the printed scale, not a recorded digital curve.",
   "Depth comes from depth numbers read on the image by OCR; the header's OCR text is not used as curve data.",
   "Usable only if every blocking QC check passed; otherwise no values are recorded.",
+  "Where a vision model proposed the layout (visualMetadata), it supplied positions and printed text only; the scale values are the OCR re-read of the printed numbers, and every part used was confirmed from the pixels (rules H1–H7).",
 ];
 
 const digitizeScannedLog: ToolDef = {
   spec: {
     name: "digitize_scanned_log",
-    description: "Digitize one curve from a scanned log image — a USGS scan (scan_id from find_scanned_logs) or a TIFF/PDF log image in the log library (file_sha256) — give exactly one of the two: finds the log body and tracks, calibrates depth from the depth numbers printed on the log (OCR), takes the track scale from the log's scale box (OCR) or from evidence you cite, traces the curve and runs QC (depth-fit residual, label agreement, rows traced, continuity, a second curve in the track, off-scale/wrap, scale confidence, grid vs scale). The result is usable — with values and LAS text — only if every blocking check passes; otherwise it records the reasons and no values. Works on single-curve tracks (e.g. gamma ray in track 1 of a gamma ray–neutron log, sonic across tracks 2–3); tracks with several overlapping curves are refused. Takes tens of seconds.",
+    description: "Digitize one curve from a scanned log image — a USGS scan (scan_id from find_scanned_logs) or a TIFF/PDF log image in the log library (file_sha256) — give exactly one of the two: finds the log body and tracks, calibrates depth from the depth numbers printed on the log (OCR), takes the track scale from the log's scale box (OCR) or from evidence you cite, traces the curve and runs QC (depth-fit residual, label agreement, rows traced, continuity, a second curve in the track, off-scale/wrap, scale confidence, grid vs scale). The result is usable — with values and LAS text — only if every blocking check passes; otherwise it records the reasons and no values. Works on single-curve tracks (e.g. gamma ray in track 1 of a gamma ray–neutron log, sonic across tracks 2–3); tracks with several overlapping curves are refused. When a vision model is configured and the scale is read on the log, the model proposes the layout (tracks, which printed scale belongs to which curve, shared tracks, scale changes) — never a value — and the digitizer uses only what it confirms from the pixels (rules H1–H7; a refused proposal refuses the curve); the model's cost counts against this investigation's budget, and when the budget is reached the log is read without it. Takes tens of seconds.",
     parameters: obj({
       scan_id: str("USGS county_scan_id from find_scanned_logs, or empty when file_sha256 is given"),
       file_sha256: str("SHA-256 of a TIFF or PDF log image in the log library, or empty when scan_id is given"),
@@ -92,7 +109,7 @@ const digitizeScannedLog: ToolDef = {
     if (!pdf) return err(`Scan ${row.scanId} exceeds this server's scan size limit; it cannot be digitized here.`);
     const ocr = await ocrFactory();
     let r: Awaited<ReturnType<typeof digitizeScan>>;
-    try { r = await digitizeScan(pdf.bytes, { page: i.page || 1, track: i.track, trackSpan: i.track_span, mnemonic: i.curve, unit: i.unit, scale, depthWindow: window, ocr }); }
+    try { r = await digitizeScan(pdf.bytes, { page: i.page || 1, track: i.track, trackSpan: i.track_span, mnemonic: i.curve, unit: i.unit, scale, depthWindow: window, ocr, vision: visionFor(ctx) }); }
     catch (e) { return err(`Digitization failed: ${e instanceof Error ? e.message : String(e)}`); }
     finally { await ocr.terminate?.(); }
     const ev = r.evidence;
@@ -103,7 +120,7 @@ const digitizeScannedLog: ToolDef = {
       sections: r.sections.map(s => ({ index: s.index, depthTopFt: s.depthTopFt === null ? null : Math.round(s.depthTopFt), depthBaseFt: s.depthBaseFt === null ? null : Math.round(s.depthBaseFt), pxPerFt: s.pxPerFt === null ? null : Math.round(s.pxPerFt * 100) / 100, labels: s.labels, calibrated: s.calibrated })),
       section: sec?.index ?? null, tracks: r.tracks.map(t => ({ index: t.index, widthIn: Math.round(((t.x1 - t.x0) / r.image.dpi) * 100) / 100 })),
       depthLabels: r.labels.slice(0, 60).map(l => ({ read: l.text, confidence: Math.round(l.confidence), agrees: l.inlier })), scaleRead: r.scaleRead, trace: r.trace,
-      ...(ev.usable ? { curve: r.curve } : {}) };
+      visualMetadata: visualMetadata(r.hybrid), ...(ev.usable ? { curve: r.curve } : {}) };
     const e = ctx.ledger.addEvidence({ tool: "digitize_scanned_log", kind: "calculated", units: unitsOf(i.unit),
       summary: `${ev.usable ? "Digitized" : "Unusable digitization of"} ${i.curve.toUpperCase()} from USGS scan ${row.scanId} (${row.wellName}, ${row.type}), track ${i.track}${i.track_span > 1 ? `–${i.track + i.track_span - 1}` : ""}; confidence ${ev.confidence}${failed.length ? `; failed: ${failed.map(f => f.check).join(", ")}` : ""}`,
       source: { label: `USGS scanned log ${row.scanId}, digitized from the raster image by MineralFlow`, sha256: pdf.sha256, locator: `page ${i.page || 1}${sec ? `, section ${sec.index}` : ""}, track ${i.track}` },
@@ -124,6 +141,7 @@ function common(r: Digitized) {
     sections: r.sections.map(s => ({ index: s.index, depthTopFt: s.depthTopFt === null ? null : Math.round(s.depthTopFt), depthBaseFt: s.depthBaseFt === null ? null : Math.round(s.depthBaseFt), pxPerFt: s.pxPerFt === null ? null : Math.round(s.pxPerFt * 100) / 100, labels: s.labels, calibrated: s.calibrated })),
     section: sec?.index ?? null, tracks: r.tracks.map(t => ({ index: t.index, widthIn: Math.round(((t.x1 - t.x0) / r.image.dpi) * 100) / 100 })),
     depthLabels: r.labels.slice(0, 60).map(l => ({ read: l.text, confidence: Math.round(l.confidence), agrees: l.inlier })), scaleRead: r.scaleRead, trace: r.trace,
+    visualMetadata: visualMetadata(r.hybrid),
     ...(r.evidence.usable ? { curve: r.curve } : {}),
   };
 }
@@ -133,8 +151,9 @@ function reply(id: string, r: Digitized, data: { sections: unknown; tracks: unkn
   const vals = r.curve.map(c => c.value).filter((v): v is number => v !== null);
   return { content: json({ evidence: id, usable: ev.usable, confidence: ev.confidence, failedChecks: failed.map(f => `${f.check}: ${f.detail}`), qc: ev.qc.map(q => `${q.passed ? "pass" : "FAIL"} ${q.check}: ${q.detail}`),
     depthCalibration: ev.depthCalibration, scale: ev.curves[0]?.scale ?? null, sections: data.sections, tracks: data.tracks, ...extra,
+    ...(r.hybrid ? { visualMetadata: { outcome: r.hybrid.outcome, model: `${r.hybrid.provider}/${r.hybrid.answeredBy ?? r.hybrid.modelId}`, promptVersion: r.hybrid.promptVersion, costUsd: r.hybrid.costUsd, curve: r.hybrid.curve, refusedBy: r.hybrid.rules.filter(x => !x.passed).map(x => `${x.rule}: ${x.detail}`) } } : {}),
     ...(ev.usable ? { samples: ev.samples, stepFt: ev.stepFt, depthRangeFt: [r.curve[0]?.depthFt, r.curve.at(-1)?.depthFt], range: { min: Math.min(...vals), max: Math.max(...vals) } } : { note: "Not usable: no values were recorded. Do not interpret this curve." }),
-    validation: RASTER_VALIDATION.summary, flags: FLAGS }), evidence: [id] };
+    validation: ev.validation, flags: FLAGS }), evidence: [id] };
 }
 
 /** A TIFF or PDF log image from the log library, identified by its SHA-256; its provenance is recorded with the evidence. */
@@ -158,7 +177,7 @@ async function runLibrary(i: Input, sha: string, ctx: ToolContext) {
   const page = i.page || 1;
   const ocr = await ocrFactory();
   let r: Digitized;
-  try { r = await digitizeScanBytes(bytes, { page, track: i.track, trackSpan: i.track_span, mnemonic: i.curve, unit: i.unit, scale, depthWindow: window, ocr }); }
+  try { r = await digitizeScanBytes(bytes, { page, track: i.track, trackSpan: i.track_span, mnemonic: i.curve, unit: i.unit, scale, depthWindow: window, ocr, vision: visionFor(ctx) }); }
   catch (e) { return err(`Digitization of ${file.name} failed: ${e instanceof Error ? e.message : String(e)}`); }
   finally { await ocr.terminate?.(); }
   const ev = r.evidence;

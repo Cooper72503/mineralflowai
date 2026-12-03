@@ -1039,7 +1039,8 @@ export async function digitizeTiff(tiff: Uint8Array, o: Omit<DigitizeOptions, "d
       else notes.push(`section ${target.index} decoded again at 1/${f2} gave no calibrated section; the 1/${f1} overview result is kept`);
     }
   }
-  if (!asked) { best = await run(0, P.height, f1, {}); notes.push(`the 1/${f1} image was digitized again with the visual metadata`); }
+  // (Only a calibrated section is ever shown to the model.)
+  if (!asked && best.r.section) { best = await run(0, P.height, f1, {}); notes.push(`the 1/${f1} image was digitized again with the visual metadata`); }
   const r = best.r;
   if (notes.length) r.evidence.qc.push({ check: "resolution_windowing", passed: true, detail: `${notes.join("; ")} (informational)` });
   if (!P.dpiX) r.evidence.qc.push({ check: "image_resolution_known", passed: false, detail: "the TIFF does not state its resolution; 300 dpi was used for the layout search (not blocking — depth and scale are calibrated from the image itself)" });
