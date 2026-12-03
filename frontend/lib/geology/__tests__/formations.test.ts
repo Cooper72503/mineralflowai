@@ -55,7 +55,44 @@ describe("formation dictionary", () => {
   it("marks base picks and refuses non-units and other basins' units", () => {
     expect(normaliseFormation("BASE DEAN")).toMatchObject({ canonical: "Dean", boundary: "base", match: "interpretive" });
     expect(normaliseFormation("BASE OF SALT")).toMatchObject({ canonical: "Salado", boundary: "base" });
-    for (const s of ["QUEEN CITY", "VILLAGE BEND", "GAS/OIL CONTACT", "LIME", "N/A", "", "HOLT"]) expect(normaliseFormation(s).canonical, s).toBeNull();
+    for (const s of ["VILLAGE BEND", "GAS/OIL CONTACT", "LIME", "N/A", "", "COTTON VALLEY LIME", "FRIO CLAY", "MCKNIGHT"]) expect(normaliseFormation(s).canonical, s).toBeNull();
+    // Other basins' units are their own units, never the Permian unit whose word they contain (Queen City is not the Queen).
+    expect(n("QUEEN CITY")).toEqual(["Queen City", "exact"]);
+    expect(n("SAN MIGUEL")).toEqual(["San Miguel", "exact"]);
+    // A Permian field-zone name located by the filed tops is interpretive only.
+    expect(n("HOLT")).toEqual(["San Andres", "interpretive"]);
+  });
+
+  it("covers the Gulf Coast, East Texas, Fort Worth and Anadarko columns in order, without merging units", () => {
+    const gulf = ["Miocene", "Oakville", "Catahoula", "Frio", "Vicksburg", "Jackson Group", "Yegua", "Cook Mountain", "Sparta", "Weches", "Queen City", "Reklaw", "Carrizo", "Wilcox Group", "Midway Group",
+      "Escondido", "Olmos", "San Miguel", "Anacacho", "Austin Chalk", "Eagle Ford", "Woodbine", "Buda", "Del Rio", "Georgetown", "Edwards", "Paluxy", "Glen Rose", "Rodessa", "Pearsall", "Sligo", "Hosston",
+      "Cotton Valley Group", "Bossier", "Haynesville", "Smackover", "Louann Salt"];
+    for (let i = 1; i < gulf.length; i++) expect(compareStratigraphic(gulf[i - 1], gulf[i]), `${gulf[i - 1]} above ${gulf[i]}`).toBeLessThan(0);
+    expect(isWithin("Rodessa", "Glen Rose") && isWithin("Glen Rose", "Trinity Group") && isWithin("James", "Pearsall") && isWithin("Bossier", "Cotton Valley Group") && isWithin("Olmos", "Navarro Group") && isWithin("Yegua", "Claiborne Group")).toBe(true);
+    expect(isWithin("Forestburg", "Barnett") && isWithin("Brown Dolomite", "Wolfcamp")).toBe(true);
+    // Equivalent names stay separate units with the same order.
+    expect(formationUnit("Travis Peak")?.equivalents).toContain("Hosston");
+    expect(compareStratigraphic("Travis Peak", "Hosston")).toBe(0);
+    expect(n("PETTIT")).toEqual(["Pettet", "alias"]);
+    expect(compareStratigraphic("Pettet", "Sligo")).toBe(0);
+    expect(compareStratigraphic("Caddo", "Strawn")).toBeGreaterThan(0);
+    expect(compareStratigraphic("Caddo", "Marble Falls")).toBeLessThan(0);
+    for (const f of FORMATIONS.filter(x => x.order < 100 || (x.order > 100 && x.order < 300) || ["Caddo", "Chappel", "Forestburg", "Viola", "Brown Dolomite"].includes(x.canonical)))
+      if (f.level !== "system" && f.level !== "series" && !["Triassic", "Dockum Group", "Tecovas", "Santa Rosa"].includes(f.canonical)) expect(f.note ?? "", f.canonical).toMatch(/Usage: /);
+  });
+
+  it("strips filing qualifiers and keeps them as flags", () => {
+    expect(normaliseFormation("EDWARDS - H2S")).toMatchObject({ canonical: "Edwards", match: "exact", remark: "H2S", flags: ["h2s"] });
+    expect(normaliseFormation("WILCOX - DISPOSAL")).toMatchObject({ canonical: "Wilcox Group", match: "alias", flags: ["disposal"] });
+    expect(normaliseFormation("QUEEN CITY - INJECTION/DISPOSAL; POSSIBLE LOST CIR")).toMatchObject({ canonical: "Queen City", remark: "INJECTION/DISPOSAL; POSSIBLE LOST CIR", flags: ["disposal", "injection", "lost_circulation"] });
+    expect(normaliseFormation("ESCONDITO - INJECTION/DISPOSAL; H2S")).toMatchObject({ canonical: "Escondido", flags: ["h2s", "disposal", "injection"] });
+    expect(normaliseFormation("CATAHOULA-FRIO - INJECTION/DISPOSAL")).toMatchObject({ canonical: "Catahoula", match: "interpretive", parts: ["Catahoula", "Frio"] });
+    expect(normaliseFormation("NACATOCH - OVER PRESSURED, WATER FLOW").flags).toEqual(["overpressure", "water_flow"]);
+    expect(normaliseFormation("SAN ANDRES - ACTIVE CO2 FLOOD; HIGH FLOWS; H2S; CO").flags).toEqual(["h2s", "high_flows", "co2_flood"]);
+    expect(normaliseFormation("WOLFCAMP").flags).toEqual([]);
+    expect(normaliseFormation("LOWER EAGLE FORD")).toMatchObject({ canonical: "Eagle Ford", match: "interpretive", subunit: "LOWER" });
+    // "NAME (RESERVOIR)": a local name of another system defers to the parenthesis.
+    expect(n("TAYLOR (STRAWN)")).toEqual(["Strawn", "interpretive"]);
   });
 
   it("regional catalog matching still works and gains the dictionary's aliases", () => {
