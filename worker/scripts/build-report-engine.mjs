@@ -27,6 +27,8 @@ await build({entryPoints:[fileURLToPath(new URL('../../frontend/lib/intelligence
  banner:{js:"import {createRequire as __cr} from 'node:module'; const require=__cr(import.meta.url);"}});
 {const {mkdirSync,copyFileSync}=await import('node:fs');mkdirSync(fileURLToPath(new URL('../dist/data/',import.meta.url)),{recursive:true});
  copyFileSync(fileURLToPath(new URL('../../frontend/lib/geology/discovery/data/usgs-log-index.csv.gz',import.meta.url)),fileURLToPath(new URL('../dist/data/usgs-log-index.csv.gz',import.meta.url)));
+ // Formation-top surface uncertainty (cross-validated, lib/intelligence/formation/surface.ts).
+ copyFileSync(fileURLToPath(new URL('../../frontend/lib/intelligence/formation/data/surface-uncertainty.json',import.meta.url)),fileURLToPath(new URL('../dist/data/surface-uncertainty.json',import.meta.url)));
  // Regional geology layers (published structure and isopach maps) and, when present, their validation summary.
  copyFileSync(fileURLToPath(new URL('../../frontend/lib/geology/regional/data/regional-layers.json.gz',import.meta.url)),fileURLToPath(new URL('../dist/data/regional-layers.json.gz',import.meta.url)));
  const v=fileURLToPath(new URL('../../frontend/lib/geology/regional/data/regional-validation.json',import.meta.url));

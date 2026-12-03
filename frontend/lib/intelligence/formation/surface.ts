@@ -191,7 +191,8 @@ let cachedTable: UncertaintyTable | null | undefined;
 /** The committed table (data/surface-uncertainty.json), or null when absent. */
 export function loadUncertaintyTable(explicit?: string): UncertaintyTable | null {
   if (!explicit && cachedTable !== undefined) return cachedTable;
-  const p = [explicit, process.env.MINERALFLOW_SURFACE_UNCERTAINTY_PATH, path.join(process.cwd(), "lib/intelligence/formation/data/surface-uncertainty.json"), path.join(process.cwd(), "frontend/lib/intelligence/formation/data/surface-uncertainty.json")]
+  const p = [explicit, process.env.MINERALFLOW_SURFACE_UNCERTAINTY_PATH, path.join(process.cwd(), "lib/intelligence/formation/data/surface-uncertainty.json"), path.join(process.cwd(), "frontend/lib/intelligence/formation/data/surface-uncertainty.json"),
+    path.join(process.cwd(), "dist/data/surface-uncertainty.json")]
     .filter((x): x is string => !!x).find(x => existsSync(x));
   const t = p ? (JSON.parse(readFileSync(p, "utf8")) as UncertaintyTable) : null;
   if (!explicit) cachedTable = t;
