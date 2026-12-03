@@ -25,6 +25,7 @@ import path from "node:path";
 import { parseLas } from "../lib/geology/ingest/las";
 import { compareCurve, lasEligibility, lasFamilies, STANDARD_TRACK, texasDecision, type Comparison, type Family } from "../lib/geology/ingest/raster-compare";
 import { existsSync } from "node:fs";
+import { execSync } from "node:child_process";
 import { digitizeScanBytes, RASTER_VALIDATION, tesseractEngine } from "../lib/geology/ingest/raster-log";
 import { logLibrary } from "../lib/geology/welllogs/sources";
 import { newBudget } from "../lib/brain/inference/budget";
@@ -124,7 +125,7 @@ async function main() {
   });
   mkdirSync(outDir, { recursive: true });
   const result = { protocol: "docs/validation/raster-log-texas-pairs-protocol-2026-12-02.md", ranAt: new Date().toISOString(), kansasValidation: RASTER_VALIDATION, arm,
-    ...(hybrid ? { hybridProtocol: "docs/validation/raster-log-hybrid-protocol-2026-12-02.md", visionModel: `${hybrid.model.provider}/${hybrid.model.id}`, promptVersion: PROMPT_VERSION, kansasCandidates: [...kansasCandidates], spend: { capUsd, spentUsd: hybrid.budget.spentUsd, calls: hybrid.calls } } : {}),
+    ...(hybrid ? { hybridProtocol: "docs/validation/raster-log-hybrid-protocol-2026-12-02.md", commit: (() => { try { return execSync("git rev-parse HEAD", { cwd: __dirname }).toString().trim(); } catch { return null; } })(), visionModel: `${hybrid.model.provider}/${hybrid.model.id}`, promptVersion: PROMPT_VERSION, kansasCandidates: [...kansasCandidates], spend: { capUsd, spentUsd: hybrid.budget.spentUsd, calls: hybrid.calls } } : {}),
     status, runs, summary };
   writeFileSync(path.join(outDir, "results.json"), JSON.stringify(result, null, 2));
   const md = [`# Texas San Andres digitizer validation — results (${result.ranAt.slice(0, 10)})`, "", `Protocol: \`${result.protocol}\` (pre-registered). Every number is reported.`, "",
