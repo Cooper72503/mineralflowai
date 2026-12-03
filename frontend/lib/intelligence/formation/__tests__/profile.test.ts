@@ -32,6 +32,7 @@ describe("profileSubject: a well", () => {
     expect(s.subseaTopFt.value !== null && s.subseaTopFt.provenance.note).toContain("Ground-level elevation");
     expect(s.baseTvdFt.value).toBe(7800);
     expect(s.thicknessFt).toMatchObject({ value: 1000, provenance: { class: "calculated" } });
+    expect(s.penetration.basis).toBe("Spraberry top filed at 6800 ft (SPRABERRY; W-2 packet P4232900001)");
     expect(s.completion.status).toBe("completed");
     expect(s.completion.intervals).toEqual([{ fromFt: 7100, toFt: 7200, result: "potential test 2021-12-15: 30 BOPD, 60 MCFD, 200 BWPD" }]);
   });
@@ -93,6 +94,11 @@ describe("profileSubject: a well", () => {
     const w = f(p, "Wolfcamp");
     expect(w.penetration).toMatchObject({ status: "uncertain", provenance: { class: "hypothesis" } });
     expect(w.topTvdFt.value).toBeNull();
+  });
+
+  it("carries what the filing noted about a formation (hazards, injection) into the basis", async () => {
+    const p = await profileSubject(fakeStore([subjectWell({ tops: [["SPRABERRY", 6800], ["DEAN - H2S", 8010]] }), ...offsetWells()]), { kind: "well", api10: SUBJECT }, opts);
+    expect(f(p, "Dean").penetration.basis).toContain("noted on the filing: h2s");
   });
 
   it("limits the profile to the formations asked for", async () => {

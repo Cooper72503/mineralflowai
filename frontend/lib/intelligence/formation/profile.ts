@@ -260,7 +260,7 @@ function perWell(ctx: Context, w: WellData, f: string): PerWell {
   const out: PerWell = { w, pick, penetration: "uncertain", basis: "", provenance: { class: "hypothesis", sources: [] }, topFt: null, subsea: null, baseFt: null, residual: null, completion: null, p90 };
   if (pick) {
     out.penetration = "penetrated";
-    out.basis = `${f} top filed at ${pick.depthFt} ft (${pick.filedName}; ${pick.ref}${pick.agreement.status === "conflict" ? `; filings disagree by up to ${pick.agreement.spreadFt} ft` : ""}${pick.match === "interpretive" ? "; interpretive name" : ""})`;
+    out.basis = `${f} top filed at ${pick.depthFt} ft (${pick.filedName}; ${pick.ref}${pick.agreement.status === "conflict" ? `; filings disagree by up to ${pick.agreement.spreadFt} ft` : ""}${pick.match === "interpretive" ? "; interpretive name" : ""}${pick.flags.length ? `; noted on the filing: ${pick.flags.map(x => x.replace(/_/g, " ")).join(", ")}` : ""})`;
     out.provenance = { class: "measured", sources: [pickSource(ctx.store, pick)], note: pick.checks.length ? `Filing checks: ${pick.checks.join("; ")}.` : undefined };
     out.topFt = { v: pick.depthFt, cls: "measured" };
     if (pick.subseaFt !== null) out.subsea = { v: pick.subseaFt, cls: "measured" };
