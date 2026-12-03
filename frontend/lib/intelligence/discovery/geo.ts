@@ -1,0 +1,92 @@
+/** Small plane-geometry helpers for screening (distances in miles, WGS84/NAD83 treated alike at this scale). */
+import { milesBetween } from "../../geology/bulk/store";
+import type { CampaignArea } from "../contracts";
+
+export { milesBetween };
+export interface Pt { lat: number; lng: number }
+
+/** Ray casting; the ring is [lng, lat] pairs (GeoJSON order). */
+export function inPolygon(p: Pt, ring: [number, number][]): boolean {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i], [xj, yj] = ring[j];
+    if ((yi > p.lat) !== (yj > p.lat) && p.lng < ((xj - xi) * (p.lat - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+/** Bounding box [west, south, east, north] of a drawn area. */
+export function areaBox(a: Extract<CampaignArea, { kind: "circle" } | { kind: "polygon" }>): [number, number, number, number] {
+  if (a.kind === "polygon") return [Math.min(...a.ring.map(p => p[0])), Math.min(...a.ring.map(p => p[1])), Math.max(...a.ring.map(p => p[0])), Math.max(...a.ring.map(p => p[1]))];
+  const dLat = a.radiusMiles / 69, dLng = a.radiusMiles / (69 * Math.cos((a.lat * Math.PI) / 180));
+  return [a.lng - dLng, a.lat - dLat, a.lng + dLng, a.lat + dLat];
+}
+export const expandBox = (b: [number, number, number, number], miles: number): [number, number, number, number] => {
+  const dLat = miles / 69, dLng = miles / (69 * Math.cos((((b[1] + b[3]) / 2) * Math.PI) / 180));
+  return [b[0] - dLng, b[1] - dLat, b[2] + dLng, b[3] + dLat];
+};
+export const boxesTouch = (a: [number, number, number, number], b: [number, number, number, number]) => a[0] <= b[2] && b[0] <= a[2] && a[1] <= b[3] && b[1] <= a[3];
+
+/** Points bucketed in cells of about `cellMiles`, for radius searches. */
+export class Grid<T extends Pt> {
+  private cells = new Map<string, T[]>();
+  constructor(readonly cellMiles = 1) {}
+  private key(lat: number, lng: number) { const d = this.cellMiles / 69; return `${Math.floor(lat / d)}:${Math.floor(lng / d)}`; }
+  add(p: T) { const k = this.key(p.lat, p.lng); const c = this.cells.get(k); if (c) c.push(p); else this.cells.set(k, [p]); }
+  /** Every point within `miles` of `at`, with its distance, nearest first. */
+  near(at: Pt, miles: number): { p: T; d: number }[] {
+    const d = this.cellMiles / 69, cos = Math.max(0.2, Math.cos((at.lat * Math.PI) / 180));
+    const rLat = Math.ceil(miles / this.cellMiles) + 1, rLng = Math.ceil(miles / (this.cellMiles * cos)) + 1;
+    const i0 = Math.floor(at.lat / d), j0 = Math.floor(at.lng / d), out: { p: T; d: number }[] = [];
+    for (let i = i0 - rLat; i <= i0 + rLat; i++) for (let j = j0 - rLng; j <= j0 + rLng; j++) for (const p of this.cells.get(`${i}:${j}`) ?? []) {
+      const dist = milesBetween(at, p);
+      if (dist <= miles) out.push({ p, d: dist });
+    }
+    return out.sort((a, b) => a.d - b.d);
+  }
+}
+
+/** Local plane coordinates (miles east, miles north of an origin). */
+export function projector(origin: Pt) {
+  const cos = Math.cos((origin.lat * Math.PI) / 180);
+  return { to: (p: Pt): [number, number] => [(p.lng - origin.lng) * 69 * cos, (p.lat - origin.lat) * 69], from: ([x, y]: [number, number]): Pt => ({ lat: origin.lat + y / 69, lng: origin.lng + x / (69 * cos) }) };
+}
+
+/** Convex hull (Andrew's monotone chain) of plane points, counter-clockwise. */
+export function convexHull(points: [number, number][]): [number, number][] {
+  const p = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  if (p.length < 3) return p;
+  const cross = (o: number[], a: number[], b: number[]) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lower: [number, number][] = [], upper: [number, number][] = [];
+  for (const q of p) { while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], q) <= 0) lower.pop(); lower.push(q); }
+  for (const q of [...p].reverse()) { while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], q) <= 0) upper.pop(); upper.push(q); }
+  return lower.slice(0, -1).concat(upper.slice(0, -1));
+}
+/** Point in a convex polygon given counter-clockwise. */
+export function inConvex(hull: [number, number][], q: [number, number]): boolean {
+  if (hull.length < 3) return false;
+  for (let i = 0; i < hull.length; i++) {
+    const a = hull[i], b = hull[(i + 1) % hull.length];
+    if ((b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0]) < 0) return false;
+  }
+  return true;
+}
+
+/** Single-linkage clusters of points closer than `linkMiles`. */
+export function clusters<T extends Pt>(points: T[], linkMiles: number): T[][] {
+  const grid = new Grid<T & { i: number }>(Math.max(0.25, linkMiles));
+  points.forEach((p, i) => grid.add({ ...p, i }));
+  const seen = new Uint8Array(points.length), out: T[][] = [];
+  for (let s = 0; s < points.length; s++) {
+    if (seen[s]) continue;
+    const group: T[] = [], stack = [s]; seen[s] = 1;
+    while (stack.length) {
+      const k = stack.pop()!; group.push(points[k]);
+      for (const { p } of grid.near(points[k], linkMiles)) if (!seen[p.i]) { seen[p.i] = 1; stack.push(p.i); }
+    }
+    out.push(group);
+  }
+  return out;
+}
+
+export const round = (x: number, d = 2) => Math.round(x * 10 ** d) / 10 ** d;

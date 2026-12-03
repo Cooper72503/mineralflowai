@@ -21,6 +21,10 @@ await build({entryPoints:[fileURLToPath(new URL('../../frontend/lib/geology/well
 await build({entryPoints:[fileURLToPath(new URL('../../frontend/lib/brain/job.ts',import.meta.url))],outfile:fileURLToPath(new URL('../dist/brain-engine.mjs',import.meta.url)),bundle:true,platform:'node',format:'esm',target:'node22',logLevel:'info',
  external:['tesseract.js','pdfjs-dist','pdfjs-dist/*','@napi-rs/canvas'],
  banner:{js:"import {createRequire as __cr} from 'node:module'; const require=__cr(import.meta.url);"}});
+// Discovery campaigns (stages 0–3 of a campaign step); reads the TRRC bulk store at MINERALFLOW_BULK_DIR.
+await build({entryPoints:[fileURLToPath(new URL('../../frontend/lib/intelligence/discovery/job.ts',import.meta.url))],outfile:fileURLToPath(new URL('../dist/discovery-engine.mjs',import.meta.url)),bundle:true,platform:'node',format:'esm',target:'node22',logLevel:'info',
+ external:['@supabase/supabase-js'],
+ banner:{js:"import {createRequire as __cr} from 'node:module'; const require=__cr(import.meta.url);"}});
 {const {mkdirSync,copyFileSync}=await import('node:fs');mkdirSync(fileURLToPath(new URL('../dist/data/',import.meta.url)),{recursive:true});
  copyFileSync(fileURLToPath(new URL('../../frontend/lib/geology/discovery/data/usgs-log-index.csv.gz',import.meta.url)),fileURLToPath(new URL('../dist/data/usgs-log-index.csv.gz',import.meta.url)));
  // Regional geology layers (published structure and isopach maps) and, when present, their validation summary.
