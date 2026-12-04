@@ -31,7 +31,7 @@ import { rozCitation, sanAndresRozContext } from "../../geology/san-andres-roz";
 import { isWithin } from "../../geology/formations";
 import { readCountyFacts, readFieldTables, type FieldTables, type StoreRef, type WellFacts, type WellTop } from "./area";
 import { fieldFormation, keyMatches, within, type FormationKey } from "./formation-key";
-import { areaBox, boxesTouch, clusters, convexHull, expandBox, Grid, inConvex, inPolygon, milesBetween, projector, round, type Pt } from "./geo";
+import { areaBox, boxesTouch, clusters, convexHull, expandBox, Grid, inConvex, inPolygon, milesBetween, PlaneIndex, projector, round, type Pt } from "./geo";
 import { LIMITS } from "./parse";
 import { yieldToEventLoop } from "../cooperative";
 import { countiesInDistrict, countyByFips, countyByName, isFieldLevel, OPPORTUNITY_LABEL } from "./vocab";
@@ -390,14 +390,19 @@ export async function runStage0(spec: CampaignSpec, o: Stage0Options): Promise<S
         if (c.length < SCREEN.infillMinWells || !c.some(p => subjectSet.has(p.api10))) continue;
         count("producing clusters examined for infill");
         const proj = projector(c[0]), xy = c.map(p => proj.to(p)), hull = convexHull(xy);
-        const nn = xy.map((p, i) => Math.min(...xy.filter((_, j) => j !== i).map(q => Math.hypot(p[0] - q[0], p[1] - q[1])))).sort((x, y) => x - y);
+        // Nearest-neighbour distances from a grid of the wells, not every pair (exactly the same distances).
+        const near = new PlaneIndex(xy);
+        const nn: number[] = [];
+        for (let i = 0; i < xy.length; i++) { if (i % 256 === 0) await yieldToEventLoop(); nn.push(near.nearest(xy[i][0], xy[i][1], i)); }
+        nn.sort((x, y) => x - y);
         const median = nn[Math.floor(nn.length / 2)];
         const gap = Math.max(SCREEN.infillMinGapMiles, 2 * median);
         const xs = hull.map(p => p[0]), ys = hull.map(p => p[1]);
         const pts: { at: Pt; d: number; xy: [number, number] }[] = [];
         for (let x = Math.min(...xs); x <= Math.max(...xs); x += SCREEN.infillGridMiles) for (let y = Math.min(...ys); y <= Math.max(...ys); y += SCREEN.infillGridMiles) {
           if (!inConvex(hull, [x, y])) continue;
-          const d = Math.min(...xy.map(q => Math.hypot(x - q[0], y - q[1])));
+          await yieldToEventLoop();
+          const d = near.nearest(x, y);
           if (d < gap) continue;
           const at = proj.from([x, y]);
           if (!inAreaPoint(at)) continue;

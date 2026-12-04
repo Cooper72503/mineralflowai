@@ -16,6 +16,8 @@
  *   npx tsx scripts/discovery-bench-db.ts --store <dir> [--golden <file.json.gz>] ["<request>"] [--circle lat,lng,mi] [--polls 10]
  *     [--interrupt-after N] [--rows out.json] [--report out.json]
  */
+import { finalMemory } from "./perf/instrument";
+import { getHeapStatistics } from "node:v8";
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { gunzipSync } from "node:zlib";
@@ -125,7 +127,8 @@ async function main() {
     phase = db.campaign.phase === "screen" ? "screen" : db.campaign.phase === "deep" ? "deep (per poll)" : "rank";
     tick("claim + finish (worker rpc)", 2);
     let r;
-    try { r = await stepCampaign(db.campaign, { db, store: storeRef, profile, cost: developmentCost, basinOf, deepEnabled: true }); }
+    const progress = async (stage: string) => { if (phase === "screen") console.error(`${(performance.now() / 1000).toFixed(1)} s, heap ${Math.round(process.memoryUsage().heapUsed / 2 ** 20)} MB: ${stage}`); };
+    try { r = await stepCampaign(db.campaign, { db, store: storeRef, profile, cost: developmentCost, basinOf, deepEnabled: true, progress }); }
     catch (e) {
       if (!(e instanceof Interrupted)) throw e;
       steps.push({ phase, status: "interrupted", stage: e.message });
@@ -140,6 +143,8 @@ async function main() {
     query, polls, steps: steps.length, deepPolls: steps.filter(s => s.phase.startsWith("deep")).length, final: steps.at(-1),
     perPhase: Object.fromEntries(Object.entries(phases).map(([k, v]) => [k, { total: sum(v), methods: Object.fromEntries(Object.entries(v).map(([m, x]) => [m, { ...x, readBytes: undefined, writeBytes: undefined, readKB: Math.round(x.readBytes / 1024), writeKB: Math.round(x.writeBytes / 1024) }])) }])),
     rows: db.rows.length, interrupts: db.interrupts, progressLeft: db.progress.stage0 !== null || db.progress.batches.length > 0,
+    heapLimitMB: Math.round(getHeapStatistics().heap_size_limit / 2 ** 20), memory: finalMemory(),
+    env: Object.fromEntries(Object.entries(process.env).filter(([k]) => /^(DISCOVERY_|MINERALFLOW_BULK_COUNTIES|MINERALFLOW_BULK_INDEX)/.test(k))),
   };
   if (rowsOut) {
     const { stage: _s, attempts: _a, ...campaign } = db.campaign;

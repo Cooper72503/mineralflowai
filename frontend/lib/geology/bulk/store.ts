@@ -86,14 +86,26 @@ export function bulkSources(dir: string, o: { maxCounties?: number } = {}): Bulk
   const lru = new Map<string, Map<string, unknown[]>>();
   const gz = (p: string) => (existsSync(p) ? gunzipSync(readFileSync(p)).toString("utf8") : null);
 
-  /** One part of one county, keyed by API; most recently used last. */
+  /**
+   * One part of one county, keyed by API; most recently used last. The least recently used parts are let go before a
+   * new one is read, and its lines are parsed straight from the inflated file (no copy of the whole text as a string),
+   * so reading a county does not briefly hold one part more than MINERALFLOW_BULK_COUNTIES allows.
+   */
   function part<T extends { api10: string }>(kind: "completions" | "wellbore" | "locations", county: string): Map<string, T[]> {
     const k = `${kind}:${county}`;
     const hit = lru.get(k);
     if (hit) { lru.delete(k); lru.set(k, hit); return hit as Map<string, T[]>; }
+    while (lru.size && lru.size >= max) lru.delete(lru.keys().next().value!);
     const m = new Map<string, T[]>();
-    const text = gz(path.join(dir, kind, `${county}.ndjson.gz`));
-    if (text) for (const line of text.split("\n")) { if (!line) continue; const r = JSON.parse(line) as T; const l = m.get(r.api10); if (l) l.push(r); else m.set(r.api10, [r]); }
+    const p = path.join(dir, kind, `${county}.ndjson.gz`);
+    if (existsSync(p)) {
+      const buf = gunzipSync(readFileSync(p));
+      for (let s = 0; s < buf.length;) {
+        let e = buf.indexOf(10, s); if (e < 0) e = buf.length;
+        if (e > s) { const r = JSON.parse(buf.toString("utf8", s, e)) as T; const l = m.get(r.api10); if (l) l.push(r); else m.set(r.api10, [r]); }
+        s = e + 1;
+      }
+    }
     lru.set(k, m as Map<string, unknown[]>);
     while (lru.size > max) lru.delete(lru.keys().next().value!);
     return m;

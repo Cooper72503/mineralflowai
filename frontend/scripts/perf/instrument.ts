@@ -19,7 +19,7 @@ export interface IoCounter { reads: number; bytes: number; ms: number }
 export const io = new Map<string, IoCounter>();
 export const gunzip = { calls: 0, inBytes: 0, outBytes: 0, ms: 0 };
 export const gc = { count: 0, ms: 0, byKind: {} as Record<string, { count: number; ms: number }> };
-export const mem = { peakRss: 0, peakHeapUsed: 0, samples: 0 };
+export const mem = { peakRss: 0, peakHeapUsed: 0, samples: 0, phasePeakRss: 0, phasePeakHeapUsed: 0 };
 let storeDir = "";
 export function setStoreDir(dir: string) { storeDir = dir.replace(/\/+$/, ""); }
 
@@ -61,7 +61,11 @@ let expected = performance.now() + 100;
 const lag = setInterval(() => { const late = performance.now() - expected; loop.worstLateMs = Math.max(loop.worstLateMs, late); if (late > 1000) loop.over1s++; expected = performance.now() + 100; }, 100); lag.unref();
 export function eventLoop() { return { maxBlockedMs: Math.round(Math.max(eld.max / 1e6, loop.worstLateMs)), p99Ms: Math.round(eld.percentile(99) / 1e6), timerLateOver1s: loop.over1s }; }
 
-const sample = () => { const m = process.memoryUsage(); mem.samples++; mem.peakRss = Math.max(mem.peakRss, m.rss); mem.peakHeapUsed = Math.max(mem.peakHeapUsed, m.heapUsed); };
+const sample = () => {
+  const m = process.memoryUsage(); mem.samples++;
+  mem.peakRss = Math.max(mem.peakRss, m.rss); mem.peakHeapUsed = Math.max(mem.peakHeapUsed, m.heapUsed);
+  mem.phasePeakRss = Math.max(mem.phasePeakRss, m.rss); mem.phasePeakHeapUsed = Math.max(mem.phasePeakHeapUsed, m.heapUsed);
+};
 const timer = setInterval(sample, 25); timer.unref();
 export { sample };
 
@@ -69,7 +73,10 @@ export { sample };
 export function snapshot() {
   sample();
   const files = new Map([...io].map(([k, v]) => [k, { ...v }]));
-  return { t: performance.now(), cpu: process.cpuUsage(), files, gunzip: { ...gunzip }, gc: { count: gc.count, ms: gc.ms } };
+  // Peaks since the previous snapshot (sampled every 25 ms), then reset for the next phase.
+  const peak = { rss: mem.phasePeakRss, heapUsed: mem.phasePeakHeapUsed };
+  mem.phasePeakRss = 0; mem.phasePeakHeapUsed = 0; sample();
+  return { t: performance.now(), cpu: process.cpuUsage(), files, gunzip: { ...gunzip }, gc: { count: gc.count, ms: gc.ms }, peak };
 }
 export type Snapshot = ReturnType<typeof snapshot>;
 
@@ -84,6 +91,8 @@ export function delta(a: Snapshot, b: Snapshot) {
   const storeFiles = Object.entries(files).filter(([k]) => k.startsWith("store:"));
   return {
     wallMs: r(b.t - a.t), cpuUserMs: r((b.cpu.user - a.cpu.user) / 1000), cpuSystemMs: r((b.cpu.system - a.cpu.system) / 1000),
+    /** Peaks between the two snapshots when they are consecutive (snapshot() resets them). */
+    peakRssMB: r(b.peak.rss / 2 ** 20), peakHeapUsedMB: r(b.peak.heapUsed / 2 ** 20),
     gc: { count: b.gc.count - a.gc.count, ms: r(b.gc.ms - a.gc.ms) },
     gunzip: { calls: b.gunzip.calls - a.gunzip.calls, inMB: r((b.gunzip.inBytes - a.gunzip.inBytes) / 2 ** 20, 2), outMB: r((b.gunzip.outBytes - a.gunzip.outBytes) / 2 ** 20, 2), ms: r(b.gunzip.ms - a.gunzip.ms) },
     storeReads: { files: storeFiles.length, reads: storeFiles.reduce((s, [, v]) => s + v.reads, 0), MB: r(storeFiles.reduce((s, [, v]) => s + v.bytes, 0) / 2 ** 20, 2), rereadFiles: storeFiles.filter(([, v]) => v.reads > 1).length },

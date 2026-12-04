@@ -228,6 +228,22 @@ export function stage1Subjects(candidates: Stage0Candidate[]): Map<string, Stage
   return bySubject;
 }
 
+/**
+ * The order to profile subjects in: by 0.25° cell (about 17 miles), cells in Z order, so that consecutive profiles
+ * read the same counties and the bulk store's county cache is not thrashed. Subjects without a point (a field or a
+ * lease stage 0 did not place) follow in stage 0's order. Only the work order changes: each subject's profile and
+ * assessment are independent of it, and the ranking is a total order.
+ */
+export function spatialOrder(keys: string[], bySubject: Map<string, Stage0Candidate[]>): string[] {
+  const z = (i: number, j: number) => { let r = 0; for (let b = 0; b < 16; b++) r += (((i >> b) & 1) * 2 + ((j >> b) & 1)) * 4 ** b; return r; };
+  const at = keys.map((k, n) => {
+    const c = bySubject.get(k)![0], s = c.subject;
+    const p = s.kind === "location" ? { lat: s.lat, lng: s.lng } : c.location ?? null;
+    return { k, n, z: p && Number.isFinite(p.lat) && Number.isFinite(p.lng) ? z(Math.floor((p.lat + 90) * 4), Math.floor((p.lng + 180) * 4)) : Infinity };
+  });
+  return at.sort((a, b) => a.z - b.z || a.n - b.n).map(x => x.k);
+}
+
 export interface ScreenedSubjects { assessed: Map<string, ScreenedCandidate[]>; built: number; failed: number }
 /**
  * Profile some subjects (at most `concurrency` at once, yielding the event loop between them) and assess their
@@ -273,6 +289,6 @@ export function finishStage1(bySubject: Map<string, Stage0Candidate[]>, assessed
 export async function runStage1(s0: Pick<Stage0Result, "candidates" | "radiusMiles">, o: Stage1Options): Promise<Stage1Result> {
   const t0 = Date.now();
   const bySubject = stage1Subjects(s0.candidates);
-  const r = await screenSubjects([...bySubject.keys()], bySubject, o, s0.radiusMiles);
+  const r = await screenSubjects(spatialOrder([...bySubject.keys()], bySubject), bySubject, o, s0.radiusMiles);
   return finishStage1(bySubject, r.assessed, r, o, Date.now() - t0);
 }

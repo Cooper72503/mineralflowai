@@ -20,7 +20,7 @@ import { ROCK_ORDER } from "../contracts";
 import { fmtApi, OBJECTIVE_MAX, titleFor, type InvestigationRequest } from "../../brain/requests";
 import type { StoreRef } from "./area";
 import { runStage0, type Stage0Result } from "./stage0";
-import { classify, compareCandidates, finishStage1, screenSubjects, stage1Subjects, subjectKey, type BasinOf, type CostModel, type ProfileSubject, type ScreenedCandidate } from "./stage1";
+import { classify, compareCandidates, finishStage1, screenSubjects, spatialOrder, stage1Subjects, subjectKey, type BasinOf, type CostModel, type ProfileSubject, type ScreenedCandidate } from "./stage1";
 import type { Stage0Candidate } from "./stage0";
 import { campaignConfig, type CampaignConfig } from "./config";
 import { clearProfileCaches } from "../formation/profile";
@@ -121,7 +121,7 @@ export async function stepCampaign(c: CampaignRow, d: StepDeps): Promise<StepRes
       for (const x of b.candidates) assessed.get(subjectKey(x.subject))?.push(x);
       totals.built += b.built; totals.failed += b.failed; runtimeMs += b.runtimeMs; nextBatch = Math.max(nextBatch, b.batch + 1);
     }
-    const todo = [...bySubject.keys()].filter(k => !assessed.has(k));
+    const todo = spatialOrder([...bySubject.keys()].filter(k => !assessed.has(k)), bySubject);
     const of = `${s0.candidates.length} of ${s0.total} candidates (${bySubject.size} subjects)`;
     await say(assessed.size ? `Stage 1: resuming after ${assessed.size} of ${bySubject.size} subjects profiled; profiling ${of} rock first` : `Stage 1: profiling ${of} rock first`);
     const opts = { profile: d.profile, cost: d.cost, basinOf: d.basinOf, concurrency: cfg.profileConcurrency };
