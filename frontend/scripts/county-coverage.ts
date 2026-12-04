@@ -22,6 +22,8 @@ import { fieldFormation } from "../lib/intelligence/formation/profile";
 import { parseFieldName } from "../lib/geology/san-andres-roz";
 import coreIndex from "../lib/intelligence/formation/data/cores-usgs-crc-texas.json";
 import { COUNTY_DISTRICTS } from "../lib/trrc/county-districts";
+import { regionalGeologyAt } from "../lib/geology/regional/query";
+import { measuredError } from "../lib/geology/regional/measured-error";
 
 const args = process.argv.slice(2);
 const flag = (n: string) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : null; };
@@ -125,6 +127,19 @@ const fam = new Map<string, Set<string>>();
 for (const l of logs) for (const f of l.families) (fam.get(f) ?? fam.set(f, new Set()).get(f)!).add(l.api10);
 const wellsAll = new Set([...wbs.map(w => w.api10), ...comps.map(c => c.api10)]);
 const logWells = new Set(logs.map(l => l.api10));
+// ── regional map coverage at each located well (published contour maps) ──
+const locs = lines<{ api10: string; lat: number; lng: number }>(path.join(dir, "locations", `${county}.ndjson.gz`));
+const regional = { locatedWells: locs.length, inPermianBasinExtent: 0, bySubBasin: {} as Record<string, number>, byFormation: {} as Record<string, { layer: string; interpolated: number; extrapolated: number; measuredError: { interpolated: unknown; extrapolated: unknown } }> };
+for (const l of locs) {
+  const g = regionalGeologyAt(l.lat, l.lng, null);
+  if (g.setting.inPermianBasin) regional.inPermianBasinExtent++;
+  const sb = g.setting.subBasin ?? "none"; regional.bySubBasin[sb] = (regional.bySubBasin[sb] ?? 0) + 1;
+  for (const f of g.formations) {
+    if (!f.top || (f.top.status !== "interpolated" && f.top.status !== "extrapolated")) continue;
+    const e = regional.byFormation[f.formation] ??= { layer: f.top.layer, interpolated: 0, extrapolated: 0, measuredError: { interpolated: measuredError(f.top.layer, { county, status: "interpolated" }), extrapolated: measuredError(f.top.layer, { county, status: "extrapolated" }) } };
+    e[f.top.status]++;
+  }
+}
 const out = {
   county, countyName, builtFrom: dir,
   wells: { fullWellbore: wbs.length, packets: comps.length, packetWells: new Set(comps.map(c => c.api10)).size, any: wellsAll.size, withFiledTop: tops.size, withAnyFormationRecord: wbs.filter(w => (w.completions ?? []).some(s => (s.formations ?? []).length)).length, plugged: wbs.filter(w => w.plugged).length,
@@ -136,6 +151,7 @@ const out = {
     ownGasOnly: fieldRows.filter(r => r.countyOwn && !r.inOilAnnualReport).length, classifications: fieldRows.filter(r => r.countyOwn).reduce((m, r) => { const k = r.classification ?? "?"; m[k] = (m[k] ?? 0) + 1; return m; }, {} as Record<string, number>),
     rows: fieldRows, byFormation: Object.fromEntries([...byFormationProd].sort((a, b) => b[1].oil2025 - a[1].oil2025)), byNamedUnit: Object.fromEntries([...byNamedUnit].sort((a, b) => b[1].cum - a[1].cum)) },
   completedFields: [...completedField].map(([f, s]) => ({ field: f, wells: s.size })).sort((a, b) => b.wells - a.wells).slice(0, 30),
+  regional,
   publicCores: crc.map(c => ({ library: c.library, api10: c.api10, formationFiled: c.formationFiled, age: c.age, topFt: c.topFt, baseFt: c.baseFt, type: c.type, photos: c.photos, thinSections: c.thinSections, analysis: c.analysis })),
 };
 const jp = flag("--json"); if (jp) writeFileSync(jp, JSON.stringify(out, null, 1));
@@ -153,6 +169,8 @@ if (mp) {
   for (const [k, v] of [...byNamedUnit].sort((a, b) => b[1].cum - a[1].cum)) md.push(`| ${k} | ${v.fields} | ${v.inReport} | ${v.withOil2025} | ${v.oil2025.toLocaleString("en-US")} | ${v.cum.toLocaleString("en-US")} |`);
   md.push("", "| Field (TRRC) | Number | Class | County's own | Wells here (index) | Discovery | Depth ft | 2025 oil bbl (field total) | Cumulative oil bbl (field total) | Producing wells |", "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |");
   for (const r of fieldRows.filter(x => x.inOilAnnualReport || x.wellsHereInIndex)) md.push(`| ${r.field} | ${r.fieldNo} | ${r.classification ?? ""} | ${r.countyOwn ? "yes" : "no (multi-county)"} | ${r.wellsHereInIndex} | ${r.discovery ?? ""} | ${r.depthFt ?? ""} | ${r.oil2025Bbl?.toLocaleString("en-US") ?? "not in olf334"} | ${r.cumulativeOilBbl?.toLocaleString("en-US") ?? ""} | ${r.producingWells ?? ""} |`);
+  md.push("", `Regional contour maps at the county's ${regional.locatedWells} located wells (${regional.inPermianBasinExtent} inside the Permian Basin framework extent):`, "", "| Formation | Layer | Interpolated | Extrapolated | Measured error (interpolated reading): area, n, P50 / P90 ft, median bias ft |", "| --- | --- | --- | --- | --- |");
+  for (const [f, v] of Object.entries(regional.byFormation)) { const m = v.measuredError.interpolated as { area: string; n: number; p50AbsFt: number; p90AbsFt: number; medianBiasFt: number } | null; md.push(`| ${f} | ${v.layer} | ${v.interpolated} | ${v.extrapolated} | ${m ? `${m.area}, n ${m.n}, ${m.p50AbsFt} / ${m.p90AbsFt}, ${m.medianBiasFt}` : "none"} |`); }
   writeFileSync(mp, md.join("\n") + "\n");
 }
 // ── request manifests: API numbers, dates, TRRC field names and filed units only ──
