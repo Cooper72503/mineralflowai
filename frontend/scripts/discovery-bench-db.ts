@@ -38,7 +38,8 @@ const parsed = parseCampaignRequest(query, c?.length === 3 ? { mapArea: { kind: 
 if (!parsed.ok) { console.error(parsed.message); process.exit(2); }
 const spec = parsed.spec;
 
-const subjectKey = (s: Subject) => JSON.stringify(s);
+/** A subject's identity whatever its key order (a resumed screen reads subjects back from jsonb). */
+const subjectKey = (s: Subject) => JSON.stringify(Object.fromEntries(Object.entries(s).sort(([a], [b]) => (a < b ? -1 : 1))));
 type Count = { calls: number; roundTrips: number; readBytes: number; writeBytes: number };
 const phases: Record<string, Record<string, Count>> = {};
 let phase = "screen";
