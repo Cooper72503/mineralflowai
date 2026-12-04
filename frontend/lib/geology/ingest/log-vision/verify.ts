@@ -192,7 +192,6 @@ export async function ruleH5(p: Proposal, c: ProposedCurve, images: PreparedImag
     const bottom = textLineBottom(img, T, dpi, e.x0, e.x1, (at.box.y0 + at.box.y1) / 2);
     if (bottom === null) return fail(`the printed line of "${e.name}" is not found in the pixels at its OCR position`);
     const lg = legendBelow(img, T, dpi, e.x0, e.x1, bottom);
-    if (process.env.SEP_DEBUG) console.error("H5-LEGEND", e.name, JSON.stringify(at), lg.detail, sb.words.filter(w => Math.abs((w.y0 + w.y1) / 2 - (at.box.y0 + at.box.y1) / 2) < 0.15 * dpi && w.x1 >= e.x0 && w.x0 <= e.x1).map(w => `${w.text}@${w.x0},${w.y0}-${w.x1},${w.y1}`).join(" "));
     if (!lg.sample) return fail(`no legend line found below "${e.name}" (${lg.detail})`);
     legends.push({ name: e.name, curve: e.curve, l: lg.sample });
   }
@@ -213,17 +212,18 @@ export async function ruleH5(p: Proposal, c: ProposedCurve, images: PreparedImag
     notes.push(`"${g.name}": ${legendText(g.l)}${claimed ? ` (proposed ${k!.line_style}${word !== undefined ? `, ${k!.colour}` : ""}: confirmed)` : " (no style proposed)"}`);
   }
   // Colour first (only when the requested curve's colour was proposed and confirmed), then line style for what colour leaves.
+  const gaps = legends.flatMap(g => (g.l.kind === "broken" && g.l.gapPx !== null ? [g.l.gapPx] : [])), competingGapPx = gaps.length ? Math.max(...gaps) : 0;
   const reqWord = img.hue ? colourWord(c.colour) : undefined;
   const useColour = reqWord !== undefined && (req.l.colour.kind === "colour" || req.l.colour.kind === "black");
   const left = useColour ? rest.filter(o => colourOverlaps(o.l.colour, req.l.colour)) : rest;
   const colour = useColour ? { hue: req.l.colour.kind === "colour" ? req.l.colour.hue! : null } : null;
   const colourText = colour ? (colour.hue === null ? "black (no colour)" : `hue ${Math.round(colour.hue)}° ± ${SEP.hueTolDeg}°`) : "";
-  if (!left.length) return { rule: "H5", passed: true, detail: `separated by colour: ${colourText}; ${notes.join("; ")}`, separation: { colour, style: null, detail: `separated from ${rest.map(o => `"${o.name}"`).join(", ")} by colour (${colourText})` } };
+  if (!left.length) return { rule: "H5", passed: true, detail: `separated by colour: ${colourText}; ${notes.join("; ")}`, separation: { colour, style: null, competingGapPx, detail: `separated from ${rest.map(o => `"${o.name}"`).join(", ")} by colour (${colourText})` } };
   const sc = styleClass(req.l, left.map(o => o.l), dpi);
   if ("refused" in sc) return fail(`${useColour ? `colour leaves ${left.map(o => `"${o.name}"`).join(", ")} with it, and ` : ""}line style does not separate them: ${sc.refused}; ${notes.join("; ")}`);
   const st = sc.style, styleText = st.kind === "solid" ? `solid: pieces of at least ${st.minLenPx.toFixed(1)} px` : `broken: pieces of ${st.minLenPx.toFixed(1)}–${st.maxLenPx.toFixed(1)} px (legend dash ${st.dashPx} px)`;
   return { rule: "H5", passed: true, detail: `separated by ${colour ? `colour (${colourText}) and ` : ""}line style (${styleText}); ${notes.join("; ")}`,
-    separation: { colour, style: st, detail: `separated from ${rest.map(o => `"${o.name}"`).join(", ")} by ${colour ? `colour (${colourText}) and ` : ""}line style (${styleText})` } };
+    separation: { colour, style: st, competingGapPx, detail: `separated from ${rest.map(o => `"${o.name}"`).join(", ")} by ${colour ? `colour (${colourText}) and ` : ""}line style (${styleText})` } };
 }
 
 /** H2: each scale end re-read by OCR in the model's box (padded by part of its own height) reads the number printed. */

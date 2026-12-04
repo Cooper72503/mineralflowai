@@ -49,7 +49,7 @@ export const SEP = {
   bodyDashLo: 0.65, bodyDashHi: 1.5, bodyMinPieces: 10,
   /** A broken curve's own gaps: untraced rows between two traced dashes count as traced up to this many times the legend gap. */
   patternGapMult: 1.5,
-  /** A separated curve: a second continuous trace on the kept pixels may cover at most this fraction of the rows (25% without separation). */
+  /** A separated curve: a second continuous trace on the kept pixels may cover at most this fraction of the rows (25% without separation); its continuity steps over gaps up to `patternGapMult` times the longest legend gap of a broken curve in the track. */
   competingMax: 0.1,
   /** Pieces continue across a horizontal grid band at most this thick (in), shifting at most this many px per skipped row. */
   gridBandMaxIn: 0.04, bandSlopePx: 2,
@@ -188,6 +188,8 @@ export interface SeparationSpec {
   colour: { hue: number | null } | null;
   /** Pieces kept by line style; null when line style is not used. */
   style: { kind: "solid"; minLenPx: number } | { kind: "broken"; minLenPx: number; maxLenPx: number; dashPx: number; gapPx: number } | null;
+  /** The longest legend gap of any broken curve in the track (px; 0 when none): the competing-trace check steps over gaps up to SEP.patternGapMult times this, so a second broken curve is seen as continuous. */
+  competingGapPx: number;
   detail: string;
 }
 

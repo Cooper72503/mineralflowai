@@ -730,8 +730,6 @@ function separatedRows(img: GrayImage, T: number, dpi: number, g: TrackGrid, y0:
   const keep = pieces.map(p => keepsPiece(st, p));
   const kept = rows.map((r, t) => (r ? r.filter((_, j) => keep[id[t]![j]]) : null));
   const keptLens = pieces.filter((_, k) => keep[k]).map(p => p.len);
-  if (process.env.SEP_DEBUG) console.error("PIECES-AT", pieces.map((p, k) => ({ p, k })).filter(({ p }) => (p.y1 >= 18 && p.y0 <= 38) || (p.y1 >= 416 && p.y0 <= 456) || (p.y1 >= 1027 && p.y0 <= 1075)).map(({ p, k }) => `${p.y0}-${p.y1}:px${p.pixels}/len${p.len.toFixed(1)}/rows${p.rows}${keep[k] ? "K" : ""}`).join(" "));
-  if (process.env.SEP_DEBUG) { const sm = pieces.filter(p => p.len > 2 && p.len < 40).sort((a, b) => a.y0 - b.y0).slice(0, 60); console.error("stroke", stroke, "pieces", pieces.length, sm.map(p => `${p.y0}-${p.y1}:${p.pixels}/${p.len.toFixed(1)}`).join(" ")); }
   return { rows: kept, stroke, classPx, pieces: { all: pieces.length, kept: keptLens.length, keptMedianLen: keptLens.length ? median(keptLens) : null } };
 }
 
@@ -741,8 +739,12 @@ function traceTrack(img: GrayImage, T: number, dpi: number, x0: number, x1: numb
   return { ...traceRows(rows, stroke, dpi), hmask: g.hmask };
 }
 
-/** The most continuous path through a track's runs, and how much of a second continuous path competes with it. */
-function traceRows(rows: (Run[] | null)[], stroke: number, dpi: number): TraceOut {
+/**
+ * The most continuous path through a track's runs, and how much of a second continuous path competes with it. With
+ * `patternGap` (px), the second path also continues over a gap that long (down the page or across it): a broken
+ * curve's own gaps, so a second dashed or dotted curve is seen as continuous too.
+ */
+function traceRows(rows: (Run[] | null)[], stroke: number, dpi: number, patternGap = 0): TraceOut {
   const p1 = tracePath(rows, stroke);
   // A second continuous path through the runs the first did not use = another curve in the track.
   const p2 = tracePath(rows, stroke, p1.x);
@@ -752,7 +754,9 @@ function traceRows(rows: (Run[] | null)[], stroke: number, dpi: number): TraceOu
   for (let t = 0; t < rows.length; t++) {
     if (rows[t] === null) continue;
     const b = p2.runs[t];
-    if (b && last && Math.max(0, b.l - last.r, last.l - b.r) <= 2 + 0.75 * (t - lastT - 1)) seg += t - lastT;
+    if (!b && last && t - lastT <= patternGap) continue;
+    const dx = b && last ? Math.max(0, b.l - last.r, last.l - b.r) : Infinity;
+    if (dx <= 2 + 0.75 * (t - lastT - 1) || (patternGap > 0 && Math.hypot(dx, t - lastT - 1) <= patternGap + 2)) seg += t - lastT;
     else { if (seg >= minSeg) competing += seg; seg = 0; }
     last = b; lastT = t;
   }
@@ -955,13 +959,22 @@ export async function digitizeImage(img: GrayImage, o: DigitizeOptions): Promise
   // H7: below a scale, backup or section change the verified scale no longer applies; those rows are left out.
   if (hybridRows) { ty0 = Math.max(ty0, hybridRows[0]); ty1 = Math.min(ty1, hybridRows[1]); }
   if (ty1 - ty0 < 10) { add("curve_traced", false, "depth window holds no rows of this section"); return finish(o, qc, depthOut, stepFt, [], { sections, section, tracks: lay.tracks, labels: c.labels, scaleRead, trace: noTrace, hybrid }); }
-  let tr: TraceOut & { hmask: Uint8Array };
+  let tr: TraceOut & { hmask: Uint8Array }, stray = 0;
   if (separation) {
     // H5: the curve shares its track; only the pixels of its own colour or line style are traced.
     const g = trackGrid(img, T, dpi, x0, x1, gridLines, ty0, ty1), sr = separatedRows(img, T, dpi, g, ty0, ty1, separation);
-    tr = { ...traceRows(sr.rows, sr.stroke, dpi), hmask: g.hmask };
-    if (process.env.SEP_DEBUG) { const out: string[] = []; for (let t = 0, last = -1; t < sr.rows.length; t++) { if (!Number.isFinite(tr.x[t])) continue; if (last >= 0 && t - last > 20) { let n = 0; const xs: string[] = []; for (let k = last + 1; k < t; k++) { const r = sr.rows[k]; if (r && r.length) { n++; if (xs.length < 6) xs.push(`${k}:${r.map(u => u.l + "-" + u.r).join("/")}`); } } out.push(`${last}->${t} (x ${tr.x[last].toFixed(0)}->${tr.x[t].toFixed(0)}) keptRows ${n} ${xs.join(" ")}`); } last = t; } console.error("BIG GAPS\n" + out.slice(0, 25).join("\n")); }
+    tr = { ...traceRows(sr.rows, sr.stroke, dpi, Math.round(SEP.patternGapMult * separation.competingGapPx)), hmask: g.hmask };
     const st = separation.style, pc = sr.pieces;
+    // A broken style: rows whose kept ink lies farther from the trace (within its own gaps above and below) than a dash
+    // and its gaps could reach belong to another curve of the same class (single_curve_in_track).
+    if (st?.kind === "broken") {
+      const G = Math.round(SEP.patternGapMult * st.gapPx), D = st.maxLenPx + G;
+      for (let t = 0; t < sr.rows.length; t++) {
+        const r = sr.rows[t]; if (!r || !r.length) continue;
+        const near: number[] = []; for (let k = Math.max(0, t - G); k <= Math.min(sr.rows.length - 1, t + G); k++) if (Number.isFinite(tr.x[k])) near.push(tr.x[k]);
+        if (near.length && r.some(u => near.every(x => Math.max(0, u.l - x, x - u.r) > D))) stray++;
+      }
+    }
     const ok = sr.classPx > 0 && (!st || (pc !== null && (st.kind === "solid" ? pc.kept > 0 : pc.kept >= SEP.bodyMinPieces && pc.keptMedianLen !== null && pc.keptMedianLen >= SEP.bodyDashLo * st.dashPx && pc.keptMedianLen <= SEP.bodyDashHi * st.dashPx)));
     const pieces = pc ? `; ${pc.kept} of ${pc.all} connected pieces kept${st?.kind === "broken" ? `, their median length ${pc.keptMedianLen === null ? "—" : pc.keptMedianLen.toFixed(1)} px against the legend's ${st.dashPx} px dash (need ${SEP.bodyDashLo}–${SEP.bodyDashHi}× over ≥${SEP.bodyMinPieces} pieces)` : ""}` : "";
     add("curve_separated", ok, `${separation.detail}; ${sr.classPx} px of the curve's ${separation.colour ? "colour" : "ink"} class in the window${pieces}`);
@@ -992,11 +1005,11 @@ export async function digitizeImage(img: GrayImage, o: DigitizeOptions): Promise
     }
   }
   const nonGrid = Math.max(1, rowsN - gridRows), tracedFrac = (traced + patternRows) / nonGrid;
-  if (process.env.SEP_DEBUG) { const h = new Map<number, number>(); for (let t = 0, last = -1; t < rowsN; t++) { if (!Number.isFinite(tr.x[t])) continue; if (last >= 0 && t - last > 1) { let n = 0; for (let k = last + 1; k < t; k++) if (!tr.hmask[k]) n++; h.set(n, (h.get(n) ?? 0) + n); } last = t; } console.error("untraced-by-gap", [...h.entries()].sort((a, b) => a[0] - b[0]).map(([k, v]) => `${k}:${v}`).join(" ")); }
   add("curve_traced", tracedFrac >= 0.85, `${(tracedFrac * 100).toFixed(1)}% of non-grid rows traced (need ≥85%)${patternRows ? `: ${((100 * traced) / nonGrid).toFixed(1)}% on the curve's dashes and ${((100 * patternRows) / nonGrid).toFixed(1)}% in its own gaps (at most ${maxPattern.toFixed(1)} rows, ${SEP.patternGapMult}× the legend gap)` : ""}; ${tr.restarts} restart(s)`);
   add("curve_continuity", jumps <= 0.01 * traced, `${jumps} jump(s) over a quarter of the track width between adjacent traced rows (limit 1% of rows)`);
-  const compLimit = separation ? SEP.competingMax : 0.25, compPct = Math.round(compLimit * 100);
-  add("single_curve_in_track", tr.competingRows <= compLimit * rowsN, tr.competingRows ? `a second continuous trace${separation ? " on the separated pixels" : ""} covers ${(100 * tr.competingRows / rowsN).toFixed(1)}% of rows (limit ${compPct}%${separation ? " for a separated curve" : ""}): ${tr.competingRows > compLimit * rowsN ? "another curve shares this track and the traces cannot be told apart reliably" : "short stretches (backup trace, annotation or crossing)"}` : `no second continuous trace${separation ? " on the separated pixels" : ""}`);
+  const compLimit = separation ? SEP.competingMax : 0.25, compPct = Math.round(compLimit * 100), compRows = Math.max(tr.competingRows, stray);
+  const compText = stray > tr.competingRows ? `kept ink away from the trace (another curve of the same line style) in ${(100 * stray / rowsN).toFixed(1)}% of rows` : `a second continuous trace${separation ? " on the separated pixels" : ""} covers ${(100 * tr.competingRows / rowsN).toFixed(1)}% of rows`;
+  add("single_curve_in_track", compRows <= compLimit * rowsN, compRows ? `${compText} (limit ${compPct}%${separation ? " for a separated curve" : ""}): ${compRows > compLimit * rowsN ? "another curve shares this track and the traces cannot be told apart reliably" : "short stretches (backup trace, annotation or crossing)"}` : `no second continuous trace${separation ? " on the separated pixels" : ""}`);
   add("off_scale_and_wrap", off <= 0.2 * Math.max(1, traced), `${off} row(s) at the track edge or inside a wrap-around (left unread; limit 20% of traced rows), ${wraps} wrap-around(s)`);
   // Values.
   const rows: { d: number; v: number | null }[] = [];
