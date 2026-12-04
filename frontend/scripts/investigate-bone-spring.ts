@@ -15,10 +15,13 @@ import type { BulkWellbore } from "../lib/geology/bulk/full-wellbore";
 import { datumOf } from "../lib/geology/depth";
 import { loadRegional, valueAt, gradientAt, KM_PER_DEG_LAT, kmPerDegLng, type IndexedLayer } from "../lib/geology/regional/layers";
 import { matchFiledName } from "../lib/geology/regional/sources";
+import { classifyBoneSpringName as classify, type BoneSpringNameClass as Cls } from "../lib/geology/regional/bone-spring-names";
 import { normaliseFormation } from "../lib/geology/formations";
 import { bestLocation, datumClassOf, type DatumClass } from "../lib/intelligence/formation/picks";
 import { blockOf } from "../lib/intelligence/formation/surface";
 import { COUNTY_DISTRICTS } from "../lib/trrc/county-districts";
+// Registered run: the filed-name rule as it was when this protocol was registered (no Bone Spring member rule).
+const REGISTERED = { ignoreMember: true };
 
 const args = process.argv.slice(2);
 const flag = (n: string) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : null; };
@@ -42,28 +45,10 @@ const near = (l: IndexedLayer) => Object.entries(manifest.counties).filter(([, c
 const refCounties = [...new Set([...near(DWCA), ...near(DMG)])].sort();
 
 // ── name classes (protocol, "Name classes") ──────────────────────────────
-export type Cls = "sand" | "carbonate" | "shale" | "mixed" | "unqualified" | "other";
-const OTHER_UNITS = /\b(WOLFCAMP|DEAN|AVALON|CHERRY|BRUSHY|MORROW|PHANTOM)\b/;
-const ORD: Record<number, Set<string>> = { 1: new Set(["1ST", "FIRST", "FRIST", "1"]), 2: new Set(["2ND", "SECOND", "SECONG", "2"]), 3: new Set(["3RD", "THIRD", "3"]) };
-const SAND = new Set(["SAND", "SANDSTONE", "SD", "SS", "SN", "SNDST"]), CARB = new Set(["CARB", "CARBONATE", "LIME", "LIMESTONE", "LM", "LS", "DOLO", "DOLOMITE"]), SHALE = new Set(["SHALE", "SH"]);
-const QUAL = new Set(["UPPER", "LOWER", "MIDDLE", "MID"]);
-export function classify(raw: string): { cycle: 1 | 2 | 3 | null; cls: Cls | null; base: boolean; avalonBase: boolean; why?: string } {
-  let n = raw.toUpperCase().replace(/[_\-/(),."']/g, " ").replace(/\s+/g, " ").trim();
-  const avalonBase = /\bAVALON\b/.test(n) && /\b(BASE|LOWER|LWR)\b/.test(n);
-  const sandCode = /\bBS[123]S\b/.test(n);
-  n = n.replace(/\b([123])(BONE)\b/g, "$1 $2").replace(/\b(BSPG|BS)([123])(S?)\b/g, "$1 $2 $3").replace(/\b3 RD\b/g, "3RD").replace(/\s+/g, " ").trim();
-  const t = n.split(" ");
-  const base = t.some(x => x === "BASE" || x === "BASAL");
-  if (!t.some(x => x === "BONE" || x === "BSPG" || x === "BS")) return { cycle: null, cls: null, base, avalonBase, why: "not Bone Spring" };
-  if (OTHER_UNITS.test(n)) return { cycle: null, cls: null, base, avalonBase, why: "names another unit" };
-  const cycles = ([1, 2, 3] as const).filter(k => t.some(x => ORD[k].has(x)));
-  if (cycles.length !== 1) return { cycle: null, cls: null, base, avalonBase, why: cycles.length ? "several cycles" : "no cycle" };
-  const lith = new Set<string>();
-  for (const x of t) { if (SAND.has(x) || (sandCode && x === "S")) lith.add("sand"); if (CARB.has(x)) lith.add("carbonate"); if (SHALE.has(x)) lith.add("shale"); }
-  const qualified = t.some(x => QUAL.has(x) || (/^[A-D]$/.test(x)));
-  const cls: Cls = lith.size > 1 ? "mixed" : lith.size === 1 ? ([...lith][0] as Cls) : qualified ? "other" : "unqualified";
-  return { cycle: cycles[0], cls, base, avalonBase };
-}
+// The classifier now lives in lib/geology/regional/bone-spring-names.ts (moved unchanged on 2026-12-04, so the
+// runtime classes the readings use are the classes this investigation measured).
+export { classify };
+export type { Cls };
 
 // ── rows ─────────────────────────────────────────────────────────────────
 interface Row { name: string; depthFt: number | null; mdFt: number | null; packetTvdFt: number | null; encountered: boolean | null; elevationFt: number | null; datum: DatumClass; datumCode: string; dataset: "completions" | "wellbore"; ref: string; date: string | null; approved: boolean }
@@ -125,7 +110,7 @@ for (const c of [...new Set([...counties, ...refCounties])].sort()) {
     const where = () => (loc ??= bestLocation(locs.get(api10)?.[0] ?? null, wb, cs, manifest.datumShift));
     // Reference layers (T3b): Delaware Wolfcamp A and Delaware Mountain Group, set A, exact names, interpolated.
     for (const layer of [DWCA, DMG]) {
-      const m = rows.filter(r => matchFiledName(r.name, layer.meta) === "exact" && r.depthFt !== null && r.encountered !== false && !/^\s*BASE\b/i.test(r.name) && normaliseFormation(r.name).boundary !== "base" && !!r.date && r.date > layer.meta.publishedOn);
+      const m = rows.filter(r => matchFiledName(r.name, layer.meta, REGISTERED) === "exact" && r.depthFt !== null && r.encountered !== false && !/^\s*BASE\b/i.test(r.name) && normaliseFormation(r.name).boundary !== "base" && !!r.date && r.date > layer.meta.publishedOn);
       const p = pickOf(m);
       if (!p || p.elevationFt === null || !where()) continue;
       const v = valueAt(layer, loc!.lng, loc!.lat);

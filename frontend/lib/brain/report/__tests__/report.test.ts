@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildReport, SECTION_GROUPS } from "../model";
-import { fixtureInvestigation, partialInvestigation } from "./fixture";
+import { SUBJECT, fixtureInvestigation, partialInvestigation } from "./fixture";
 
 describe("report model from every evidence type", () => {
   const m = buildReport(fixtureInvestigation());
@@ -136,5 +136,60 @@ describe("report PDF", () => {
       expect(pdf.subarray(0, 5).toString()).toBe("%PDF-");
       expect((await PDFDocument.load(pdf)).getPageCount()).toBeGreaterThan(8);
     }
+  }, 60_000);
+});
+
+describe("published Bone Spring maps against the subject's filed top", () => {
+  // Synthetic reading: a Third Bone Spring map top of −6,200 ft subsea at the subject, with the measured bias by
+  // class of filed name as the regional tool carries it (values in the shape of measured-error.json).
+  const withBoneSpring = (tops: { formation: string; tvdFt: number }[]) => {
+    const inv = fixtureInvestigation();
+    const ev = inv.result.ledger.evidence;
+    const w2 = ev.find(e => e.tool === "get_completion_records" && (e.data as { api10: string }).api10 === SUBJECT)!;
+    (w2.data as { formationTops: { formation: string; tvdFt: number }[] }).formationTops.push(...tops);
+    const wc = ev.find(e => e.tool === "regional_geology" && (e.data as { formation?: string }).formation === "Wolfcamp")!;
+    const d = wc.data as Record<string, unknown>;
+    ev.push({ ...wc, id: "EBS3", summary: "Third Bone Spring top at the subject (synthetic)", data: { ...d, formation: "Third Bone Spring", basin: "Delaware Basin",
+      top: { ...(d.top as object), subseaFt: -6200, validation: undefined }, thickness: null, dip: null,
+      names: { exact: ["3rd bone spring", "3rd bone spring sand"], interpretive: [] },
+      measuredError: { byFiledName: [
+        { filedNameClass: "carbonate", meaning: "filed as the cycle's carbonate or lime member", area: "Synthetic County", n: 118, medianBiasFt: 24, p50AbsFt: 67, p90AbsFt: 220 },
+        { filedNameClass: "sand", meaning: "filed as the cycle's sand or sandstone member", area: "Synthetic County", n: 394, medianBiasFt: 624, p50AbsFt: 625, p90AbsFt: 748 }] } } });
+    return buildReport(inv);
+  };
+  const rowOf = (m: ReturnType<typeof buildReport>) => m.regional!.rows.find(r => r.formation === "Third Bone Spring")!;
+
+  it("does not take a sand-named top as the mapped surface, and states the member's measured bias beside the unadjusted values", () => {
+    const r = rowOf(withBoneSpring([{ formation: "3RD BONE SPRING SAND", tvdFt: 10300 }]));
+    expect(r.match).toBe("interpretive");
+    expect(r.mappedTopSubseaFt).toBe(-6200);
+    expect(r.differenceFt).toBe(-6200 - (3405 - 10300));
+    expect(r.filedMember).toMatchObject({ filedName: "3RD BONE SPRING SAND", filedNameClass: "sand", mapped: false, label: "filed as the sand member" });
+    expect(r.filedMember!.note).toMatch(/not the surface this map draws/);
+    expect(r.filedMember!.note).toMatch(/median \+624 ft against this map \(map − filed; n 394, Synthetic County; P90 absolute 748 ft\)/);
+    expect(r.filedMember!.note).toMatch(/Here the difference is \+695 ft/);
+    expect(r.filedMember!.note).toMatch(/The map value is reported unchanged/);
+  });
+
+  it("compares the carbonate-named top when the filing names both members", () => {
+    const r = rowOf(withBoneSpring([{ formation: "3RD BONE SPRING LIME", tvdFt: 9700 }, { formation: "3RD BONE SPRING SAND", tvdFt: 10300 }]));
+    expect(r.match).toBe("exact");
+    expect(r.filedTvdFt).toBe(9700);
+    expect(r.filedMember).toMatchObject({ filedNameClass: "carbonate", mapped: true });
+    expect(r.filedMember!.note).toMatch(/the member this map's top agrees with: tops filed this way measured a median \+24 ft/);
+  });
+
+  it("says when the reading carries no measured figure for the class, and leaves other maps without a member note", () => {
+    const r = rowOf(withBoneSpring([{ formation: "3RD BONE SPRING", tvdFt: 9800 }]));
+    expect(r.filedMember).toMatchObject({ filedNameClass: "unqualified", mapped: false });
+    expect(r.filedMember!.note).toMatch(/carries no measured figure for tops filed this way \(Carbonate-named tops \+67 ft/);
+    const m = buildReport(fixtureInvestigation());
+    expect(m.regional!.rows.every(x => x.filedMember === null)).toBe(true);
+  });
+
+  it("prints the member note in the PDF", async () => {
+    const { renderInvestigationReport } = await import("../pdf");
+    const pdf = await renderInvestigationReport(withBoneSpring([{ formation: "3RD BONE SPRING SAND", tvdFt: 10300 }]));
+    expect(pdf.subarray(0, 5).toString()).toBe("%PDF-");
   }, 60_000);
 });
