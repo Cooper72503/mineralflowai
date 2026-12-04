@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  BLOCK_MILES, ControlIndex, MI_PER_DEG_LAT, MIN_N, bandLabel, bandOf, blockCrossValidate, blockOf, checkPick, errorStats, estimateAt, localSurface, lookupUncertainty, subBasinOf, surfaceEstimate,
+  BLOCK_MILES, ControlIndex, MI_PER_DEG_LAT, MIN_N, bandLabel, bandOf, blockCrossValidate, blockOf, checkPick, errorStats, estimateAt, localSurface, lookupUncertainty, subBasinOf, surfaceEstimate, uncertaintyNote,
   type Control, type UncertaintyTable,
 } from "../surface";
 
@@ -113,6 +113,16 @@ describe("the uncertainty table", () => {
   it("gives no uncertainty below MIN_N anywhere, or for an unknown formation", () => {
     expect(lookupUncertainty(table, "Dean", { county: "329", basin: null, nearestMiles: 0.5 })).toBeNull();
     expect(lookupUncertainty(table, "Ellenburger", { county: "329", basin: null, nearestMiles: 0.5 })).toBeNull();
+  });
+  it("carries the cell's median signed error and the table's citation, and states them without adjusting the estimate", () => {
+    const t: UncertaintyTable = { ...table, formations: { ...table.formations, "Third Bone Spring": { state: { all: [300, 260, 1500, -8], bands: [null, null, null, null, null] } } } };
+    const u = lookupUncertainty(t, "Spraberry", { county: "329", basin: null, nearestMiles: 9 })!;
+    expect(u).toMatchObject({ biasFt: 0, citation: "frontend/lib/intelligence/formation/data/surface-uncertainty.json (built 2026-12-03 from the TRRC bulk store of t)" });
+    expect(uncertaintyNote("Spraberry", u)).toBe("Cross-validated error 30 ft P50 / 90 ft P90, median +0 ft (surface − filed; Spraberry, Midland County, all distances, n 40; frontend/lib/intelligence/formation/data/surface-uncertainty.json (built 2026-12-03 from the TRRC bulk store of t)). The estimate is not adjusted by it.");
+    const bs = lookupUncertainty(t, "Third Bone Spring", { county: null, basin: null, nearestMiles: 1 })!;
+    expect(bs).toMatchObject({ p50Ft: 260, p90Ft: 1500, n: 300, biasFt: -8 });
+    expect(uncertaintyNote("Third Bone Spring", bs)).toMatch(/median -8 ft[\s\S]*carbonate member or at the sand[\s\S]*bone-spring-discrepancy-results-2026-12-03\.md/);
+    expect(uncertaintyNote("Bone Spring", bs)).not.toMatch(/carbonate member/);
   });
   it("surfaceEstimate returns an offset_analog SurfaceEstimate with its measured error, or null with the reason", () => {
     const ix = new ControlIndex(ring(8, 0.5));

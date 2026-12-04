@@ -195,7 +195,7 @@ const BONE_SPRING_DOC = "docs/validation/bone-spring-discrepancy-results-2026-12
  */
 export function uncertaintyNote(formation: string, u: SurfaceEstimate["uncertainty"]): string {
   const bs = /^(First|Second|Third) Bone Spring$/.test(formation)
-    ? ` Its control is tops filed under the cycle's own name, bare or as the sand; operators file these cycles' tops at the carbonate member or at the sand, which differ by hundreds of feet and in some counties share the bare name (${BONE_SPRING_DOC}), so this error includes that mixture.`
+    ? ` Its control is tops filed under the cycle's own name, bare or as the sand; operators file these cycles' tops at the carbonate member or at the sand, hundreds of feet apart, and the bare cycle name does not say which (${BONE_SPRING_DOC}), so this error includes that mixture.`
     : "";
   return `Cross-validated error ${u.p50Ft} ft P50 / ${u.p90Ft} ft P90, median ${u.biasFt >= 0 ? "+" : ""}${u.biasFt} ft (surface − filed; ${u.area}, n ${u.n}; ${u.citation}). The estimate is not adjusted by it.${bs}`;
 }
