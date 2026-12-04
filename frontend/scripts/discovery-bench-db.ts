@@ -4,9 +4,17 @@
  * in-memory database that counts every call, its Supabase round trips and the bytes it reads or writes. Deep
  * investigations are simulated: each runs for --polls worker polls, then concludes ("investigate further", no log
  * evaluation, $1.50). Stage 1's profiles come from a golden file of scripts/discovery-bench.ts (--golden), so the
- * screen is the real one without re-profiling; without it, profiles are built on the store (slow).
+ * screen is the real one without re-profiling; without it, profiles are built on the store.
  *
- *   npx tsx scripts/discovery-bench-db.ts --store <dir> [--golden <file.json.gz>] ["<request>"] [--circle lat,lng,mi] [--polls 10] [--report out.json]
+ * Screening progress (CampaignDb.screen, migration 051) is kept in memory as Postgres jsonb would return it: a JSON
+ * round trip with object keys in jsonb's order (shorter first, then bytewise), so a resumed screen sees what the
+ * database would give it. --interrupt-after N makes the screen step fail right after saving its Nth batch, as a worker
+ * restart would, and the next step resumes. --rows writes the campaign's outcome in canonical JSON (stored candidates
+ * in rank order, the campaign's stage summaries and notes; run times and build times left out) for comparison with
+ * another run (an engine without screening progress ignores the in-memory store).
+ *
+ *   npx tsx scripts/discovery-bench-db.ts --store <dir> [--golden <file.json.gz>] ["<request>"] [--circle lat,lng,mi] [--polls 10]
+ *     [--interrupt-after N] [--rows out.json] [--report out.json]
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -20,8 +28,9 @@ import type { Subject, SubjectFormationProfile } from "../lib/intelligence/contr
 
 const args = process.argv.slice(2);
 const flag = (k: string) => { const i = args.indexOf(k); if (i < 0) return null; const v = args[i + 1]; args.splice(i, 2); return v; };
-const dir = flag("--store"), golden = flag("--golden"), circle = flag("--circle"), reportOut = flag("--report");
+const dir = flag("--store"), golden = flag("--golden"), circle = flag("--circle"), reportOut = flag("--report"), rowsOut = flag("--rows");
 const polls = Number(flag("--polls") ?? 10);
+const interruptAfter = Number(flag("--interrupt-after") ?? 0);
 const query = args[0] ?? "Find overlooked conventional oil opportunities in Fisher County.";
 if (!dir) { console.error("--store is required"); process.exit(2); }
 const c = circle?.split(",").map(Number);
@@ -39,12 +48,40 @@ const tick = (method: string, roundTrips: number, readBytes = 0, writeBytes = 0)
 };
 const size = (x: unknown) => Buffer.byteLength(JSON.stringify(x ?? null));
 
+/** A value as Postgres jsonb returns it: JSON, object keys shorter first then bytewise. */
+function jsonb(x: unknown): any {
+  const order = (v: any): any => Array.isArray(v) ? v.map(order) : v && typeof v === "object"
+    ? Object.fromEntries(Object.keys(v).sort((a, b) => Buffer.byteLength(a) - Buffer.byteLength(b) || Buffer.compare(Buffer.from(a), Buffer.from(b))).map(k => [k, order(v[k])])) : v;
+  return order(JSON.parse(JSON.stringify(x)));
+}
+/** Canonical JSON (sorted keys), without run and build times. */
+function canonical(x: unknown): unknown {
+  if (Array.isArray(x)) return x.map(canonical);
+  if (x && typeof x === "object") return Object.fromEntries(Object.keys(x).filter(k => k !== "runtimeMs" && k !== "builtAt").sort().map(k => [k, canonical((x as any)[k])]));
+  return x;
+}
+class Interrupted extends Error {}
+
 /** Counts calls as supabaseCampaignDb (job.ts) issues them: fenced writes add one request each. */
 class CountingDb implements CampaignDb {
   campaign: CampaignRow & Record<string, unknown>;
   rows: CandidateRow[] = [];
   invs = new Map<string, InvestigationRow & { polls: number }>();
   extra: Record<string, unknown> = {};
+  progress: { stage0: unknown; batches: any[] } = { stage0: null, batches: [] };
+  saves = 0; interrupts = 0;
+  /** Screening progress as job.ts stores it (migration 051); ignored by an engine without it. */
+  screen = {
+    load: async () => { const out = jsonb(this.progress); tick("screen.load (campaign + batches)", 2, size(out)); return out; },
+    saveStage0: async (s0: unknown) => { tick("screen.saveStage0 (fenced)", 1, 0, size(s0)); this.progress.stage0 = jsonb(s0); this.campaign.attempts = 0; },
+    saveBatch: async (b: { batch: number }) => {
+      tick("screen.saveBatch (fence + upsert)", 2, 0, size(b));
+      this.progress.batches = [...this.progress.batches.filter(x => x.batch !== b.batch), jsonb(b)].sort((x, y) => x.batch - y.batch);
+      this.campaign.attempts = 0;
+      if (interruptAfter && ++this.saves === interruptAfter && !this.interrupts++) throw new Interrupted(`interrupted after batch ${b.batch}`);
+    },
+    clear: async () => { tick("screen.clear (delete + fenced)", 2); this.progress = { stage0: null, batches: [] }; },
+  };
   constructor() { this.campaign = { id: "bench", user_id: "u", query, spec_json: spec, phase: "screen", deep_planned: spec.limits.deepInvestigations, budget_usd: spec.limits.budgetUsd, spent_usd: 0, notes_json: [] }; }
   async update(p: Record<string, unknown>) { tick("update (fenced)", 1, 0, size(p)); Object.assign(this.campaign, p); }
   async insertCandidates(rows: Omit<CandidateRow, "id" | "investigation_id" | "deep_status">[]) {
@@ -86,7 +123,13 @@ async function main() {
   for (let i = 0; i < 500; i++) {
     phase = db.campaign.phase === "screen" ? "screen" : db.campaign.phase === "deep" ? "deep (per poll)" : "rank";
     tick("claim + finish (worker rpc)", 2);
-    const r = await stepCampaign(db.campaign, { db, store: storeRef, profile, cost: developmentCost, basinOf, deepEnabled: true });
+    let r;
+    try { r = await stepCampaign(db.campaign, { db, store: storeRef, profile, cost: developmentCost, basinOf, deepEnabled: true }); }
+    catch (e) {
+      if (!(e instanceof Interrupted)) throw e;
+      steps.push({ phase, status: "interrupted", stage: e.message });
+      continue;
+    }
     steps.push({ phase, status: r.status, stage: r.stage });
     if (r.status !== "waiting") break;
     db.advance();
@@ -95,8 +138,12 @@ async function main() {
   const report = {
     query, polls, steps: steps.length, deepPolls: steps.filter(s => s.phase.startsWith("deep")).length, final: steps.at(-1),
     perPhase: Object.fromEntries(Object.entries(phases).map(([k, v]) => [k, { total: sum(v), methods: Object.fromEntries(Object.entries(v).map(([m, x]) => [m, { ...x, readBytes: undefined, writeBytes: undefined, readKB: Math.round(x.readBytes / 1024), writeKB: Math.round(x.writeBytes / 1024) }])) }])),
-    rows: db.rows.length,
+    rows: db.rows.length, interrupts: db.interrupts, progressLeft: db.progress.stage0 !== null || db.progress.batches.length > 0,
   };
+  if (rowsOut) {
+    const { stage: _s, attempts: _a, ...campaign } = db.campaign;
+    writeFileSync(rowsOut, JSON.stringify(canonical({ campaign, rows: [...db.rows].sort((a, b) => a.rank - b.rank) })));
+  }
   console.log(JSON.stringify(report, null, 1));
   if (reportOut) writeFileSync(reportOut, JSON.stringify(report, null, 1));
 }

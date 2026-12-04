@@ -22,7 +22,8 @@ import os from "node:os";
 import path from "node:path";
 import { gzipSync } from "node:zlib";
 import { bulkStore, type StoreManifest } from "../lib/geology/bulk/store";
-import { formationProfiler } from "../lib/intelligence/formation/profile";
+import * as profileModule from "../lib/intelligence/formation/profile";
+const { formationProfiler } = profileModule;
 import { basinOf, developmentCost } from "../lib/intelligence/discovery/wiring";
 import { parseCampaignRequest } from "../lib/intelligence/discovery/parse";
 import { runStage0 } from "../lib/intelligence/discovery/stage0";
@@ -91,6 +92,7 @@ async function main() {
       total: { ...all, files: undefined },
     },
     memory: mem,
+    profileCaches: (profileModule as { profileCacheStats?: (s: unknown) => unknown }).profileCacheStats?.(counted) ?? null,
   };
   console.log(JSON.stringify(report, null, 1));
   if (reportOut) writeFileSync(reportOut, JSON.stringify(report, null, 1));

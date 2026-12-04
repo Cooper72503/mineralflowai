@@ -33,6 +33,7 @@ import { readCountyFacts, readFieldTables, type FieldTables, type StoreRef, type
 import { fieldFormation, keyMatches, within, type FormationKey } from "./formation-key";
 import { areaBox, boxesTouch, clusters, convexHull, expandBox, Grid, inConvex, inPolygon, milesBetween, projector, round, type Pt } from "./geo";
 import { LIMITS } from "./parse";
+import { yieldToEventLoop } from "../cooperative";
 import { countiesInDistrict, countyByFips, countyByName, isFieldLevel, OPPORTUNITY_LABEL } from "./vocab";
 
 /** Development activities, named as lib/engineering/development-cost.ts names them. */
@@ -195,6 +196,7 @@ export async function runStage0(spec: CampaignSpec, o: Stage0Options): Promise<S
     const near = box ? expandBox(box, R + (a.kind === "field" ? SCREEN.fieldFootprintMiles : 0)) : null;
     offsetCounties = near ? Object.keys(manifest.counties).filter(c => !subjectCounties.includes(c) && extentOf(c) && boxesTouch(extentOf(c)!, near)) : [];
     for (const c of [...subjectCounties, ...offsetCounties]) {
+      await yieldToEventLoop();
       facts.push(...readCountyFacts(o.store, c));
       if (facts.length > SCREEN.maxWellsRead) throw Error(`The area and its ${R}-mile offset margin hold more than ${SCREEN.maxWellsRead.toLocaleString("en-US")} wells, more than one screen reads at a time. Narrow the area (fewer counties, a field, or a drawn area) or name a formation.`);
     }
@@ -228,6 +230,7 @@ export async function runStage0(spec: CampaignSpec, o: Stage0Options): Promise<S
     g.add(p); byKey.get(p.key)!.push(p);
   };
   for (const w of located) {
+    await yieldToEventLoop();
     for (const t of w.tops) {
       if (t.depthFt === null || w.horizontal) continue;
       const [top, base] = intervalOf(w, t);
@@ -312,6 +315,7 @@ export async function runStage0(spec: CampaignSpec, o: Stage0Options): Promise<S
     const surfaceUsed = !!o.surface && spec.formations.length > 0;
     if (!surfaceUsed) limitations.push("Penetration is read from filed formation tops (TRRC Full Wellbore and W-2/G-1 packets); total depth against a mapped formation surface was not used" + (o.surface ? " (no formation was named)." : " (formation surfaces are not wired on this deployment)."));
     for (const w of subjects) {
+      await yieldToEventLoop();
       if (!statusFilter(w)) { count("wells outside the status filter"); continue; }
       if (spec.conventional && w.horizontal) { count("horizontal wellbores (conventional screen)"); continue; }
       const tops: WellTop[] = w.tops.filter(t => keyMatches(t, spec.formations));
@@ -363,6 +367,7 @@ export async function runStage0(spec: CampaignSpec, o: Stage0Options): Promise<S
   if (types.has("infill") && a.kind !== "statewide") {
     const penetrations = new Map<string, Grid<Pt & { api10: string }>>();
     for (const w of located) for (const t of w.tops) if (t.depthFt !== null && completionIn(w, t).status === "never_completed") {
+      await yieldToEventLoop();
       let g = penetrations.get(t.key); if (!g) { g = new Grid(1); penetrations.set(t.key, g); } g.add({ lat: w.lat, lng: w.lng, api10: w.api10 });
     }
     const subjectSet = new Set(subjects.map(w => w.api10));
@@ -371,6 +376,7 @@ export async function runStage0(spec: CampaignSpec, o: Stage0Options): Promise<S
       if (!keyMatches({ key, canonical: isCanonical(key) ? key : null }, spec.formations)) continue;
       const unique = [...new Map(list.map(p => [p.api10, p])).values()];
       for (const c of clusters(unique, SCREEN.clusterLinkMiles)) {
+        await yieldToEventLoop();
         if (c.length < SCREEN.infillMinWells || !c.some(p => subjectSet.has(p.api10))) continue;
         count("producing clusters examined for infill");
         const proj = projector(c[0]), xy = c.map(p => proj.to(p)), hull = convexHull(xy);

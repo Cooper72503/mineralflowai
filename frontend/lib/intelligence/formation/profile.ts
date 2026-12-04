@@ -34,6 +34,7 @@ import type { CompletionStatus, FormationAtSubject, HydrocarbonIndication, Known
 import { coreAnalysesOf, coresOf, CORE_DATASETS } from "./cores";
 import { basePicksOf, bestLocation, observationsOf, reconcileWell, type WellPick, type WellPicks } from "./picks";
 import { createHash } from "node:crypto";
+import { yieldToEventLoop } from "../cooperative";
 import { ControlIndex, NEIGHBOURS, RADIUS_MILES, loadUncertaintyTable, localSurface, subBasinOf, surfaceEstimate, type Control, type LocalFit, type UncertaintyTable } from "./surface";
 
 export interface ProfileOptions {
@@ -83,10 +84,12 @@ const envInt = (k: string, d: number) => { const v = Number(process.env[k]); ret
 export const profileCacheLimits = () => ({ wells: envInt("DISCOVERY_WELL_CACHE", 4_000), controls: envInt("DISCOVERY_CONTROL_CACHE", 200_000), fits: envInt("DISCOVERY_SURFACE_CACHE", 100_000) });
 interface ControlPick { formation: string; lat: number; lng: number; z: number; datum: Control["datum"] }
 interface ProfileCache { wells: Lru<string, Promise<WellData>>; controls: Lru<string, ControlPick[]>; fits: Lru<string, { fit: LocalFit | null }>; hits: Record<"wells" | "controls" | "fits", [number, number]> }
+// Held per store object and dropped with it; `live` only lets clearProfileCaches reach every store's caches.
 const caches = new WeakMap<BulkStore, ProfileCache>();
+const live = new Set<WeakRef<ProfileCache>>();
 function cacheOf(store: BulkStore): ProfileCache {
   let c = caches.get(store);
-  if (!c) { const l = profileCacheLimits(); c = { wells: new Lru(l.wells), controls: new Lru(l.controls), fits: new Lru(l.fits), hits: { wells: [0, 0], controls: [0, 0], fits: [0, 0] } }; caches.set(store, c); }
+  if (!c) { const l = profileCacheLimits(); c = { wells: new Lru(l.wells), controls: new Lru(l.controls), fits: new Lru(l.fits), hits: { wells: [0, 0], controls: [0, 0], fits: [0, 0] } }; caches.set(store, c); live.add(new WeakRef(c)); }
   return c;
 }
 /** Hits and misses of a store's profile caches, and their sizes (diagnostics and benchmarks). */
@@ -94,8 +97,11 @@ export function profileCacheStats(store: BulkStore) {
   const c = caches.get(store);
   return c ? { wells: { size: c.wells.size, hits: c.hits.wells[0], misses: c.hits.wells[1] }, controls: { size: c.controls.size, hits: c.hits.controls[0], misses: c.hits.controls[1] }, fits: { size: c.fits.size, hits: c.hits.fits[0], misses: c.hits.fits[1] } } : null;
 }
-/** Empty a store's profile caches (memory pressure; the next profiles rebuild what they need). */
-export function clearProfileCaches(store?: BulkStore) { if (store) caches.delete(store); }
+/** Empty one store's profile caches, or every store's (memory pressure; the next profiles rebuild what they need). */
+export function clearProfileCaches(store?: BulkStore) {
+  const all = store ? [caches.get(store)] : [...live].map(r => { const c = r.deref(); if (!c) live.delete(r); return c; });
+  for (const c of all) if (c) { c.wells.clear(); c.controls.clear(); c.fits.clear(); }
+}
 
 /** A well's derived data, computed once per store (and in flight once: concurrent profiles share the promise). */
 function cachedWellData(store: BulkStore, api10: string): Promise<WellData> {
@@ -139,16 +145,6 @@ function memoEstimate(c: ProfileCache) {
     c.fits.set(key, { fit });
     return fit;
   };
-}
-
-/** Let the event loop run when this turn has held it for DISCOVERY_YIELD_MS (default 25 ms): timers, I/O, other jobs. */
-const YIELD_MS = envInt("DISCOVERY_YIELD_MS", 25);
-let lastYield = performance.now();
-export async function yieldToEventLoop(force = false): Promise<void> {
-  const now = performance.now();
-  if (!force && now - lastYield < YIELD_MS) return;
-  await new Promise<void>(r => setImmediate(r));
-  lastYield = performance.now();
 }
 
 async function wellData(store: BulkStore, api10: string): Promise<WellData> {
