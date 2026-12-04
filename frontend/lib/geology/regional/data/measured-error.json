@@ -1,0 +1,1893 @@
+{
+ "version": 1,
+ "builtAt": "2026-12-04T04:42:41.865Z",
+ "minN": {
+  "layer": 30,
+  "county": 10
+ },
+ "sign": "map − filed subsea (filed elevation − filed depth), ft; positive when the map is shallower than the filing",
+ "population": "W-2/G-1 packets and Full Wellbore filings dated after the map's publication (set A), TRRC bulk store built 2026-12-01; datums as filed",
+ "layers": {
+  "eia-midland-wolfcamp-a-structure-2020": {
+   "formation": "Wolfcamp A",
+   "basin": "Midland Basin",
+   "contourIntervalFt": 250,
+   "publishedOn": "2020-04-20",
+   "citation": "docs/validation/regional-layer-bulk-results-2026-12-02.md",
+   "interpolated": [
+    11796,
+    38,
+    250,
+    20
+   ],
+   "extrapolated": [
+    2360,
+    125,
+    724,
+    -44
+   ],
+   "counties": {
+    "103": {
+     "name": "Crane",
+     "cell": [
+      102,
+      970,
+      1185,
+      -975
+     ]
+    },
+    "105": {
+     "name": "Crockett",
+     "cell": [
+      109,
+      128,
+      562,
+      17
+     ]
+    },
+    "115": {
+     "name": "Dawson",
+     "cell": [
+      46,
+      40,
+      154,
+      11
+     ]
+    },
+    "135": {
+     "name": "Ector",
+     "cell": [
+      167,
+      99,
+      706,
+      39
+     ]
+    },
+    "165": {
+     "name": "Gaines",
+     "cell": [
+      23,
+      179,
+      1382,
+      -7
+     ]
+    },
+    "169": {
+     "name": "Garza",
+     "cell": [
+      12,
+      362,
+      715,
+      -389
+     ]
+    },
+    "173": {
+     "name": "Glasscock",
+     "cell": [
+      1101,
+      34,
+      240,
+      28
+     ]
+    },
+    "227": {
+     "name": "Howard",
+     "cell": [
+      1478,
+      42,
+      214,
+      7
+     ]
+    },
+    "235": {
+     "name": "Irion",
+     "cell": [
+      555,
+      34,
+      418,
+      17
+     ]
+    },
+    "317": {
+     "name": "Martin",
+     "cell": [
+      2268,
+      31,
+      106,
+      20
+     ]
+    },
+    "329": {
+     "name": "Midland",
+     "cell": [
+      2286,
+      33,
+      116,
+      23
+     ]
+    },
+    "335": {
+     "name": "Mitchell",
+     "cell": [
+      19,
+      151,
+      492,
+      -151
+     ]
+    },
+    "383": {
+     "name": "Reagan",
+     "cell": [
+      1101,
+      35,
+      285,
+      26
+     ]
+    },
+    "413": {
+     "name": "Schleicher",
+     "cell": [
+      24,
+      273,
+      1021,
+      144
+     ]
+    },
+    "415": {
+     "name": "Scurry",
+     "cell": [
+      39,
+      573,
+      879,
+      -573
+     ]
+    },
+    "431": {
+     "name": "Sterling",
+     "cell": [
+      203,
+      70,
+      1282,
+      45
+     ]
+    },
+    "445": {
+     "name": "Terry",
+     "cell": [
+      28,
+      707,
+      1544,
+      -1158
+     ]
+    },
+    "451": {
+     "name": "Tom Green",
+     "cell": [
+      55,
+      39,
+      244,
+      25
+     ]
+    },
+    "461": {
+     "name": "Upton",
+     "cell": [
+      1604,
+      39,
+      195,
+      13
+     ]
+    },
+    "003": {
+     "name": "Andrews",
+     "cell": [
+      363,
+      79,
+      286,
+      58
+     ]
+    },
+    "033": {
+     "name": "Borden",
+     "cell": [
+      201,
+      54,
+      266,
+      18
+     ]
+    }
+   }
+  },
+  "eia-midland-wolfcamp-b-structure-2020": {
+   "formation": "Wolfcamp B",
+   "basin": "Midland Basin",
+   "contourIntervalFt": 250,
+   "publishedOn": "2020-04-20",
+   "citation": "docs/validation/regional-layer-bulk-results-2026-12-02.md",
+   "interpolated": [
+    227,
+    76,
+    244,
+    -54
+   ],
+   "extrapolated": [
+    67,
+    224,
+    302,
+    -37
+   ],
+   "counties": {
+    "173": {
+     "name": "Glasscock",
+     "cell": [
+      24,
+      233,
+      365,
+      -234
+     ]
+    },
+    "317": {
+     "name": "Martin",
+     "cell": [
+      31,
+      85,
+      131,
+      -85
+     ]
+    },
+    "329": {
+     "name": "Midland",
+     "cell": [
+      23,
+      118,
+      652,
+      -101
+     ]
+    },
+    "383": {
+     "name": "Reagan",
+     "cell": [
+      77,
+      49,
+      138,
+      -24
+     ]
+    },
+    "461": {
+     "name": "Upton",
+     "cell": [
+      61,
+      48,
+      168,
+      -24
+     ]
+    }
+   }
+  },
+  "eia-midland-wolfcamp-c-structure-2020": {
+   "formation": "Wolfcamp C",
+   "basin": "Midland Basin",
+   "contourIntervalFt": 250,
+   "publishedOn": "2020-04-20",
+   "citation": "docs/validation/regional-layer-bulk-results-2026-12-02.md",
+   "interpolated": [
+    81,
+    333,
+    538,
+    -281
+   ],
+   "extrapolated": [
+    17,
+    354,
+    878,
+    -354
+   ],
+   "counties": {
+    "173": {
+     "name": "Glasscock",
+     "cell": [
+      23,
+      451,
+      1185,
+      -451
+     ]
+    },
+    "317": {
+     "name": "Martin",
+     "cell": [
+      10,
+      193,
+      355,
+      -193
+     ]
+    },
+    "383": {
+     "name": "Reagan",
+     "cell": [
+      21,
+      172,
+      408,
+      6
+     ]
+    },
+    "461": {
+     "name": "Upton",
+     "cell": [
+      17,
+      410,
+      952,
+      -410
+     ]
+    }
+   }
+  },
+  "eia-midland-wolfcamp-d-structure-2020": {
+   "formation": "Wolfcamp D",
+   "basin": "Midland Basin",
+   "contourIntervalFt": 250,
+   "publishedOn": "2020-04-20",
+   "citation": "docs/validation/regional-layer-bulk-results-2026-12-02.md",
+   "interpolated": [
+    153,
+    100,
+    610,
+    28
+   ],
+   "extrapolated": [
+    40,
+    66,
+    348,
+    -3
+   ],
+   "counties": {
+    "173": {
+     "name": "Glasscock",
+     "cell": [
+      53,
+      37,
+      169,
+      24
+     ]
+    },
+    "317": {
+     "name": "Martin",
+     "cell": [
+      14,
+      84,
+      152,
+      -4
+     ]
+    },
+    "329": {
+     "name": "Midland",
+     "cell": [
+      12,
+      36,
+      75,
+      20
+     ]
+    },
+    "383": {
+     "name": "Reagan",
+     "cell": [
+      37,
+      251,
+      498,
+      251
+     ]
+    }
+   }
+  },
+  "eia-midland-spraberry-upper-structure": {
+   "formation": "Spraberry Upper",
+   "basin": "Midland Basin",
+   "contourIntervalFt": 200,
+   "publishedOn": "2021-12-13",
+   "citation": "docs/validation/regional-layer-bulk-results-2026-12-02.md",
+   "interpolated": [
+    16071,
+    37,
+    201,
+    24
+   ],
+   "extrapolated": [
+    1780,
+    58,
+    328,
+    -2
+   ],
+   "counties": {
+    "115": {
+     "name": "Dawson",
+     "cell": [
+      285,
+      64,
+      256,
+      46
+     ]
+    },
+    "135": {
+     "name": "Ector",
+     "cell": [
+      69,
+      111,
+      321,
+      97
+     ]
+    },
+    "165": {
+     "name": "Gaines",
+     "cell": [
+      12,
+      65,
+      895,
+      30
+     ]
+    },
+    "169": {
+     "name": "Garza",
+     "cell": [
+      19,
+      749,
+      908,
+      -749
+     ]
+    },
+    "173": {
+     "name": "Glasscock",
+     "cell": [
+      1234,
+      36,
+      351,
+      23
+     ]
+    },
+    "227": {
+     "name": "Howard",
+     "cell": [
+      1931,
+      42,
+      166,
+      24
+     ]
+    },
+    "235": {
+     "name": "Irion",
+     "cell": [
+      311,
+      47,
+      253,
+      18
+     ]
+    },
+    "317": {
+     "name": "Martin",
+     "cell": [
+      4007,
+      31,
+      118,
+      22
+     ]
+    },
+    "329": {
+     "name": "Midland",
+     "cell": [
+      3792,
+      35,
+      227,
+      20
+     ]
+    },
+    "383": {
+     "name": "Reagan",
+     "cell": [
+      1692,
+      29,
+      181,
+      22
+     ]
+    },
+    "445": {
+     "name": "Terry",
+     "cell": [
+      22,
+      745,
+      1483,
+      -761
+     ]
+    },
+    "461": {
+     "name": "Upton",
+     "cell": [
+      1895,
+      56,
+      331,
+      30
+     ]
+    },
+    "003": {
+     "name": "Andrews",
+     "cell": [
+      410,
+      60,
+      192,
+      57
+     ]
+    },
+    "033": {
+     "name": "Borden",
+     "cell": [
+      369,
+      66,
+      406,
+      49
+     ]
+    }
+   }
+  },
+  "eia-midland-spraberry-middle-structure": {
+   "formation": "Spraberry Middle",
+   "basin": "Midland Basin",
+   "contourIntervalFt": 200,
+   "publishedOn": "2021-12-13",
+   "citation": "docs/validation/regional-layer-bulk-results-2026-12-02.md",
+   "interpolated": [
+    250,
+    51,
+    255,
+    29
+   ],
+   "extrapolated": [
+    70,
+    68,
+    196,
+    -9
+   ],
+   "counties": {
+    "173": {
+     "name": "Glasscock",
+     "cell": [
+      16,
+      15,
+      55,
+      -9
+     ]
+    },
+    "317": {
+     "name": "Martin",
+     "cell": [
+      113,
+      44,
+      185,
+      22
+     ]
+    },
+    "329": {
+     "name": "Midland",
+     "cell": [
+      65,
+      52,
+      142,
+      48
+     ]
+    },
+    "383": {
+     "name": "Reagan",
+     "cell": [
+      15,
+      28,
+      267,
+      26
+     ]
+    },
+    "461": {
+     "name": "Upton",
+     "cell": [
+      13,
+      308,
+      511,
+      308
+     ]
+    }
+   }
+  },
+  "eia-midland-spraberry-lower-structure": {
+   "formation": "Spraberry Lower",
+   "basin": "Midland Basin",
+   "contourIntervalFt": 250,
+   "publishedOn": "2021-03-05",
+   "citation": "docs/validation/regional-layer-bulk-results-2026-12-02.md",
+   "interpolated": [
+    1606,
+    53,
+    360,
+    37
+   ],
+   "extrapolated": [
+    247,
+    140,
+    415,
+    7
+   ],
+   "counties": {
+    "115": {
+     "name": "Dawson",
+     "cell": [
+      18,
+      42,
+      360,
+      34
+     ]
+    },
+    "173": {
+     "name": "Glasscock",
+     "cell": [
+      162,
+      44,
+      270,
+      37
+     ]
+    },
+    "227": {
+     "name": "Howard",
+     "cell": [
+      189,
+      47,
+      118,
+      44
+     ]
+    },
+    "235": {
+     "name": "Irion",
+     "cell": [
+      18,
+      45,
+      566,
+      6
+     ]
+    },
+    "317": {
+     "name": "Martin",
+     "cell": [
+      446,
+      41,
+      434,
+      37
+     ]
+    },
+    "329": {
+     "name": "Midland",
+     "cell": [
+      320,
+      63,
+      285,
+      47
+     ]
+    },
+    "383": {
+     "name": "Reagan",
+     "cell": [
+      185,
+      61,
+      276,
+      27
+     ]
+    },
+    "461": {
+     "name": "Upton",
+     "cell": [
+      200,
+      107,
+      261,
+      -3
+     ]
+    },
+    "033": {
+     "name": "Borden",
+     "cell": [
+      36,
+      62,
+      496,
+      31
+     ]
+    },
+    "003": {
+     "name": "Andrews",
+     "cell": [
+      20,
+      46,
+      388,
+      -17
+     ]
+    }
+   }
+  },
+  "eia-delaware-wolfcamp-a-structure": {
+   "formation": "Wolfcamp A",
+   "basin": "Delaware Basin",
+   "contourIntervalFt": 500,
+   "publishedOn": "2018-09-04",
+   "citation": "docs/validation/regional-layer-bulk-results-2026-12-02.md",
+   "interpolated": [
+    7981,
+    61,
+    397,
+    30
+   ],
+   "extrapolated": [
+    1021,
+    133,
+    1302,
+    -40
+   ],
+   "counties": {
+    "109": {
+     "name": "Culberson",
+     "cell": [
+      967,
+      44,
+      209,
+      25
+     ]
+    },
+    "301": {
+     "name": "Loving",
+     "cell": [
+      2171,
+      46,
+      205,
+      8
+     ]
+    },
+    "371": {
+     "name": "Pecos",
+     "cell": [
+      189,
+      357,
+      972,
+      317
+     ]
+    },
+    "389": {
+     "name": "Reeves",
+     "cell": [
+      3874,
+      65,
+      401,
+      40
+     ]
+    },
+    "475": {
+     "name": "Ward",
+     "cell": [
+      573,
+      119,
+      553,
+      65
+     ]
+    },
+    "495": {
+     "name": "Winkler",
+     "cell": [
+      207,
+      218,
+      2536,
+      115
+     ]
+    }
+   }
+  },
+  "eia-delaware-wolfcamp-b-structure": {
+   "formation": "Wolfcamp B",
+   "basin": "Delaware Basin",
+   "contourIntervalFt": 500,
+   "publishedOn": "2018-11-29",
+   "citation": "docs/validation/regional-layer-bulk-results-2026-12-02.md",
+   "interpolated": [
+    145,
+    85,
+    323,
+    -6
+   ],
+   "extrapolated": [
+    12,
+    52,
+    229,
+    -48
+   ],
+   "counties": {
+    "109": {
+     "name": "Culberson",
+     "cell": [
+      15,
+      211,
+      378,
+      211
+     ]
+    },
+    "389": {
+     "name": "Reeves",
+     "cell": [
+      77,
+      51,
+      147,
+      -15
+     ]
+    },
+    "475": {
+     "name": "Ward",
+     "cell": [
+      30,
+      89,
+      282,
+      13
+     ]
+    },
+    "495": {
+     "name": "Winkler",
+     "cell": [
+      14,
+      132,
+      431,
+      -27
+     ]
+    }
+   }
+  },
+  "eia-delaware-bonespring_avalon-structure": {
+   "formation": "Avalon (Bone Spring)",
+   "basin": "Delaware Basin",
+   "contourIntervalFt": 500,
+   "publishedOn": "2019-03-25",
+   "citation": "docs/validation/regional-layer-bulk-results-2026-12-02.md",
+   "interpolated": [
+    581,
+    69,
+    306,
+    36
+   ],
+   "extrapolated": [
+    64,
+    90,
+    497,
+    -86
+   ],
+   "counties": {
+    "109": {
+     "name": "Culberson",
+     "cell": [
+      213,
+      59,
+      161,
+      48
+     ]
+    },
+    "301": {
+     "name": "Loving",
+     "cell": [
+      133,
+      87,
+      200,
+      -5
+     ]
+    },
+    "371": {
+     "name": "Pecos",
+     "cell": [
+      13,
+      70,
+      142,
+      70
+     ]
+    },
+    "389": {
+     "name": "Reeves",
+     "cell": [
+      181,
+      64,
+      306,
+      49
+     ]
+    },
+    "475": {
+     "name": "Ward",
+     "cell": [
+      36,
+      150,
+      595,
+      45
+     ]
+    }
+   }
+  },
+  "eia-delaware-firstbonespring-structure": {
+   "formation": "First Bone Spring",
+   "basin": "Delaware Basin",
+   "contourIntervalFt": 500,
+   "publishedOn": "2019-03-25",
+   "citation": "docs/validation/regional-layer-bulk-results-2026-12-02.md",
+   "interpolated": [
+    1902,
+    537,
+    941,
+    535
+   ],
+   "extrapolated": [
+    314,
+    499,
+    1071,
+    475
+   ],
+   "counties": {
+    "109": {
+     "name": "Culberson",
+     "cell": [
+      297,
+      451,
+      556,
+      451
+     ]
+    },
+    "301": {
+     "name": "Loving",
+     "cell": [
+      563,
+      587,
+      999,
+      586
+     ]
+    },
+    "371": {
+     "name": "Pecos",
+     "cell": [
+      38,
+      369,
+      1241,
+      369
+     ]
+    },
+    "389": {
+     "name": "Reeves",
+     "cell": [
+      745,
+      537,
+      779,
+      535
+     ]
+    },
+    "475": {
+     "name": "Ward",
+     "cell": [
+      213,
+      682,
+      931,
+      682
+     ]
+    },
+    "495": {
+     "name": "Winkler",
+     "cell": [
+      46,
+      1009,
+      1284,
+      1009
+     ]
+    }
+   },
+   "byFiledName": {
+    "citation": "docs/validation/bone-spring-discrepancy-results-2026-12-03.md",
+    "layerWide": {
+     "carbonate": [
+      52,
+      74,
+      507,
+      52
+     ],
+     "sand": [
+      635,
+      567,
+      999,
+      566
+     ],
+     "unqualified": [
+      1244,
+      529,
+      887,
+      526
+     ]
+    },
+    "counties": {
+     "109": {
+      "sand": [
+       37,
+       476,
+       580,
+       476
+      ],
+      "unqualified": [
+       208,
+       438,
+       514,
+       438
+      ],
+      "shale": [
+       12,
+       695,
+       741,
+       695
+      ]
+     },
+     "301": {
+      "sand": [
+       174,
+       592,
+       1071,
+       592
+      ],
+      "unqualified": [
+       417,
+       594,
+       887,
+       591
+      ]
+     },
+     "371": {
+      "unqualified": [
+       36,
+       331,
+       1241,
+       331
+      ]
+     },
+     "389": {
+      "sand": [
+       377,
+       554,
+       746,
+       553
+      ],
+      "carbonate": [
+       19,
+       266,
+       527,
+       243
+      ],
+      "unqualified": [
+       382,
+       513,
+       785,
+       513
+      ]
+     },
+     "475": {
+      "sand": [
+       23,
+       841,
+       922,
+       841
+      ],
+      "carbonate": [
+       25,
+       42,
+       92,
+       40
+      ],
+      "unqualified": [
+       180,
+       682,
+       958,
+       682
+      ]
+     },
+     "495": {
+      "sand": [
+       21,
+       1061,
+       1189,
+       1061
+      ],
+      "unqualified": [
+       21,
+       925,
+       1321,
+       925
+      ]
+     }
+    },
+    "definitionVerdict": "not supported",
+    "nomenclatureVerdict": "supported"
+   }
+  },
+  "eia-delaware-secondbonespring-structure": {
+   "formation": "Second Bone Spring",
+   "basin": "Delaware Basin",
+   "contourIntervalFt": 500,
+   "publishedOn": "2019-03-25",
+   "citation": "docs/validation/regional-layer-bulk-results-2026-12-02.md",
+   "interpolated": [
+    3167,
+    206,
+    505,
+    194
+   ],
+   "extrapolated": [
+    568,
+    184,
+    516,
+    114
+   ],
+   "counties": {
+    "109": {
+     "name": "Culberson",
+     "cell": [
+      337,
+      254,
+      449,
+      252
+     ]
+    },
+    "301": {
+     "name": "Loving",
+     "cell": [
+      1195,
+      107,
+      413,
+      49
+     ]
+    },
+    "371": {
+     "name": "Pecos",
+     "cell": [
+      42,
+      314,
+      802,
+      314
+     ]
+    },
+    "389": {
+     "name": "Reeves",
+     "cell": [
+      1339,
+      274,
+      522,
+      266
+     ]
+    },
+    "475": {
+     "name": "Ward",
+     "cell": [
+      194,
+      300,
+      503,
+      295
+     ]
+    },
+    "495": {
+     "name": "Winkler",
+     "cell": [
+      60,
+      503,
+      946,
+      503
+     ]
+    }
+   },
+   "byFiledName": {
+    "citation": "docs/validation/bone-spring-discrepancy-results-2026-12-03.md",
+    "layerWide": {
+     "carbonate": [
+      123,
+      59,
+      209,
+      -19
+     ],
+     "sand": [
+      696,
+      387,
+      559,
+      384
+     ],
+     "unqualified": [
+      2353,
+      153,
+      473,
+      138
+     ],
+     "shale": [
+      152,
+      100,
+      203,
+      32
+     ]
+    },
+    "counties": {
+     "109": {
+      "sand": [
+       42,
+       258,
+       302,
+       258
+      ],
+      "unqualified": [
+       246,
+       257,
+       456,
+       255
+      ],
+      "shale": [
+       10,
+       107,
+       1015,
+       -97
+      ]
+     },
+     "301": {
+      "sand": [
+       172,
+       313,
+       495,
+       313
+      ],
+      "carbonate": [
+       45,
+       24,
+       105,
+       -14
+      ],
+      "unqualified": [
+       1014,
+       91,
+       382,
+       36
+      ],
+      "shale": [
+       30,
+       66,
+       128,
+       18
+      ]
+     },
+     "371": {
+      "unqualified": [
+       39,
+       318,
+       811,
+       318
+      ]
+     },
+     "389": {
+      "sand": [
+       443,
+       418,
+       562,
+       416
+      ],
+      "carbonate": [
+       69,
+       64,
+       198,
+       -52
+      ],
+      "unqualified": [
+       848,
+       152,
+       491,
+       140
+      ],
+      "shale": [
+       99,
+       109,
+       207,
+       51
+      ]
+     },
+     "475": {
+      "sand": [
+       19,
+       412,
+       483,
+       412
+      ],
+      "unqualified": [
+       165,
+       309,
+       535,
+       300
+      ],
+      "shale": [
+       10,
+       62,
+       153,
+       -62
+      ]
+     },
+     "495": {
+      "sand": [
+       19,
+       746,
+       952,
+       746
+      ],
+      "unqualified": [
+       41,
+       220,
+       906,
+       220
+      ]
+     }
+    },
+    "definitionVerdict": "not supported",
+    "nomenclatureVerdict": "not supported"
+   }
+  },
+  "eia-delaware-thirdbonespring-structure": {
+   "formation": "Third Bone Spring",
+   "basin": "Delaware Basin",
+   "contourIntervalFt": 500,
+   "publishedOn": "2019-03-25",
+   "citation": "docs/validation/regional-layer-bulk-results-2026-12-02.md",
+   "interpolated": [
+    3194,
+    403,
+    813,
+    387
+   ],
+   "extrapolated": [
+    531,
+    320,
+    813,
+    209
+   ],
+   "counties": {
+    "109": {
+     "name": "Culberson",
+     "cell": [
+      302,
+      743,
+      891,
+      743
+     ]
+    },
+    "301": {
+     "name": "Loving",
+     "cell": [
+      1070,
+      111,
+      761,
+      89
+     ]
+    },
+    "371": {
+     "name": "Pecos",
+     "cell": [
+      33,
+      732,
+      1261,
+      730
+     ]
+    },
+    "389": {
+     "name": "Reeves",
+     "cell": [
+      1282,
+      464,
+      752,
+      462
+     ]
+    },
+    "475": {
+     "name": "Ward",
+     "cell": [
+      375,
+      474,
+      853,
+      473
+     ]
+    },
+    "495": {
+     "name": "Winkler",
+     "cell": [
+      132,
+      259,
+      813,
+      244
+     ]
+    }
+   },
+   "byFiledName": {
+    "citation": "docs/validation/bone-spring-discrepancy-results-2026-12-03.md",
+    "layerWide": {
+     "carbonate": [
+      233,
+      94,
+      265,
+      66
+     ],
+     "sand": [
+      632,
+      645,
+      866,
+      644
+     ],
+     "unqualified": [
+      2509,
+      279,
+      807,
+      219
+     ],
+     "shale": [
+      139,
+      187,
+      613,
+      182
+     ]
+    },
+    "counties": {
+     "109": {
+      "sand": [
+       42,
+       839,
+       1135,
+       839
+      ],
+      "unqualified": [
+       265,
+       735,
+       876,
+       735
+      ]
+     },
+     "301": {
+      "sand": [
+       124,
+       734,
+       1011,
+       734
+      ],
+      "carbonate": [
+       73,
+       108,
+       398,
+       108
+      ],
+      "unqualified": [
+       922,
+       95,
+       739,
+       59
+      ]
+     },
+     "371": {
+      "unqualified": [
+       31,
+       846,
+       1261,
+       732
+      ]
+     },
+     "389": {
+      "sand": [
+       394,
+       625,
+       748,
+       624
+      ],
+      "carbonate": [
+       118,
+       67,
+       220,
+       24
+      ],
+      "unqualified": [
+       868,
+       422,
+       766,
+       414
+      ],
+      "shale": [
+       78,
+       152,
+       526,
+       152
+      ]
+     },
+     "475": {
+      "sand": [
+       53,
+       679,
+       853,
+       679
+      ],
+      "carbonate": [
+       22,
+       116,
+       320,
+       104
+      ],
+      "unqualified": [
+       312,
+       454,
+       870,
+       450
+      ],
+      "shale": [
+       34,
+       403,
+       494,
+       403
+      ]
+     },
+     "495": {
+      "sand": [
+       19,
+       806,
+       927,
+       806
+      ],
+      "carbonate": [
+       10,
+       66,
+       256,
+       -5
+      ],
+      "unqualified": [
+       111,
+       240,
+       796,
+       231
+      ],
+      "shale": [
+       11,
+       619,
+       746,
+       619
+      ]
+     }
+    },
+    "definitionVerdict": "supported",
+    "nomenclatureVerdict": "not supported"
+   }
+  },
+  "eia-delaware-delaware-mountain-group-structure": {
+   "formation": "Delaware (Delaware Mountain Group)",
+   "basin": "Delaware Basin",
+   "contourIntervalFt": 200,
+   "publishedOn": "2019-10-29",
+   "citation": "docs/validation/regional-layer-bulk-results-2026-12-02.md",
+   "interpolated": [
+    8591,
+    50,
+    149,
+    44
+   ],
+   "extrapolated": [
+    1595,
+    57,
+    334,
+    4
+   ],
+   "counties": {
+    "109": {
+     "name": "Culberson",
+     "cell": [
+      1020,
+      72,
+      152,
+      70
+     ]
+    },
+    "301": {
+     "name": "Loving",
+     "cell": [
+      2925,
+      40,
+      112,
+      36
+     ]
+    },
+    "371": {
+     "name": "Pecos",
+     "cell": [
+      163,
+      102,
+      248,
+      74
+     ]
+    },
+    "389": {
+     "name": "Reeves",
+     "cell": [
+      3487,
+      52,
+      147,
+      47
+     ]
+    },
+    "475": {
+     "name": "Ward",
+     "cell": [
+      808,
+      50,
+      229,
+      38
+     ]
+    },
+    "495": {
+     "name": "Winkler",
+     "cell": [
+      188,
+      76,
+      652,
+      39
+     ]
+    }
+   }
+  },
+  "eia-permian-wolfcamp-structure-2017": {
+   "formation": "Wolfcamp (top of formation)",
+   "basin": "Permian Basin (all sub-basins)",
+   "contourIntervalFt": 400,
+   "publishedOn": "2017-12-19",
+   "citation": "docs/validation/regional-layer-bulk-results-2026-12-02.md",
+   "interpolated": [
+    22920,
+    54,
+    339,
+    31
+   ],
+   "extrapolated": [
+    4714,
+    119,
+    527,
+    -35
+   ],
+   "counties": {
+    "103": {
+     "name": "Crane",
+     "cell": [
+      288,
+      152,
+      393,
+      -81
+     ]
+    },
+    "105": {
+     "name": "Crockett",
+     "cell": [
+      244,
+      78,
+      710,
+      58
+     ]
+    },
+    "109": {
+     "name": "Culberson",
+     "cell": [
+      1026,
+      47,
+      193,
+      32
+     ]
+    },
+    "115": {
+     "name": "Dawson",
+     "cell": [
+      72,
+      48,
+      200,
+      26
+     ]
+    },
+    "135": {
+     "name": "Ector",
+     "cell": [
+      217,
+      154,
+      852,
+      31
+     ]
+    },
+    "165": {
+     "name": "Gaines",
+     "cell": [
+      35,
+      127,
+      1255,
+      -21
+     ]
+    },
+    "173": {
+     "name": "Glasscock",
+     "cell": [
+      1282,
+      38,
+      304,
+      28
+     ]
+    },
+    "227": {
+     "name": "Howard",
+     "cell": [
+      1942,
+      52,
+      209,
+      6
+     ]
+    },
+    "235": {
+     "name": "Irion",
+     "cell": [
+      1194,
+      42,
+      305,
+      26
+     ]
+    },
+    "301": {
+     "name": "Loving",
+     "cell": [
+      2277,
+      41,
+      206,
+      10
+     ]
+    },
+    "317": {
+     "name": "Martin",
+     "cell": [
+      2761,
+      40,
+      139,
+      23
+     ]
+    },
+    "329": {
+     "name": "Midland",
+     "cell": [
+      2042,
+      51,
+      271,
+      36
+     ]
+    },
+    "371": {
+     "name": "Pecos",
+     "cell": [
+      241,
+      397,
+      1688,
+      327
+     ]
+    },
+    "383": {
+     "name": "Reagan",
+     "cell": [
+      1372,
+      48,
+      343,
+      34
+     ]
+    },
+    "389": {
+     "name": "Reeves",
+     "cell": [
+      4046,
+      69,
+      478,
+      52
+     ]
+    },
+    "413": {
+     "name": "Schleicher",
+     "cell": [
+      32,
+      155,
+      883,
+      66
+     ]
+    },
+    "431": {
+     "name": "Sterling",
+     "cell": [
+      365,
+      56,
+      1216,
+      41
+     ]
+    },
+    "445": {
+     "name": "Terry",
+     "cell": [
+      36,
+      482,
+      1348,
+      -515
+     ]
+    },
+    "451": {
+     "name": "Tom Green",
+     "cell": [
+      217,
+      43,
+      131,
+      34
+     ]
+    },
+    "461": {
+     "name": "Upton",
+     "cell": [
+      1737,
+      60,
+      428,
+      35
+     ]
+    },
+    "475": {
+     "name": "Ward",
+     "cell": [
+      571,
+      108,
+      520,
+      66
+     ]
+    },
+    "495": {
+     "name": "Winkler",
+     "cell": [
+      188,
+      166,
+      558,
+      71
+     ]
+    },
+    "501": {
+     "name": "Yoakum",
+     "cell": [
+      28,
+      170,
+      782,
+      63
+     ]
+    },
+    "003": {
+     "name": "Andrews",
+     "cell": [
+      484,
+      123,
+      337,
+      55
+     ]
+    },
+    "033": {
+     "name": "Borden",
+     "cell": [
+      213,
+      59,
+      195,
+      43
+     ]
+    }
+   }
+  }
+ }
+}

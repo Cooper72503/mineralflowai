@@ -25,7 +25,7 @@ import { COUNTY_DISTRICTS } from "../../trrc/county-districts";
 import type { CompletionStatus, FormationAtSubject, HydrocarbonIndication, Known, Maybe, PenetrationStatus, Provenance, Subject, SubjectFormationProfile } from "../contracts";
 import { coreAnalysesOf, coresOf, CORE_DATASETS } from "./cores";
 import { basePicksOf, bestLocation, observationsOf, reconcileWell, type WellPick, type WellPicks } from "./picks";
-import { ControlIndex, RADIUS_MILES, loadUncertaintyTable, subBasinOf, surfaceEstimate, type Control, type UncertaintyTable } from "./surface";
+import { ControlIndex, RADIUS_MILES, loadUncertaintyTable, subBasinOf, surfaceEstimate, uncertaintyNote, type Control, type UncertaintyTable } from "./surface";
 
 export interface ProfileOptions {
   /** Radius for offsets (continuity, offset tests and fields), miles. Default 1.5. */
@@ -249,7 +249,7 @@ function surfaceAt(ctx: Context, f: string, lat: number, lng: number, county: st
 interface PerWell {
   w: WellData; pick: WellPick | null; penetration: PenetrationStatus; basis: string; provenance: Provenance;
   topFt: { v: number; cls: "measured" | "offset_analog" } | null; subsea: { v: number; cls: "measured" | "offset_analog" } | null; baseFt: number | null;
-  residual: { r: number; p90: number } | null; completion: ReturnType<typeof completionOf> | null; p90: number | null;
+  residual: { r: number; p90: number; note: string } | null; completion: ReturnType<typeof completionOf> | null; p90: number | null;
 }
 
 function perWell(ctx: Context, w: WellData, f: string): PerWell {
@@ -263,13 +263,13 @@ function perWell(ctx: Context, w: WellData, f: string): PerWell {
     out.provenance = { class: "measured", sources: [pickSource(ctx.store, pick)], note: pick.checks.length ? `Filing checks: ${pick.checks.join("; ")}.` : undefined };
     out.topFt = { v: pick.depthFt, cls: "measured" };
     if (pick.subseaFt !== null) out.subsea = { v: pick.subseaFt, cls: "measured" };
-    if (est && pick.subseaFt !== null && p90 !== null) out.residual = { r: pick.subseaFt - est.subseaFt, p90 };
+    if (est && pick.subseaFt !== null && p90 !== null) out.residual = { r: pick.subseaFt - est.subseaFt, p90, note: uncertaintyNote(f, est.uncertainty) };
     out.completion = completionOf(w, f);
     out.baseFt = w.bases.find(b => b.formation === f && b.depthFt > pick.depthFt)?.depthFt ?? null;
   } else if (est && p90 !== null) {
     out.subsea = { v: est.subseaFt, cls: "offset_analog" };
     if (w.elevationFt !== null) out.topFt = { v: w.elevationFt - est.subseaFt, cls: "offset_analog" };
-    const prov: Provenance = { ...est.provenance, note: `${est.provenance.note} Cross-validated error ${est.uncertainty.p50Ft} ft P50 / ${p90} ft P90 (${est.uncertainty.area}, n ${est.uncertainty.n}).` };
+    const prov: Provenance = { ...est.provenance, note: `${est.provenance.note} ${uncertaintyNote(f, est.uncertainty)}` };
     out.provenance = prov;
     if (w.tdFt === null || w.elevationFt === null) { out.penetration = "uncertain"; out.basis = `no ${f} top filed; ${w.tdFt === null ? "total depth" : "elevation"} unknown, so the surface estimate (${est.subseaFt} ft subsea ± ${p90} ft P90) cannot be compared with the well`; }
     else {
@@ -311,7 +311,7 @@ function formationAt(ctx: Context, subject: Subject, f: string, centre: { lat: n
   let subseaTopFt: Maybe<number>;
   if (centre && subject.kind === "location") {
     const s = surfaceAt(ctx, f, centre.lat, centre.lng, null);
-    subseaTopFt = s.value ? known(s.value.subseaFt, { ...s.value.provenance, note: `${s.value.provenance.note} Error ${s.value.uncertainty.p50Ft} ft P50 / ${s.value.uncertainty.p90Ft} ft P90 (${s.value.uncertainty.area}).` }) : unknown(s.reason);
+    subseaTopFt = s.value ? known(s.value.subseaFt, { ...s.value.provenance, note: `${s.value.provenance.note} ${uncertaintyNote(f, s.value.uncertainty)}` }) : unknown(s.reason);
   } else subseaTopFt = single?.subsea ? known(Math.round(single.subsea.v), single.subsea.cls === "measured" ? { ...single.provenance, note: `Filed elevation (${single.pick!.elevationFt} ft ${single.pick!.elevationDatum}) minus filed depth.${single.pick!.datumClass === "ground" ? " Ground-level elevation: too deep by the unrecorded rig-floor height." : ""}` } : single.provenance) : single ? unknown("No subsea top: no top filed with an elevation and no surface estimate.") : agg(rows.flatMap(r => (r.subsea ? [r.subsea] : [])), "subsea top");
   const bases = rows.filter(r => r.baseFt !== null && r.pick);
   const baseTvdFt: Maybe<number> = bases.length ? known(Math.round(median(bases.map(r => r.baseFt!))), { class: "measured", sources: [S.completions, S.wellbore], note: `Filed base pick${bases.length > 1 ? `s of ${bases.length} wells (median)` : ""}.` })
@@ -374,8 +374,8 @@ function formationAt(ctx: Context, subject: Subject, f: string, centre: { lat: n
   // Structure (single well).
   let structure: FormationAtSubject["structure"];
   if (single?.residual) {
-    const { r, p90 } = single.residual;
-    structure = known({ residualFt: Math.round(r), position: r > p90 ? "high" : r < -p90 ? "low" : "within_uncertainty", uncertaintyFt: p90 }, { class: "calculated", sources: [pickSource(ctx.store, single.pick!)], note: "Filed subsea minus the robust local surface of the offsets (subject left out), against the surface's P90 cross-validated error." });
+    const { r, p90, note } = single.residual;
+    structure = known({ residualFt: Math.round(r), position: r > p90 ? "high" : r < -p90 ? "low" : "within_uncertainty", uncertaintyFt: p90 }, { class: "calculated", sources: [pickSource(ctx.store, single.pick!)], note: `Filed subsea minus the robust local surface of the offsets (subject left out), against the surface's P90 cross-validated error. ${note}` });
   } else if (single) structure = unknown(single.pick ? "No surface estimate or no measured uncertainty at the well." : "No top filed at the well, so no structural position.");
   else {
     const rs = rows.filter(r => r.residual);
