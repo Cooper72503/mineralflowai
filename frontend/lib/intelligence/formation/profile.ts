@@ -33,7 +33,6 @@ import { COUNTY_DISTRICTS } from "../../trrc/county-districts";
 import type { CompletionStatus, FormationAtSubject, HydrocarbonIndication, Known, Maybe, PenetrationStatus, Provenance, Subject, SubjectFormationProfile } from "../contracts";
 import { coreAnalysesOf, coresOf, CORE_DATASETS } from "./cores";
 import { basePicksOf, bestLocation, observationsOf, reconcileWell, type WellPick, type WellPicks } from "./picks";
-import { createHash } from "node:crypto";
 import { yieldToEventLoop } from "../cooperative";
 import { ControlIndex, NEIGHBOURS, RADIUS_MILES, loadUncertaintyTable, localSurface, subBasinOf, surfaceEstimate, type Control, type LocalFit, type UncertaintyTable } from "./surface";
 
@@ -78,12 +77,12 @@ const envInt = (k: string, d: number) => { const v = Number(process.env[k]); ret
  * Cache sizes per bulk store, read once from the environment:
  *  DISCOVERY_WELL_CACHE     wells' derived data (subjects and offsets), default 4,000 (about 20 KB each with the filings they hold)
  *  DISCOVERY_CONTROL_CACHE  wells' surface-control picks, default 200,000 (about 120 bytes per pick)
- *  DISCOVERY_SURFACE_CACHE  local surface fits, default 100,000 (about 250 bytes each)
+ *  DISCOVERY_SURFACE_CACHE  local surface fits, default 20,000 (about 800 bytes each with the inputs they are checked against)
  * Zero turns a cache off; a smaller cache only costs time.
  */
-export const profileCacheLimits = () => ({ wells: envInt("DISCOVERY_WELL_CACHE", 4_000), controls: envInt("DISCOVERY_CONTROL_CACHE", 200_000), fits: envInt("DISCOVERY_SURFACE_CACHE", 100_000) });
+export const profileCacheLimits = () => ({ wells: envInt("DISCOVERY_WELL_CACHE", 4_000), controls: envInt("DISCOVERY_CONTROL_CACHE", 200_000), fits: envInt("DISCOVERY_SURFACE_CACHE", 20_000) });
 interface ControlPick { formation: string; lat: number; lng: number; z: number; datum: Control["datum"] }
-interface ProfileCache { wells: Lru<string, Promise<WellData>>; controls: Lru<string, ControlPick[]>; fits: Lru<string, { fit: LocalFit | null }>; hits: Record<"wells" | "controls" | "fits", [number, number]> }
+interface ProfileCache { wells: Lru<string, Promise<WellData>>; controls: Lru<string, ControlPick[]>; fits: Lru<number, RememberedFit>; hits: Record<"wells" | "controls" | "fits", [number, number]> }
 // Held per store object and dropped with it; `live` only lets clearProfileCaches reach every store's caches.
 const caches = new WeakMap<BulkStore, ProfileCache>();
 const live = new Set<WeakRef<ProfileCache>>();
@@ -127,22 +126,36 @@ async function controlPicks(store: BulkStore, api10: string): Promise<ControlPic
   if (c.controls.max) c.controls.set(api10, out);
   return out;
 }
+/** A fit and the exact inputs it was computed from: the point, then each neighbour's lat, lng and subsea, and API. */
+interface RememberedFit { fit: LocalFit | null; x: Float64Array; apis: string[] }
+const scratch = new Float64Array(2 + 3 * NEIGHBOURS), words = new Uint32Array(scratch.buffer);
 /**
  * estimateAt (surface.ts) with the fit remembered by its exact inputs: the point and its neighbours in order, each
- * with its location and subsea value. The fit is a pure function of those, so a remembered fit is the same fit.
+ * with its location, subsea value and API. The fit is a pure function of those, so a remembered fit is the same fit.
+ * The inputs are hashed from their bits and compared in full on a hit, so a hash collision recomputes the fit.
  */
 function memoEstimate(c: ProfileCache) {
   return (index: ControlIndex, lat: number, lng: number, skip?: (x: Control) => boolean): LocalFit | null => {
     const ns = index.near(lat, lng, NEIGHBOURS, RADIUS_MILES, skip);
-    if (!c.fits.max) return localSurface(ns);
-    const h = createHash("sha1").update(`${lat},${lng}`);
-    for (const n of ns) h.update(`|${n.c.api10},${n.c.lat},${n.c.lng},${n.c.z}`);
-    const key = h.digest("base64");
+    if (!c.fits.max || ns.length > NEIGHBOURS) return localSurface(ns);
+    const len = 2 + 3 * ns.length;
+    scratch[0] = lat; scratch[1] = lng;
+    for (let i = 0; i < ns.length; i++) { const k = 2 + 3 * i; scratch[k] = ns[i].c.lat; scratch[k + 1] = ns[i].c.lng; scratch[k + 2] = ns[i].c.z; }
+    // Two 32-bit lanes of a multiplicative hash over the inputs' bits, folded into one safe integer key.
+    let h1 = 0x811c9dc5 ^ len, h2 = 0x9747b28c;
+    for (let i = 0; i < 2 * len; i++) { const w = words[i]; h1 = Math.imul(h1 ^ w, 0x01000193); h2 = Math.imul(h2 ^ w, 0x5bd1e995); h2 ^= h2 >>> 15; }
+    const key = (h1 >>> 0) * 0x200000 + ((h2 >>> 0) & 0x1fffff);
     const hit = c.fits.get(key);
-    if (hit) { c.hits.fits[0]++; return hit.fit; }
+    if (hit && hit.x.length === len && hit.apis.length === ns.length) {
+      let same = true;
+      const hw = new Uint32Array(hit.x.buffer, hit.x.byteOffset, 2 * len);
+      for (let i = 0; same && i < 2 * len; i++) same = hw[i] === words[i];
+      for (let i = 0; same && i < ns.length; i++) same = hit.apis[i] === ns[i].c.api10;
+      if (same) { c.hits.fits[0]++; return hit.fit; }
+    }
     c.hits.fits[1]++;
     const fit = localSurface(ns);
-    c.fits.set(key, { fit });
+    c.fits.set(key, { fit, x: scratch.slice(0, len), apis: ns.map(n => n.c.api10) });
     return fit;
   };
 }
@@ -224,7 +237,9 @@ function completionOf(w: WellData, f: string): { status: CompletionStatus; inter
 interface Context { store: BulkStore; table: UncertaintyTable | null; subjects: WellData[]; offsets: WellData[]; controls: Map<string, Control[]>; indexes: Map<string, ControlIndex>; subjectApis: Set<string>; basins: { name: string; rings: [number, number][][] }[]; gaps: string[];
   offsetRadiusMiles: number; fieldNames: Map<string, string>; production: Map<string, FieldProductionSummary | null>;
   /** estimateAt, remembering fits across profiles (memoEstimate). */
-  estimate: (index: ControlIndex, lat: number, lng: number, skip?: (c: Control) => boolean) => LocalFit | null }
+  estimate: (index: ControlIndex, lat: number, lng: number, skip?: (c: Control) => boolean) => LocalFit | null;
+  /** subBasinOf by point, once per point in this profile (by latitude, then longitude). */
+  basinAt: Map<number, Map<number, string | null>> }
 
 const SRC = (store: BulkStore) => ({
   completions: { dataset: "TRRC W-2/G-1 completion packets (bulk daily files)", ref: store.manifest.datasets.completions?.coverage ?? "", asOf: store.manifest.datasets.completions?.asOf ?? null },
@@ -319,7 +334,7 @@ export async function profileSubject(store: BulkStore, subject: Subject, opts: P
     for (const c of w.wellbore?.completions ?? []) if (c.fieldNo && !fieldNames.has(c.fieldNo)) { const ix = await store.fieldIndex(c.fieldNo); if (ix) fieldNames.set(c.fieldNo, ix.name); }
   }
   for (const no of [...fieldNames.keys()].sort()) production.set(no, await store.fieldProduction({ number: no }));
-  const ctx: Context = { store, table: table ?? null, subjects, offsets, controls, indexes: new Map(), subjectApis, basins, gaps, offsetRadiusMiles: subject.kind === "location" ? subject.radiusMiles + offsetR : offsetR, fieldNames, production, estimate: memoEstimate(cache) };
+  const ctx: Context = { store, table: table ?? null, subjects, offsets, controls, indexes: new Map(), subjectApis, basins, gaps, offsetRadiusMiles: subject.kind === "location" ? subject.radiusMiles + offsetR : offsetR, fieldNames, production, estimate: memoEstimate(cache), basinAt: new Map() };
   let names = new Set<string>([...subjects, ...offsets].flatMap(w => w.picks.picks.map(p => p.formation)));
   if (opts.formations?.length) names = new Set(opts.formations.map(f => normaliseFormation(f).canonical ?? f));
   const formations: FormationAtSubject[] = [];
@@ -348,7 +363,11 @@ function indexOf(ctx: Context, f: string): ControlIndex | null {
 function surfaceAt(ctx: Context, f: string, lat: number, lng: number, county: string | null) {
   const ix = indexOf(ctx, f);
   if (!ix) return unknown(`No ${f} control top within ${RADIUS_MILES} mi.`);
-  return surfaceEstimate(f, lat, lng, ix, { county, basin: subBasinOf(ctx.basins, lat, lng), table: ctx.table, skip: c => ctx.subjectApis.has(c.api10), datasets: [SRC(ctx.store).completions, SRC(ctx.store).wellbore], estimate: ctx.estimate });
+  let byLng = ctx.basinAt.get(lat);
+  if (!byLng) ctx.basinAt.set(lat, (byLng = new Map()));
+  let basin = byLng.get(lng);
+  if (basin === undefined) byLng.set(lng, (basin = subBasinOf(ctx.basins, lat, lng)));
+  return surfaceEstimate(f, lat, lng, ix, { county, basin, table: ctx.table, skip: c => ctx.subjectApis.has(c.api10), datasets: [SRC(ctx.store).completions, SRC(ctx.store).wellbore], estimate: ctx.estimate });
 }
 
 interface PerWell {

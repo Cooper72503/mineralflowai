@@ -246,14 +246,24 @@ export async function runStage0(spec: CampaignSpec, o: Stage0Options): Promise<S
     }
   }
 
+  /** The producer grids of a formation key's related units, in the producers' order (fixed once they are read). */
+  const related = new Map<string, Map<string | null, Grid<Producer>[]>>();
+  const relatedGrids = (key: FormationKey) => {
+    let byCanonical = related.get(key.key);
+    if (!byCanonical) related.set(key.key, (byCanonical = new Map()));
+    let gs = byCanonical.get(key.canonical);
+    if (!gs) {
+      gs = [];
+      for (const [k, g] of producers) { const ref = { key: k, canonical: isCanonical(k) ? k : null }; if (within(ref, key) || within(key, ref)) gs.push(g); }
+      byCanonical.set(key.canonical, gs);
+    }
+    return gs;
+  };
   /** Hydrocarbon evidence in a formation within R of a point, excluding one well. */
   const evidenceNear = (key: FormationKey, at: Pt, exclude: string | null) => {
     const found: { p: Producer; d: number }[] = [];
     // Completions in the formation or in a unit inside it (a member, a bench), or in the unit it lies inside.
-    for (const [k, g] of producers) {
-      const ref = { key: k, canonical: isCanonical(k) ? k : null };
-      if (within(ref, key) || within(key, ref)) for (const x of g.near(at, R)) if (x.p.api10 !== exclude) found.push(x);
-    }
+    for (const g of relatedGrids(key)) for (const x of g.near(at, R)) if (x.p.api10 !== exclude) found.push(x);
     found.sort((a, b) => a.d - b.d);
     const wells = new Map<string, { p: Producer; d: number }>();
     for (const x of found) if (!wells.has(x.p.api10) || (x.p.test && !wells.get(x.p.api10)!.p.test)) wells.set(x.p.api10, x);

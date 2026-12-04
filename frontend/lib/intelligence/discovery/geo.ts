@@ -29,18 +29,25 @@ export const boxesTouch = (a: [number, number, number, number], b: [number, numb
 
 /** Points bucketed in cells of about `cellMiles`, for radius searches. */
 export class Grid<T extends Pt> {
-  private cells = new Map<string, T[]>();
+  // Cells by row, then column (number keys: no key strings built per lookup).
+  private cells = new Map<number, Map<number, T[]>>();
   constructor(readonly cellMiles = 1) {}
-  private key(lat: number, lng: number) { const d = this.cellMiles / 69; return `${Math.floor(lat / d)}:${Math.floor(lng / d)}`; }
-  add(p: T) { const k = this.key(p.lat, p.lng); const c = this.cells.get(k); if (c) c.push(p); else this.cells.set(k, [p]); }
+  add(p: T) {
+    const d = this.cellMiles / 69, i = Math.floor(p.lat / d), j = Math.floor(p.lng / d);
+    let row = this.cells.get(i); if (!row) this.cells.set(i, (row = new Map()));
+    const c = row.get(j); if (c) c.push(p); else row.set(j, [p]);
+  }
   /** Every point within `miles` of `at`, with its distance, nearest first. */
   near(at: Pt, miles: number): { p: T; d: number }[] {
     const d = this.cellMiles / 69, cos = Math.max(0.2, Math.cos((at.lat * Math.PI) / 180));
     const rLat = Math.ceil(miles / this.cellMiles) + 1, rLng = Math.ceil(miles / (this.cellMiles * cos)) + 1;
     const i0 = Math.floor(at.lat / d), j0 = Math.floor(at.lng / d), out: { p: T; d: number }[] = [];
-    for (let i = i0 - rLat; i <= i0 + rLat; i++) for (let j = j0 - rLng; j <= j0 + rLng; j++) for (const p of this.cells.get(`${i}:${j}`) ?? []) {
-      const dist = milesBetween(at, p);
-      if (dist <= miles) out.push({ p, d: dist });
+    for (let i = i0 - rLat; i <= i0 + rLat; i++) {
+      const row = this.cells.get(i);
+      if (row) for (let j = j0 - rLng; j <= j0 + rLng; j++) for (const p of row.get(j) ?? []) {
+        const dist = milesBetween(at, p);
+        if (dist <= miles) out.push({ p, d: dist });
+      }
     }
     return out.sort((a, b) => a.d - b.d);
   }
