@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FORMATIONS, compareStratigraphic, formationUnit, isWithin, normaliseFormation } from "../formations";
+import { FORMATIONS, compareStratigraphic, formationUnit, isWithin, normaliseFormation, unitWithLithology } from "../formations";
 import { matchFiledName } from "../regional/sources";
 
 const same = (s: string, canonical: string) => { const m = normaliseFormation(s); expect([m.canonical, m.match === "exact" || m.match === "alias"], s).toEqual([canonical, true]); };
@@ -93,6 +93,50 @@ describe("formation dictionary", () => {
     expect(normaliseFormation("LOWER EAGLE FORD")).toMatchObject({ canonical: "Eagle Ford", match: "interpretive", subunit: "LOWER" });
     // "NAME (RESERVOIR)": a local name of another system defers to the parenthesis.
     expect(n("TAYLOR (STRAWN)")).toEqual(["Strawn", "interpretive"]);
+  });
+
+  it("holds the Eastern Shelf units operators file, in published order, each citing its source", () => {
+    // Order (BEG Geologic Atlas, Abilene sheet; Brown 1969; Wright): Coleman Junction, Noodle Creek (Camp Colorado,
+    // basal Moran), Saddle Creek (basal Pueblo, on the Harpersville), Flippen (upper Harpersville), Cisco, Gunsight.
+    const col = ["Coleman Junction", "Noodle Creek", "Saddle Creek", "Cisco", "Flippen", "Gunsight", "Canyon"];
+    for (let i = 1; i < col.length; i++) expect(compareStratigraphic(col[i - 1], col[i]), `${col[i - 1]} above ${col[i]}`).toBeLessThan(0);
+    expect(isWithin("Noodle Creek", "Wolfcamp") && isWithin("Saddle Creek", "Wolfcamp") && isWithin("Flippen", "Cisco")).toBe(true);
+    expect(isWithin("Flippen", "Wolfcamp") || isWithin("Saddle Creek", "Cisco")).toBe(false);
+    for (const c of ["Noodle Creek", "Saddle Creek", "Flippen"]) {
+      const f = formationUnit(c)!;
+      expect(f.setting).toBe("Eastern Shelf");
+      expect(f.note, c).toMatch(/Usage: .*(Geologic atlas of Texas|Bureau of Economic Geology)/);
+    }
+    expect(formationUnit("Flippen")!.note).toMatch(/Virgilian \(Wright\), Wolfcampian \(Henningsen 1985\)/);
+    expect(formationUnit("Saddle Creek")!.note).toMatch(/Geolex entry gives Late Pennsylvanian \(Virgilian\)/);
+    // Spellings as filed (TRRC packets and Full Wellbore).
+    same("NOODLE CREEK - DISPOSAL", "Noodle Creek");
+    same("NOODLE CRK", "Noodle Creek");
+    same("NODDLE CREEK", "Noodle Creek");
+    same("CAMP COLORADO", "Noodle Creek");
+    same("SADDLECREEK", "Saddle Creek");
+    same("SADDLE CRK", "Saddle Creek");
+    same("SADDLE CREEK LS", "Saddle Creek");
+    same("FLIPPEN LIME", "Flippen");
+    same("FLIPPIN", "Flippen");
+    same("GUNSITE", "Gunsight");
+    same("GUNSITE LIME", "Gunsight");
+    same("GUN SITE", "Gunsight");
+    // A sand in a limestone unit is a part of it, not its top; Swastika has no published position and stays unlisted.
+    expect(n("FLIPPEN SAND")).toEqual(["Flippen", "interpretive"]);
+    expect(n("NOODLE CREEK SAND")).toEqual(["Noodle Creek", "interpretive"]);
+    expect(n("SWASTIKA")).toEqual([null, null]);
+  });
+
+  it("reads a unit's name followed only by rock words, spelled out or abbreviated", () => {
+    expect(unitWithLithology("CANYON SD.")).toBe("Canyon");
+    expect(unitWithLithology("CANYON SD")).toBe("Canyon");
+    expect(unitWithLithology("PALO PINTO LM.")).toBe("Palo Pinto");
+    expect(unitWithLithology("CISCO SS")).toBe("Cisco");
+    expect(unitWithLithology("SADDLE CREEK LS.")).toBe("Saddle Creek");
+    expect(unitWithLithology("STRAWN SH")).toBe("Strawn");
+    // Parts, benches, depths, base picks and other units' names stay unresolved.
+    for (const x of ["CANYON SD., LO.", "LOWER CANYON SD", "CANYON REEF B", "CANYON SD 5200", "BASE CANYON SD", "COTTON VALLEY LM", "COTTON VALLEY LS", "SD", "CANYON"]) expect(unitWithLithology(x), x).toBeNull();
   });
 
   it("regional catalog matching still works and gains the dictionary's aliases", () => {

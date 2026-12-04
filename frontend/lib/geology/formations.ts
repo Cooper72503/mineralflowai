@@ -136,7 +136,8 @@ const PERMIAN_BASIN: FormationUnit[] = [
   // ── Pennsylvanian ──
   u("Pennsylvanian", 420, "system", "Pennsylvanian", null, PB, ["PENNSYLVANIAN", "PENN", "PENNSYLVANIAN SYSTEM"], { interpretive: ["PENN REEF", "PENNSYLVANIAN REEF", "PENN LIME", "PENN SHALE", "PENNSYLVANIAN SAND", "PENN DETRITAL"] }),
   u("Cisco", 421, "formation", "Pennsylvanian", "Pennsylvanian", PB, ["CISCO", "CISCO LIME", "CISCO SAND", "CISCO SANDS", "CISCO REEF", "VIRGIL", "VIRGILIAN"]),
-  u("Gunsight", 421.5, "member", "Pennsylvanian", "Cisco", "Eastern Shelf", ["GUNSIGHT", "GUNSIGHT LIME", "GUNSIGHT SAND"]),
+  u("Gunsight", 421.5, "member", "Pennsylvanian", "Cisco", "Eastern Shelf", ["GUNSIGHT", "GUNSIGHT LIME", "GUNSIGHT SAND", "GUNSITE", "GUNSITE LIME", "GUNSITE SAND"],
+    { note: "'GUNSITE' is a frequent filed spelling: 581 wells file 'GUNSITE', 508 'GUNSITE LIME' and 357 'GUNSITE SAND' (W-2/G-1 packets and Full Wellbore, TRRC bulk store of 2026-12-01)." }),
   u("Canyon", 425, "formation", "Pennsylvanian", "Pennsylvanian", PB, ["CANYON", "CANYON LIME", "CANYON SAND", "CANYON REEF", "MISSOURIAN"]),
   u("Palo Pinto", 426, "member", "Pennsylvanian", "Canyon", "Eastern Shelf", ["PALO PINTO", "PALO PINTO LIME", "PALO PINTO REEF"]),
   u("Strawn", 430, "formation", "Pennsylvanian", "Pennsylvanian", PB, ["STRAWN", "STRAWN LIME", "STRAWN SAND", "STRAWN SHALE"], { interpretive: ["DES MOINES", "DESMOINESIAN"] }),
@@ -179,6 +180,32 @@ const HIGLEY = "Higley, D.K., and Gaswirth, S.B., 2014, Overview (chapter 2), fi
 const FS15 = "U.S. Geological Survey Fact Sheet 2015-3078, Assessment of undiscovered shale gas and shale oil resources in the Mississippian Barnett Shale, Bend Arch–Fort Worth Basin Province";
 const GC = "Gulf Coastal Plain", SGC = "Gulf Coastal Plain, south (Rio Grande embayment)", EGC = "Gulf Coastal Plain, east (East Texas Basin, Sabine uplift)", FW = "Bend Arch–Fort Worth Basin", AN = "Anadarko Basin and Texas Panhandle";
 const per = (src: string, detail = "") => `${detail}${detail ? " " : ""}Usage: ${src}.`;
+
+// ── Eastern Shelf of the Midland Basin: Virgilian–Wolfcampian limestones filed in Fisher and nearby counties ──
+// Filed names (wells, TRRC bulk store of 2026-12-01: W-2/G-1 packets 2020-08-31 → 2026-11-29 and Full Wellbore):
+// SADDLE CREEK 1,328; NOODLE CREEK 947; FLIPPEN 903; FLIPPEN LIME 322; NOODLE CREEK LIME 115; CAMP COLORADO 80;
+// SADDLE CRK 38; FLIPPIN 32; NOODLE CRK 22; NODDLE CREEK 9. Filings that name two of them put them in the published
+// order: Noodle Creek above Saddle Creek in 279 of 281, Saddle Creek above Flippen in 257 of 267.
+// Not listed: SWASTIKA (535 wells). The only readable published source, USGS Bulletin 1056-B (Wilson, Keroher and
+// Hansen, 1959, index of geologic names), lists "Swastika sand" as a Pennsylvanian subsurface name without a position.
+// Filings put it below the Gunsight and above the Canyon. An interpretive entry would fold it into the Cisco wherever
+// any match level is accepted (discovery's formation key), so it stays an as-filed name until a source places it.
+const ABILENE = "Barnes, V.E. (project director), 1972, Geologic atlas of Texas, Abilene sheet: Bureau of Economic Geology, The University of Texas at Austin, scale 1:250,000, as summarised in USGS Geolex (National Geologic Map Database)";
+const BROWNWOOD = "Barnes, V.E. (project director), 1976, Geologic atlas of Texas, Brownwood sheet: Bureau of Economic Geology, scale 1:250,000, as summarised in USGS Geolex";
+const BROWN69 = "Brown, L.F., Jr., 1969, Virgil and lower Wolfcamp repetitive environments and the depositional model, North-Central Texas: Bureau of Economic Geology Geological Circular 69-3, fig. 5, after Shankle, 1960, The \"Flippen\" sandstone of parts of Taylor and Callahan counties, Texas, in Geological contributions: Abilene Geological Society, p. 168–201";
+const WRIGHT = "Wright, W., Depositional history of the Missourian and Virgilian succession (Upper Pennsylvanian) in the Permian Basin: Bureau of Economic Geology, The University of Texas at Austin, Permian Basin synthesis (undated; file of 2008)";
+const HENNINGSEN85 = "Henningsen, G.R., 1985, Deposition and diagenesis of Flippen Limestone (Wolfcampian), Fisher and Jones Counties, Texas: AAPG Bulletin, v. 69, no. 2 (abstract)";
+const ATTEIGA86 = "Atteiga, A., and Alonzo, D.J., 1986, Deposition, diagenesis, and porosity relationships within Noodle Creek limestone (Wolfcampian), Rough Draw field, Fisher County, Texas: AAPG Bulletin, v. 70, no. 3 (abstract)";
+const ES = "Eastern Shelf";
+
+const EASTERN_SHELF: FormationUnit[] = [
+  u("Noodle Creek", 410.07, "member", "Permian", "Wolfcamp", ES, ["NOODLE CREEK", "NOODLE CREEK LIME", "NOODLE CREEK LIMESTONE", "NOODLE CREEK LS", "NOODLE CREEK LM", "NOODLE CRK", "NODDLE CREEK", "CAMP COLORADO", "CAMP COLORADO LIME", "CAMP COLORADO LS", "CAMP COLO LIME"],
+    { note: per(`${ABILENE}; ${ATTEIGA86}`, "Subsurface name of the Camp Colorado Limestone, the basal limestone of the Moran Formation (Cisco Group), Early Permian (Wolfcampian): above the Pueblo Formation, below the Ibex ('Dothan') limestone. The outcrop name is matched as an alias.") }),
+  u("Saddle Creek", 410.09, "member", "Permian", "Wolfcamp", ES, ["SADDLE CREEK", "SADDLE CRK", "SADDLE CREEK LIME", "SADDLE CREEK LIMESTONE", "SADDLE CREEK LS", "SADDLE CREEK LM"],
+    { note: per(`${ABILENE}; ${BROWNWOOD}`, "Saddle Creek Limestone at the base of the Pueblo Formation (Cisco Group), on the Harpersville Formation; Early Permian (Wolfcampian) on both atlas sheets, whose age is followed here. The USGS's own Geolex entry gives Late Pennsylvanian (Virgilian).") }),
+  u("Flippen", 421.05, "member", "Pennsylvanian", "Cisco", ES, ["FLIPPEN", "FLIPPIN", "FLIPPEN LIME", "FLIPPEN LIMESTONE", "FLIPPEN LS", "FLIPPEN LM", "FLIPPIN LIME"],
+    { note: per(`${WRIGHT}; ${BROWN69}; ${ABILENE}; ${HENNINGSEN85}`, "Flippen Limestone: the youngest Virgilian carbonate shelf margin of the Eastern Shelf, Cisco Group (Wright). The Flippen sandstone delta of Taylor and Callahan counties is upper Harpersville Formation, below the Saddle Creek Limestone (Brown 1969 after Shankle 1960; the atlas puts the Saddle Creek on the Harpersville). Its age differs between sources: Virgilian (Wright), Wolfcampian (Henningsen 1985); the atlas gives the Harpersville Formation as Virgilian to Wolfcampian. Placed in the Cisco (Virgilian) after Wright. 'FLIPPEN SAND' is matched as a part of the unit, not its top: in the three filings that name both, the sand top is above the lime top.") }),
+];
 
 const OTHER_SETTINGS: FormationUnit[] = [
   // ── Tertiary, Gulf Coastal Plain (Baker 1995, fig. 10: youngest to oldest) ──
@@ -278,7 +305,7 @@ const ZONES: { unit: string; names: string[]; basis: string }[] = [
 ];
 for (const z of ZONES) { const p = PERMIAN_BASIN.find(f => f.canonical === z.unit)!; p.interpretive = [...(p.interpretive ?? []), ...z.names]; p.note = [p.note, `Zone names ${z.names.join(", ")}: ${z.basis}`].filter(Boolean).join(" "); }
 
-export const FORMATIONS: FormationUnit[] = [...PERMIAN_BASIN, ...OTHER_SETTINGS];
+export const FORMATIONS: FormationUnit[] = [...PERMIAN_BASIN, ...EASTERN_SHELF, ...OTHER_SETTINGS];
 
 // Sub-units of the Bone Spring and Spraberry that are themselves named members get their parent's unit order;
 // everything else is looked up through the tables below.
@@ -489,6 +516,25 @@ export function normaliseFormation(filed: string): FormationMatch {
   const whole = resolve(s);
   if (whole) return done(whole);
   return combined(/-/) ?? none(s, remark, boundary);
+}
+
+/** Rock words, spelled out or abbreviated, that a field or filing puts after a unit's name; each with its spelled-out form. */
+const ROCK: Record<string, string> = { SAND: "SAND", SANDS: "SANDS", SANDSTONE: "SANDSTONE", SD: "SAND", SDS: "SANDS", SS: "SANDSTONE", LIME: "LIME", LIMESTONE: "LIMESTONE", LM: "LIME", LS: "LIME",
+  SHALE: "SHALE", SH: "SHALE", DOLOMITE: "DOLOMITE", DOLO: "DOLOMITE", DOL: "DOLOMITE" };
+/**
+ * The unit a name denotes when it is a unit's own name (exact or alias) followed only by rock words, spelled out or
+ * abbreviated: "CANYON SD." → Canyon, "PALO PINTO LM." → Palo Pinto, "CISCO SS" → Cisco. Anything else qualifying the
+ * name keeps it unresolved (null): a part ("CANYON SD., LO."), a bench or zone letter ("CANYON REEF B"), a depth, a
+ * combination, a base pick. Names that denote a different unit with a rock word ("COTTON VALLEY LM") are not stripped.
+ */
+export function unitWithLithology(name: string): string | null {
+  const words = (name ?? "").toUpperCase().replace(/[.,;]/g, " ").split(/\s+/).filter(Boolean);
+  let n = words.length;
+  while (n > 1 && ROCK[words[n - 1]]) n--;
+  if (n === words.length) return null;
+  if (OTHER_UNITS.has(key(words.map(w => ROCK[w] ?? w).join(" "))) || OTHER_UNITS.has(key(words.join(" ")))) return null;
+  const m = normaliseFormation(words.slice(0, n).join(" "));
+  return m.canonical && m.boundary === "top" && m.match !== "interpretive" && !m.remark ? m.canonical : null;
 }
 
 /** Stratigraphic comparison of two canonical units (negative when `a` is shallower). Unknown units sort last. */

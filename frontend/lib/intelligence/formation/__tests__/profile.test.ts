@@ -161,4 +161,17 @@ describe("fieldFormation", () => {
     expect(fieldFormation("WOLFBONE")).toBeNull();
     expect(fieldFormation(null)).toBeNull();
   });
+
+  it("reads abbreviated rock words after the unit's name, and keeps parts and zones out", () => {
+    // Fisher County's own Canyon-sand fields (TRRC field names).
+    for (const f of ["KEELER-WIMBERLY (CANYON SD.)", "WEST LAKE (CANYON SD.)", "CLAYTONVILLE (CANYON SD. 5200)", "CELOTEX (CANYON SD)", "ELSIE MAE (CANYON SD.)", "PICNIC (CANYON SD.)", "ROYSTON, S. (CANYON SD)", "RAVEN CREEK (CANYON SAND)"])
+      expect(fieldFormation(f), f).toBe("Canyon");
+    expect(fieldFormation("ROUND TOP (PALO PINTO REEF)")).toBe("Palo Pinto");
+    expect(fieldFormation("ANY (NOODLE CREEK)")).toBe("Noodle Creek");
+    expect(fieldFormation("ANY (FLIPPEN LIME)")).toBe("Flippen");
+    expect(fieldFormation("ANY (GUNSITE)")).toBe("Gunsight");
+    // Interpretive: a part of the unit, a bench or zone letter, a unit this dictionary does not hold.
+    for (const f of ["SANDY HILL, W. (CANYON SD., LO.)", "PAUL HUNTER (CANYON REEF B)", "PAUL HUNTER (UPPER CANYON SAND)", "ROUND TOP (UPPER CANYON)", "PARDUE (SWASTIKA)", "ANY (COTTON VALLEY LM)"])
+      expect(fieldFormation(f), f).toBeNull();
+  });
 });
