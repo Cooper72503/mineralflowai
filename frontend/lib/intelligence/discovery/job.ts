@@ -39,7 +39,7 @@ export function supabaseCampaignDb(db: SupabaseClient, job: CampaignJob): Campai
       }
     },
     async candidates() {
-      const { data, error } = await db.from("discovery_candidates").select("id,candidate_key,rank,classification,rock_tier,cost_tier,economics_status,subject_json,candidate_json,investigation_id,deep_status")
+      const { data, error } = await db.from("discovery_candidates").select("id,candidate_key,rank,opportunity_type,formation,classification,rock_tier,cost_tier,economics_status,subject_json,candidate_json,investigation_id,deep_status")
         .eq("campaign_id", job.id).order("rank");
       if (error) throw Error(`Candidates not read: ${error.message}`);
       return (data ?? []) as CandidateRow[];

@@ -31,7 +31,7 @@ export interface CampaignRow {
 }
 export type DeepStatus = "none" | "queued" | "running" | "complete" | "failed";
 export interface CandidateRow {
-  id: string; candidate_key: string; rank: number; classification: string; rock_tier: string; cost_tier: string; economics_status: string;
+  id: string; candidate_key: string; rank: number; opportunity_type: string; formation: string | null; classification: string; rock_tier: string; cost_tier: string; economics_status: string;
   subject_json: unknown; candidate_json: ScreenedCandidate; investigation_id: string | null; deep_status: DeepStatus;
 }
 export interface InvestigationRow { id: string; status: "queued" | "running" | "complete" | "failed"; outcome: string | null; cost_usd: number | string; result_json: Record<string, unknown> | null; error_summary: string | null; title?: string }
@@ -157,9 +157,9 @@ function stage0Summary(s0: Stage0Result) {
 }
 
 /** A stored candidate row (the profile is not stored; it is rebuilt from the bulk store when needed). */
-function row(x: ScreenedCandidate): Omit<CandidateRow, "id" | "investigation_id" | "deep_status"> {
+export function row(x: ScreenedCandidate): Omit<CandidateRow, "id" | "investigation_id" | "deep_status"> {
   const stored = { ...x, profile: null };
-  return { candidate_key: x.id, rank: x.rank, classification: x.classification, rock_tier: x.assessment!.rock.tier, cost_tier: x.assessment!.cost.tier, economics_status: x.assessment!.economics.status, subject_json: x.subject, candidate_json: stored };
+  return { candidate_key: x.id, rank: x.rank, opportunity_type: x.opportunityType, formation: x.formation ?? null, classification: x.classification, rock_tier: x.assessment!.rock.tier, cost_tier: x.assessment!.cost.tier, economics_status: x.assessment!.economics.status, subject_json: x.subject, candidate_json: stored };
 }
 
 export function subjectText(c: Pick<ScreenedCandidate, "subject" | "formation">): string {
