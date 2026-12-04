@@ -63,14 +63,29 @@ interface Perf { fromFt: number; toFt: number; on: string | null; tvd: boolean; 
 
 // ── shared caches (exact: each value is a pure function of the store's files and its key) ──
 
-/** Bounded map, least recently used out first. */
+/**
+ * Bounded map of two generations: entries are written to the young one, a hit in the old one moves there, and when
+ * the young one reaches half the bound the old one is dropped whole. Recently used entries stay; between max/2 and
+ * max are held. (A Map trimmed from the front one entry at a time slows down as deleted slots pile up ahead of the
+ * oldest live entry: in dense areas that cost more than the fits it saved.)
+ */
 class Lru<K, V> {
-  private m = new Map<K, V>();
+  private young = new Map<K, V>();
+  private old = new Map<K, V>();
   constructor(public max: number) {}
-  get(k: K): V | undefined { const v = this.m.get(k); if (v !== undefined) { this.m.delete(k); this.m.set(k, v); } return v; }
-  set(k: K, v: V) { this.m.delete(k); this.m.set(k, v); while (this.m.size > this.max) this.m.delete(this.m.keys().next().value!); }
-  get size() { return this.m.size; }
-  clear() { this.m.clear(); }
+  get(k: K): V | undefined {
+    const v = this.young.get(k);
+    if (v !== undefined) return v;
+    const o = this.old.get(k);
+    if (o !== undefined) { this.old.delete(k); this.set(k, o); }
+    return o;
+  }
+  set(k: K, v: V) {
+    if (this.young.size >= Math.max(1, this.max >> 1)) { this.old = this.young; this.young = new Map(); }
+    this.old.delete(k); this.young.set(k, v);
+  }
+  get size() { return this.young.size + this.old.size; }
+  clear() { this.young.clear(); this.old.clear(); }
 }
 const envInt = (k: string, d: number) => { const v = Number(process.env[k]); return Number.isFinite(v) && v >= 0 ? Math.floor(v) : d; };
 /**
