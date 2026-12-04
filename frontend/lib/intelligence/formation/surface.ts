@@ -215,9 +215,11 @@ export function lookupUncertainty(table: UncertaintyTable, formation: string, at
 }
 
 /** A SurfaceEstimate for a formation at a point, or null with the reason. */
-export function surfaceEstimate(formation: string, lat: number, lng: number, index: ControlIndex, o: { county: string | null; basin: string | null; table: UncertaintyTable | null; skip?: (c: Control) => boolean; datasets: Provenance["sources"] }):
+export function surfaceEstimate(formation: string, lat: number, lng: number, index: ControlIndex, o: { county: string | null; basin: string | null; table: UncertaintyTable | null; skip?: (c: Control) => boolean; datasets: Provenance["sources"];
+  /** estimateAt or an equivalent (profile.ts passes one that remembers fits by their exact inputs). */
+  estimate?: typeof estimateAt }):
   { value: SurfaceEstimate; fit: LocalFit } | { value: null; reason: string } {
-  const fit = estimateAt(index, lat, lng, o.skip);
+  const fit = (o.estimate ?? estimateAt)(index, lat, lng, o.skip);
   if (!fit) return { value: null, reason: `No ${formation} control top within ${RADIUS_MILES} mi.` };
   const unc = o.table ? lookupUncertainty(o.table, formation, { county: o.county, basin: o.basin, nearestMiles: fit.nearestMiles }) : null;
   if (!unc) return { value: null, reason: o.table ? `${formation} has fewer than ${o.table.minN} cross-validated picks in this county, sub-basin and statewide, so its surface error is unmeasured.` : "The surface-uncertainty table is not available." };
