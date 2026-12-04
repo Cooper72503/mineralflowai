@@ -15,7 +15,29 @@
  */
 import { PDFDocument, PDFName, PDFDict, PDFRawStream, PDFArray, PDFNumber, PDFRef } from "pdf-lib";
 
-export interface GrayImage { width: number; height: number; data: Uint8Array }
+export interface GrayImage {
+  width: number; height: number; data: Uint8Array;
+  /**
+   * Colour scans only (an RGB or palette TIFF decoded with `colour`): the hue of each pixel, aligned with `data` — 0
+   * for a pixel without colour (black, gray, white: chroma below CHROMA_MIN), else 1 + its hue in 2° steps (1–180).
+   */
+  hue?: Uint8Array;
+}
+
+/** A pixel has colour when max(R,G,B) − min(R,G,B) is at least this (0–255). */
+export const CHROMA_MIN = 64;
+
+/** Hue code of an RGB pixel: 0 without colour, else 1 + round(hue° / 2) mod 180. */
+export function hueCode(r: number, g: number, b: number): number {
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), c = mx - mn;
+  if (c < CHROMA_MIN) return 0;
+  let h = mx === r ? ((g - b) / c) % 6 : mx === g ? (b - r) / c + 2 : (r - g) / c + 4;
+  h *= 60; if (h < 0) h += 360;
+  return 1 + (Math.round(h / 2) % 180);
+}
+
+/** Hue in degrees of a non-zero hue code. */
+export const hueDeg = (code: number) => (code - 1) * 2;
 
 /** A page's scan image, as stored in the PDF. */
 export interface PageImage { page: number; pages: number; filter: string; width: number; height: number; dpiX: number | null; dpiY: number | null; bytes: Uint8Array }

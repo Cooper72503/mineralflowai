@@ -11,6 +11,7 @@
  */
 import type { GrayImage } from "../raster-log-image";
 import type { DepthLabel, OcrEngine, QcCheck, ScaleInput, TrackInfo } from "../raster-log";
+import type { SeparationSpec } from "../raster-separate";
 
 /** One image shown to the model. `id` is how the prompt and the proposal name it. */
 export interface VisionImage { id: string; description: string; png: Buffer; width: number; height: number }
@@ -39,8 +40,11 @@ export interface LogVisionModel {
 
 /** What the digitizer knows when it asks for visual metadata: the working image, the chosen section and its deterministic layout. */
 export interface HybridContext {
+  /** The working image (straightened); a colour scan carries its hue plane. */
   img: GrayImage;
   dpi: number;
+  /** The digitizer's ink threshold for this image. */
+  threshold: number;
   section: { index: number; y0: number; y1: number };
   /** Centres (x, px) of every vertical ruling the digitizer detected in the section. */
   rulings: number[];
@@ -90,7 +94,9 @@ export interface HybridRecord {
 export type HybridOutcome =
   | { kind: "unavailable"; reason: string }
   | { kind: "refused"; checks: QcCheck[]; record: HybridRecord }
-  | { kind: "verified"; track: number; span: number; scale: ScaleInput; rows: [number, number]; checks: QcCheck[]; record: HybridRecord };
+  | { kind: "verified"; track: number; span: number; scale: ScaleInput; rows: [number, number]; checks: QcCheck[]; record: HybridRecord;
+      /** H5: the curve shares its track and is traced on the pixels of its own colour or line style only. */
+      separation?: SeparationSpec };
 
 /** The digitizer's entry point to the visual layer. */
 export interface VisionHook {

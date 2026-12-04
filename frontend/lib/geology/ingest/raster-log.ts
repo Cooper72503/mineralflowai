@@ -29,6 +29,7 @@
 import type { DigitizedCurveEvidence } from "../../brain/contracts";
 import { pageGray, pageImage, type GrayImage } from "./raster-log-image";
 import { compressionName, decodeTiffGray, isTiff, tiffInfo } from "./tiff";
+import { connectPieces, inColour, keepsPiece, SEP, type SeparationSpec } from "./raster-separate";
 import type { HybridRecord, VisionHook } from "./log-vision/types";
 
 // ── public types ──────────────────────────────────────────────────────────
@@ -175,6 +176,8 @@ export function straighten(img: GrayImage, T: number, dpi: number): { maxShiftPx
     const o = y * img.width;
     row.set(img.data.subarray(o, o + img.width));
     for (let x = 0; x < img.width; x++) { const sx = x + s; img.data[o + x] = sx >= 0 && sx < img.width ? row[sx] : 255; }
+    // A colour scan's hue plane moves with its pixels.
+    if (img.hue) { row.set(img.hue.subarray(o, o + img.width)); for (let x = 0; x < img.width; x++) { const sx = x + s; img.hue[o + x] = sx >= 0 && sx < img.width ? row[sx] : 0; } }
   }
   return { maxShiftPx: maxShift, blocks: used };
 }
@@ -488,9 +491,9 @@ export function cleanCrop(img: GrayImage, dpi: number, xa: number, xb: number, y
   return { at, xa, xb, y0, y1, crop };
 }
 
-/** Sparse OCR of the scale box above a span (1.6 in above the body top, the span widened by 15% each side), rulings whitened first. */
-export async function scaleBoxWords(img: GrayImage, dpi: number, x0: number, x1: number, bodyTop: number, ocr: OcrEngine): Promise<{ words: OcrWord[]; text: string; box: CleanCrop } | null> {
-  const y0 = Math.max(0, Math.round(bodyTop - 1.6 * dpi)), y1 = Math.min(img.height, Math.round(bodyTop + 0.05 * dpi));
+/** Sparse OCR of the scale box above a span (`aboveIn`, default 1.6 in, above the body top; the span widened by 15% each side), rulings whitened first. */
+export async function scaleBoxWords(img: GrayImage, dpi: number, x0: number, x1: number, bodyTop: number, ocr: OcrEngine, aboveIn = 1.6): Promise<{ words: OcrWord[]; text: string; box: CleanCrop } | null> {
+  const y0 = Math.max(0, Math.round(bodyTop - aboveIn * dpi)), y1 = Math.min(img.height, Math.round(bodyTop + 0.05 * dpi));
   const pad = 0.15 * (x1 - x0), xa = Math.max(0, Math.round(x0 - pad)), xb = Math.min(img.width - 1, Math.round(x1 + pad));
   if (y1 - y0 < 10) return null;
   const box = cleanCrop(img, dpi, xa, xb, y0, y1), crop = box.crop;
@@ -607,8 +610,10 @@ export function gridKind(lines: number[], x0: number, x1: number): { kind: "line
 interface Run { l: number; r: number }
 interface TraceOut { x: Float64Array; restarts: number; competingRows: number; stroke: number }
 
-function runsInRow(img: GrayImage, T: number, y: number, xa: number, xb: number, vmask: Uint8Array): Run[] {
+/** Dark runs of one row of a track; `ink` (a separated curve's pixel class) replaces "darker than T" when given. */
+function runsInRow(img: GrayImage, T: number, y: number, xa: number, xb: number, vmask: Uint8Array, ink?: (i: number) => boolean): Run[] {
   const o = y * img.width, out: Run[] = [];
+  const on = ink ?? ((i: number) => img.data[i] < T);
   let start = -1;
   for (let x = xa; x <= xb + 1; x++) {
     let dark = false;
@@ -616,8 +621,8 @@ function runsInRow(img: GrayImage, T: number, y: number, xa: number, xb: number,
       if (vmask[x - xa]) {
         // Bridge a masked grid column when the pixels either side of the mask band are dark.
         let l = x, r = x; while (l > xa && vmask[l - xa]) l--; while (r < xb && vmask[r - xa]) r++;
-        dark = img.data[o + l] < T && img.data[o + r] < T && !vmask[l - xa] && !vmask[r - xa];
-      } else dark = img.data[o + x] < T;
+        dark = on(o + l) && on(o + r) && !vmask[l - xa] && !vmask[r - xa];
+      } else dark = on(o + x);
     }
     if (dark && start < 0) start = x;
     else if (!dark && start >= 0) { out.push({ l: start, r: x - 1 }); start = -1; }
@@ -676,7 +681,10 @@ function tracePath(rows: (Run[] | null)[], stroke: number, exclude?: Float64Arra
   return { x, runs, restarts };
 }
 
-function traceTrack(img: GrayImage, T: number, dpi: number, x0: number, x1: number, gridLines: number[], y0: number, y1: number): TraceOut & { hmask: Uint8Array } {
+/** A track's grid between rows y0 and y1: the vertical grid columns (masked, bridged) and the horizontal grid rows (skipped). */
+interface TrackGrid { xa: number; xb: number; vmask: Uint8Array; hmask: Uint8Array }
+
+function trackGrid(img: GrayImage, T: number, dpi: number, x0: number, x1: number, gridLines: number[], y0: number, y1: number): TrackGrid {
   const xa = Math.ceil(x0) + 2, xb = Math.floor(x1) - 2, w = xb - xa + 1;
   // Vertical grid: sharp peaks of the column darkness profile.
   const prof = new Float64Array(w);
@@ -689,14 +697,46 @@ function traceTrack(img: GrayImage, T: number, dpi: number, x0: number, x1: numb
   }
   for (const g of gridLines) for (let x = Math.round(g) - 1; x <= Math.round(g) + 1; x++) if (x >= xa && x <= xb) vmask[x - xa] = 1;
   const { mask: hmask } = horizontalLines(img, T, x0, x1, y0, y1);
+  return { xa, xb, vmask, hmask };
+}
+
+/** Per-row runs of a track (null on grid rows) and the stroke width (median width of a row's only run). */
+function trackRows(img: GrayImage, T: number, g: TrackGrid, y0: number, y1: number, ink?: (i: number) => boolean): { rows: (Run[] | null)[]; stroke: number } {
   const rows: (Run[] | null)[] = [];
   const widths: number[] = [];
   for (let y = y0; y < y1; y++) {
-    if (hmask[y - y0]) { rows.push(null); continue; }
-    const r = runsInRow(img, T, y, xa, xb, vmask); rows.push(r);
+    if (g.hmask[y - y0]) { rows.push(null); continue; }
+    const r = runsInRow(img, T, y, g.xa, g.xb, g.vmask, ink); rows.push(r);
     if (widths.length < 20000 && r.length === 1) widths.push(r[0].r - r[0].l + 1);
   }
-  const stroke = Math.max(1.5, median(widths.length ? widths : [2]));
+  return { rows, stroke: Math.max(1.5, median(widths.length ? widths : [2])) };
+}
+
+/**
+ * The runs of one curve separated from the others in its track (H5, protocol addendum v2): by colour, the pixels of
+ * its legend's colour class; by line style, the connected pieces whose length along the line fits its legend's
+ * style. The stroke is measured on the colour class before pieces are dropped.
+ */
+function separatedRows(img: GrayImage, T: number, dpi: number, g: TrackGrid, y0: number, y1: number, spec: SeparationSpec) {
+  const c = spec.colour;
+  const { rows, stroke } = trackRows(img, T, g, y0, y1, c ? (i: number) => inColour(img, T, i, c) : undefined);
+  const classPx = rows.reduce((s, r) => s + (r ? r.reduce((t, u) => t + u.r - u.l + 1, 0) : 0), 0);
+  if (!spec.style) return { rows, stroke, classPx, pieces: null as null | { all: number; kept: number; keptMedianLen: number | null } };
+  const { id, pieces } = connectPieces(rows, stroke, Math.round(SEP.gridBandMaxIn * dpi));
+  const st = spec.style, keep = pieces.map(p => keepsPiece(st, p));
+  const kept = rows.map((r, t) => (r ? r.filter((_, j) => keep[id[t]![j]]) : null));
+  const keptLens = pieces.filter((_, k) => keep[k]).map(p => p.len);
+  return { rows: kept, stroke, classPx, pieces: { all: pieces.length, kept: keptLens.length, keptMedianLen: keptLens.length ? median(keptLens) : null } };
+}
+
+function traceTrack(img: GrayImage, T: number, dpi: number, x0: number, x1: number, gridLines: number[], y0: number, y1: number): TraceOut & { hmask: Uint8Array } {
+  const g = trackGrid(img, T, dpi, x0, x1, gridLines, y0, y1);
+  const { rows, stroke } = trackRows(img, T, g, y0, y1);
+  return { ...traceRows(rows, stroke, dpi), hmask: g.hmask };
+}
+
+/** The most continuous path through a track's runs, and how much of a second continuous path competes with it. */
+function traceRows(rows: (Run[] | null)[], stroke: number, dpi: number): TraceOut {
   const p1 = tracePath(rows, stroke);
   // A second continuous path through the runs the first did not use = another curve in the track.
   const p2 = tracePath(rows, stroke, p1.x);
@@ -717,7 +757,7 @@ function traceTrack(img: GrayImage, T: number, dpi: number, x0: number, x1: numb
     const xs: number[] = []; for (let k = t; k < t + minSeg; k++) if (Number.isFinite(p2.x[k])) xs.push(p2.x[k]);
     if (xs.length > 0.8 * minSeg && Math.max(...xs) - Math.min(...xs) <= 1) straight += xs.length;
   }
-  return { x: p1.x, restarts: p1.restarts, competingRows: Math.max(0, competing - straight), stroke, hmask };
+  return { x: p1.x, restarts: p1.restarts, competingRows: Math.max(0, competing - straight), stroke };
 }
 
 // ── LAS ───────────────────────────────────────────────────────────────────
@@ -770,18 +810,21 @@ const NAMES: Record<string, string[]> = {
 const bareLabel = (label: string) => label.toUpperCase().replace(/\([^)]*\)/g, " ").replace(/\b(U|MICRO)?(SEC|S)\s*\/\s*(FT|F|M)\b|\bG\s*\/\s*(CC|C3|CM3)\b|\b(V|M3)\s*\/\s*(V|M3)\b|\bOHM\s*-?\s*M\d?\s*\/\s*M\b/g, " ");
 /** Does a scale-box label name a ratio of two curves (e.g. "RXO/RT", or "RxoRt" as OCR may read it)? */
 export const namesRatio = (label: string): boolean => { const bare = bareLabel(label); return /\/|RATIO/.test(bare) || /\bRXO\s*RT\b/.test(bare); };
+/** Names of two words, matched as consecutive words: "DELTA-T" and "DELTA TIME" are the sonic transit time ("DELTA" alone is not: "DELTA RHO" is the density correction). */
+const PHRASES: Record<string, string[][]> = { sonic: [["DELTA", "T"], ["DELTA", "TIME"]] };
 export const namedFamily = (label: string): string => {
   const bare = bareLabel(label);
   if (namesRatio(label)) return "other";
   const words = bare.split(/[^A-Z0-9]+/).filter(Boolean);
-  const fams = Object.entries(NAMES).filter(([, ns]) => words.some(w => ns.includes(w))).map(([f]) => f);
+  const phrase = (ps: string[][]) => ps.some(p => words.some((_, i) => p.every((w, k) => words[i + k] === w)));
+  const fams = [...new Set([...Object.entries(NAMES).filter(([, ns]) => words.some(w => ns.includes(w))).map(([f]) => f), ...Object.entries(PHRASES).filter(([, ps]) => phrase(ps)).map(([f]) => f)])];
   return fams.length === 1 ? fams[0] : "other";
 };
 export const curveFamily = (mnemonic: string, unit: string): string => {
   const m = `${mnemonic} ${unit}`.toUpperCase();
   if (/\bGR\b|GAMMA|GAPI|RA-?EQ/.test(m)) return "gamma_ray";
   if (/NEU|NPHI|NPOR|TNPH|NPHS|CNL|GNT|NCNT/.test(m)) return "neutron";
-  if (/\bDT\b|SONIC|AC\b|US\/F|USEC/.test(m)) return "sonic";
+  if (/\bDT\b|SONIC|AC\b|US\/F|USEC|\bDELTA[\s-]*T(IME)?\b/.test(m)) return "sonic";
   if (/RES|ILD|ILM|LLD|LLS|RT\b|SN\b|LN\b|OHM/.test(m)) return "resistivity";
   if (/\bSP\b|MV\b/.test(m)) return "sp";
   return "other";
@@ -833,17 +876,17 @@ export async function digitizeImage(img: GrayImage, o: DigitizeOptions): Promise
   // layout; the extraction uses only what rules H1–H7 confirm from the pixels (track from the rulings, scale numbers
   // re-read by OCR, curve name in the OCR text). A refused proposal refuses the curve. Without a model, or over the
   // investigation's budget, the log is read as before.
-  let hybrid: HybridRecord | undefined, hybridRows: [number, number] | null = null;
+  let hybrid: HybridRecord | undefined, hybridRows: [number, number] | null = null, separation: SeparationSpec | null = null;
   if (o.vision && !o.scale && fit && dm) {
     const rows: [number, number] = o.depthWindow ? [Math.max(sec.y0, Math.floor(dm.yAt(o.depthWindow.topFt))), Math.min(sec.y1, Math.ceil(dm.yAt(o.depthWindow.baseFt)))] : [sec.y0, sec.y1];
-    const out = await o.vision.resolve({ img, dpi, section: { index: section.index, y0: sec.y0, y1: sec.y1 }, rulings: sec.lines.map(l => l.c), tracks: lay.tracks, depthCol: lay.depthCol, labels: c.labels,
+    const out = await o.vision.resolve({ img, dpi, threshold: T, section: { index: section.index, y0: sec.y0, y1: sec.y1 }, rulings: sec.lines.map(l => l.c), tracks: lay.tracks, depthCol: lay.depthCol, labels: c.labels,
       depthAt: dm.at, ftPerPx: fit.b, tieTolPx: Math.max(3, 0.06 * dpi), family: fam, mnemonic: o.mnemonic, unit: o.unit, track: o.track, trackSpan: span, rows, ocr: o.ocr });
     if (out.kind === "unavailable") add("visual_metadata", true, `not used: ${out.reason}; the log is read without it (informational)`, false);
     else {
       hybrid = out.record;
       qc.push(...out.checks);
       if (out.kind === "refused") return finish(o, qc, depthOut, stepFt, [], { sections, section, tracks: lay.tracks, labels: c.labels, scaleRead: null, trace: noTrace, hybrid });
-      o = { ...o, track: out.track, trackSpan: out.span, scale: out.scale }; span = out.span; hybridRows = out.rows;
+      o = { ...o, track: out.track, trackSpan: out.span, scale: out.scale }; span = out.span; hybridRows = out.rows; separation = out.separation ?? null;
     }
   }
   // Track and span: as asked, or (track 0) the track whose scale box names the curve's family. The header text is
@@ -906,7 +949,16 @@ export async function digitizeImage(img: GrayImage, o: DigitizeOptions): Promise
   // H7: below a scale, backup or section change the verified scale no longer applies; those rows are left out.
   if (hybridRows) { ty0 = Math.max(ty0, hybridRows[0]); ty1 = Math.min(ty1, hybridRows[1]); }
   if (ty1 - ty0 < 10) { add("curve_traced", false, "depth window holds no rows of this section"); return finish(o, qc, depthOut, stepFt, [], { sections, section, tracks: lay.tracks, labels: c.labels, scaleRead, trace: noTrace, hybrid }); }
-  const tr = traceTrack(img, T, dpi, x0, x1, gridLines, ty0, ty1);
+  let tr: TraceOut & { hmask: Uint8Array };
+  if (separation) {
+    // H5: the curve shares its track; only the pixels of its own colour or line style are traced.
+    const g = trackGrid(img, T, dpi, x0, x1, gridLines, ty0, ty1), sr = separatedRows(img, T, dpi, g, ty0, ty1, separation);
+    tr = { ...traceRows(sr.rows, sr.stroke, dpi), hmask: g.hmask };
+    const st = separation.style, pc = sr.pieces;
+    const ok = sr.classPx > 0 && (!st || (pc !== null && (st.kind === "solid" ? pc.kept > 0 : pc.kept >= SEP.bodyMinPieces && pc.keptMedianLen !== null && pc.keptMedianLen >= SEP.bodyDashLo * st.dashPx && pc.keptMedianLen <= SEP.bodyDashHi * st.dashPx)));
+    const pieces = pc ? `; ${pc.kept} of ${pc.all} connected pieces kept${st?.kind === "broken" ? `, their median length ${pc.keptMedianLen === null ? "—" : pc.keptMedianLen.toFixed(1)} px against the legend's ${st.dashPx} px dash (need ${SEP.bodyDashLo}–${SEP.bodyDashHi}× over ≥${SEP.bodyMinPieces} pieces)` : ""}` : "";
+    add("curve_separated", ok, `${separation.detail}; ${sr.classPx} px of the curve's ${separation.colour ? "colour" : "ink"} class in the window${pieces}`);
+  } else tr = traceTrack(img, T, dpi, x0, x1, gridLines, ty0, ty1);
   const rowsN = ty1 - ty0, gridRows = tr.hmask.reduce((s, v) => s + v, 0);
   const width = x1 - x0, edge = 0.012 * width + tr.stroke;
   const vals = new Float64Array(rowsN).fill(NaN);
@@ -921,10 +973,22 @@ export async function digitizeImage(img: GrayImage, o: DigitizeOptions): Promise
     if (wrapped || x - x0 < edge || x1 - x < edge) { off++; continue; }
     vals[t] = (x - x0) / width;
   }
-  const tracedFrac = traced / Math.max(1, rowsN - gridRows);
-  add("curve_traced", tracedFrac >= 0.85, `${(tracedFrac * 100).toFixed(1)}% of non-grid rows traced (need ≥85%); ${tr.restarts} restart(s)`);
+  // A broken (dashed or dotted) curve separated by its line style: the rows of its own gaps — between two traced dashes,
+  // no longer than SEP.patternGapMult × its legend's gap — are part of the curve as drawn.
+  let patternRows = 0, maxPattern = 0;
+  if (separation?.style?.kind === "broken") {
+    maxPattern = SEP.patternGapMult * separation.style.gapPx;
+    for (let t = 0, last = -1; t < rowsN; t++) {
+      if (!Number.isFinite(tr.x[t])) continue;
+      if (last >= 0 && t - last - 1 <= maxPattern) for (let k = last + 1; k < t; k++) if (!tr.hmask[k]) patternRows++;
+      last = t;
+    }
+  }
+  const nonGrid = Math.max(1, rowsN - gridRows), tracedFrac = (traced + patternRows) / nonGrid;
+  add("curve_traced", tracedFrac >= 0.85, `${(tracedFrac * 100).toFixed(1)}% of non-grid rows traced (need ≥85%)${patternRows ? `: ${((100 * traced) / nonGrid).toFixed(1)}% on the curve's dashes and ${((100 * patternRows) / nonGrid).toFixed(1)}% in its own gaps (at most ${maxPattern.toFixed(1)} rows, ${SEP.patternGapMult}× the legend gap)` : ""}; ${tr.restarts} restart(s)`);
   add("curve_continuity", jumps <= 0.01 * traced, `${jumps} jump(s) over a quarter of the track width between adjacent traced rows (limit 1% of rows)`);
-  add("single_curve_in_track", tr.competingRows <= 0.25 * rowsN, tr.competingRows ? `a second continuous trace covers ${(100 * tr.competingRows / rowsN).toFixed(1)}% of rows (limit 25%): ${tr.competingRows > 0.25 * rowsN ? "another curve shares this track and the traces cannot be told apart reliably" : "short stretches (backup trace, annotation or crossing)"}` : "no second continuous trace");
+  const compLimit = separation ? SEP.competingMax : 0.25, compPct = Math.round(compLimit * 100);
+  add("single_curve_in_track", tr.competingRows <= compLimit * rowsN, tr.competingRows ? `a second continuous trace${separation ? " on the separated pixels" : ""} covers ${(100 * tr.competingRows / rowsN).toFixed(1)}% of rows (limit ${compPct}%${separation ? " for a separated curve" : ""}): ${tr.competingRows > compLimit * rowsN ? "another curve shares this track and the traces cannot be told apart reliably" : "short stretches (backup trace, annotation or crossing)"}` : `no second continuous trace${separation ? " on the separated pixels" : ""}`);
   add("off_scale_and_wrap", off <= 0.2 * Math.max(1, traced), `${off} row(s) at the track edge or inside a wrap-around (left unread; limit 20% of traced rows), ${wraps} wrap-around(s)`);
   // Values.
   const rows: { d: number; v: number | null }[] = [];
@@ -1023,8 +1087,10 @@ export async function digitizeTiff(tiff: Uint8Array, o: Omit<DigitizeOptions, "d
   const factorFor = (rows: number) => { let f = 1; while ((P.width / f) * (rows / f) > maxPixels) f++; return f; };
   const encoding = `TIFF ${compressionName(P.compression)}, ${P.bitsPerSample}-bit${P.samplesPerPixel > 1 ? ` × ${P.samplesPerPixel}` : ""}${P.tiled ? ", tiled" : ""}`;
   const run = async (y0: number, y1: number, f: number, extra: Partial<DigitizeOptions>) => {
-    const g = decodeTiffGray(tiff, { page, factor: f, yFrom: y0, yTo: y1 });
-    const r = await digitizeImage({ width: g.width, height: g.height, data: g.data }, { ...o, ...extra, dpi: srcDpi / f });
+    // A colour page is decoded with its hue plane when the visual layer runs (colour images for the model, H5 colour separation).
+    const colour = !!("vision" in extra ? extra.vision : o.vision);
+    const g = decodeTiffGray(tiff, { page, factor: f, yFrom: y0, yTo: y1, colour });
+    const r = await digitizeImage({ width: g.width, height: g.height, data: g.data, ...(g.hue ? { hue: g.hue } : {}) }, { ...o, ...extra, dpi: srcDpi / f });
     return { r, image: { format: "tiff" as const, page, pages: info.pages.length, widthPx: g.width, heightPx: g.height, dpi: srcDpi / f, factor: f, encoding, rows: [y0, y1] as [number, number], warnings: g.warnings } };
   };
   const f1 = factorFor(P.height);

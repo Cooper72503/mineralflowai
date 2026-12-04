@@ -256,12 +256,18 @@ describe("hybrid reading of a synthetic log (real OCR)", () => {
     expect((await ruleH4(gr(), "gamma_ray", undefined, ctx, bottom)).passed).toBe(false);
   }, 60_000);
 
-  it("H5: a curve sharing its track with another is refused (no colour or line-style separation is implemented)", () => {
-    expect(ruleH5(p, gr()).passed).toBe(true);
+  it("H5: a curve alone in its track passes; one sharing it is refused unless a deterministic property separates it", async () => {
+    const t1 = ctx.tracks.filter(t => t.index === 1);
+    const alone = await ruleH5(p, gr(), images, ctx, t1);
+    expect(alone).toMatchObject({ passed: true });
+    expect(alone.separation).toBeUndefined();
     const sp = { ...gr(), name: "SP", unit: "mV" };
-    expect(ruleH5({ ...p, curves: [...p.curves, sp] }, gr()).detail).toMatch(/"SP".*single_curve_in_track/);
-    expect(ruleH5({ ...p, shared_tracks: [{ track_id: "T1", curve_names: ["GAMMA RAY", "CALIPER"] }] }, gr()).passed).toBe(false);
-  });
+    expect((await ruleH5({ ...p, curves: [...p.curves, sp] }, gr(), images, ctx, undefined)).detail).toMatch(/"SP".*not confirmed \(H1\).*single_curve_in_track/);
+    // This log prints no legend line below each name: nothing confirms a separation.
+    const shared = await ruleH5({ ...p, shared_tracks: [{ track_id: "T1", curve_names: ["GAMMA RAY", "CALIPER"] }] }, gr(), images, ctx, t1);
+    expect(shared.passed).toBe(false);
+    expect(shared.separation).toBeUndefined();
+  }, 60_000);
 
   it("H6: the depth column and depth numbers must agree with the OCR depth ties", () => {
     const ok = ruleH6(p, images, ctx);

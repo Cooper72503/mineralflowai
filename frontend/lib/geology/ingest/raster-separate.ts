@@ -1,0 +1,232 @@
+/**
+ * Separating one curve from other curves drawn in the same track (rule H5 of the hybrid protocol, addendum v2 of
+ * docs/validation/raster-log-hybrid-protocol-2026-12-02.md). Everything here is deterministic and measured on the
+ * pixels:
+ *
+ * - the legend sample of a curve (the line drawn under its name in the scale box) is classified as solid or broken
+ *   (dash and gap lengths in pixels) and, on a colour scan, by its hue;
+ * - the track body is split into connected pieces of ink (horizontal grid rows are stepped over, vertical grid columns
+ *   bridged as the tracer bridges them), and each piece is kept or dropped by its colour and its length along the line.
+ *
+ * The existing tracer and QC then run on the kept pixels alone (raster-log.ts). The vision model's reading of line
+ * styles and colours is only a proposal that these measurements must confirm (log-vision/verify.ts).
+ */
+import { CHROMA_MIN, hueDeg, type GrayImage } from "./raster-log-image";
+
+/** Separation tolerances (pre-registered in the protocol addendum; part of the hybrid version hash). */
+export const SEP = {
+  /** Legend measurement: the span inset by this fraction of its width at each side (frame rulings and end numbers). */
+  legendInset: 0.03,
+  /** A solid legend row has ink over at least this fraction of the measured width. */
+  solidInk: 0.9,
+  /** A broken legend row: at least this many runs, spread over at least this fraction of the width, ink within this range, run and gap lengths regular (coefficient of variation at most this). */
+  brokenMinRuns: 6, brokenExtent: 0.8, brokenInkMin: 0.15, brokenInkMax: 0.85, brokenCv: 0.35,
+  /** A curve's printed name is taken as its legend's anchor only within this distance (in) of its scale numbers' row. */
+  nameToNumbersIn: 0.5,
+  /** The legend line is searched below the bottom of the curve's name line, at most this far (in). */
+  legendSearchIn: 0.25,
+  /** Rows just below the name line's bottom that may still hold its glyphs (descenders), in inches. */
+  legendTailIn: 0.015,
+  /** A legend has colour when at least this fraction of its ink has colour, and is black when at most `legendBlackFrac` has. */
+  legendColourFrac: 0.6, legendBlackFrac: 0.2,
+  /** Colour classes: a pixel belongs to a curve's colour when its hue is within this many degrees of the legend's hue. Two curves are told apart by colour only when their hues differ by at least twice this, or one is black and the other coloured. */
+  hueTolDeg: 20,
+  /** A colour named by the model is confirmed when the legend's hue lies within this many degrees of the named colour. */
+  colourWordTolDeg: 40,
+  /** Two broken line styles are told apart only when their dash lengths differ by at least this factor. */
+  dashRatio: 1.5,
+  /** Solid class: pieces at least this many times the longest dash of the other curves, and at least `solidMinIn` long. */
+  solidDashMult: 4, solidMinIn: 0.3,
+  /** Broken class: pieces from this to this many times its own dash length (bounded by the geometric mean with a neighbouring broken style's dash). */
+  brokenMinMult: 0.5, brokenMaxMult: 2.5,
+  /** Body confirmation of a broken class: the median length of the kept pieces lies within these factors of the legend dash, over at least `bodyMinPieces` pieces. */
+  bodyDashLo: 0.65, bodyDashHi: 1.5, bodyMinPieces: 10,
+  /** A broken curve's own gaps: untraced rows between two traced dashes count as traced up to this many times the legend gap. */
+  patternGapMult: 1.5,
+  /** A separated curve: a second continuous trace on the kept pixels may cover at most this fraction of the rows (25% without separation). */
+  competingMax: 0.1,
+  /** Pieces continue across a horizontal grid band at most this thick (in). */
+  gridBandMaxIn: 0.04,
+  /** Pixel colour threshold (raster-log-image.ts). */
+  chromaMin: CHROMA_MIN,
+} as const;
+
+export interface Run { l: number; r: number }
+
+const median = (xs: number[]) => { if (!xs.length) return NaN; const s = [...xs].sort((a, b) => a - b); return s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2; };
+const cv = (xs: number[]) => { if (xs.length < 2) return 0; const m = xs.reduce((s, x) => s + x, 0) / xs.length; return m ? Math.sqrt(xs.reduce((s, x) => s + (x - m) ** 2, 0) / xs.length) / m : Infinity; };
+/** Smallest angle between two hues (degrees). */
+export const hueDist = (a: number, b: number) => { const d = Math.abs(a - b) % 360; return d > 180 ? 360 - d : d; };
+/** Circular mean of hues (degrees). */
+const hueMean = (hs: number[]) => { let s = 0, c = 0; for (const h of hs) { s += Math.sin((h * Math.PI) / 180); c += Math.cos((h * Math.PI) / 180); } const m = (Math.atan2(s, c) * 180) / Math.PI; return m < 0 ? m + 360 : m; };
+
+// ── legend samples ────────────────────────────────────────────────────────
+
+export type RowKind = { kind: "blank" | "text" } | { kind: "solid"; ink: number } | { kind: "broken"; ink: number; dash: number; gap: number; runs: number };
+
+/** Ink runs of one row between columns xa and xb: dark pixels, and on a colour scan coloured ones (a light colour may be paler than the threshold). */
+function inkRuns(img: GrayImage, T: number, y: number, xa: number, xb: number): Run[] {
+  const o = y * img.width, hue = img.hue, out: Run[] = [];
+  let s = -1;
+  for (let x = xa; x <= xb + 1; x++) {
+    const ink = x <= xb && (img.data[o + x] < T || (!!hue && hue[o + x] > 0));
+    if (ink && s < 0) s = x; else if (!ink && s >= 0) { out.push({ l: s, r: x - 1 }); s = -1; }
+  }
+  return out;
+}
+
+/** Is a row of the scale box a solid line, a broken (dashed or dotted) line, text, or blank, over columns xa–xb? */
+export function classifyRow(img: GrayImage, T: number, y: number, xa: number, xb: number): RowKind {
+  const runs = inkRuns(img, T, y, xa, xb), w = xb - xa + 1;
+  if (!runs.length) return { kind: "blank" };
+  const ink = runs.reduce((s, u) => s + u.r - u.l + 1, 0) / w;
+  if (ink >= SEP.solidInk) return { kind: "solid", ink };
+  const extent = (runs[runs.length - 1].r - runs[0].l + 1) / w;
+  if (runs.length >= SEP.brokenMinRuns && extent >= SEP.brokenExtent && ink >= SEP.brokenInkMin && ink <= SEP.brokenInkMax) {
+    // The first and last dash may be cut by the measured width; the gaps are all whole.
+    const lens = runs.slice(1, -1).map(u => u.r - u.l + 1), gaps = runs.slice(1).map((u, i) => u.l - runs[i].r - 1);
+    if (cv(lens) <= SEP.brokenCv && cv(gaps) <= SEP.brokenCv) return { kind: "broken", ink, dash: median(lens), gap: median(gaps), runs: runs.length };
+  }
+  return { kind: "text" };
+}
+
+export interface LegendSample {
+  /** Rows of the legend line. */
+  y0: number; y1: number;
+  kind: "solid" | "broken";
+  /** Broken lines: median dash and gap length (px, along the line). */
+  dashPx: number | null; gapPx: number | null;
+  /** Colour: "none" on a scan without colour; "black"; "colour" with its hue (degrees); "mixed" when neither. */
+  colour: { kind: "none" | "black" | "colour" | "mixed"; hue: number | null; colouredFrac: number };
+  detail: string;
+}
+
+/**
+ * The legend line of a curve: the first line drawn below the curve's name, between columns x0 and x1, before any
+ * other text. `below` is the bottom row of the name's printed line. Null (with the reason) when the first thing below
+ * the name is text, or nothing within reach is a line.
+ */
+export function legendBelow(img: GrayImage, T: number, dpi: number, x0: number, x1: number, below: number): { sample: LegendSample | null; detail: string } {
+  const inset = SEP.legendInset * (x1 - x0), xa = Math.max(0, Math.round(x0 + inset)), xb = Math.min(img.width - 1, Math.round(x1 - inset));
+  const start = Math.max(0, Math.floor(below) + 1), end = Math.min(img.height - 1, Math.round(below + SEP.legendSearchIn * dpi)), tail = Math.round(SEP.legendTailIn * dpi);
+  for (let y = start; y <= end; y++) {
+    const k = classifyRow(img, T, y, xa, xb);
+    if (k.kind === "blank") continue;
+    if (k.kind === "text") { if (y - start <= tail) continue; return { sample: null, detail: `text at row ${y}, ${((y - below) / dpi).toFixed(2)} in below the name, before any line` }; }
+    // The band: consecutive rows of the same kind.
+    const rows: RowKind[] = [k];
+    let e = y; while (e + 1 <= img.height - 1) { const n = classifyRow(img, T, e + 1, xa, xb); if (n.kind !== k.kind) break; rows.push(n); e++; }
+    const broken = rows.filter((r): r is Extract<RowKind, { kind: "broken" }> => r.kind === "broken");
+    const dash = broken.length ? median(broken.map(r => r.dash)) : null, gap = broken.length ? median(broken.map(r => r.gap)) : null;
+    const colour = bandColour(img, T, xa, xb, y, e + 1);
+    const style = k.kind === "solid" ? "solid" : `broken (dash ${dash} px, gap ${gap} px)`;
+    const col = colour.kind === "colour" ? `, colour hue ${Math.round(colour.hue!)}°` : colour.kind === "black" ? ", black" : colour.kind === "mixed" ? ", colour unclear" : "";
+    return { sample: { y0: y, y1: e + 1, kind: k.kind, dashPx: dash, gapPx: gap, colour, detail: `${style}${col}, rows ${y}–${e + 1}` }, detail: `legend line at rows ${y}–${e + 1}: ${style}${col}` };
+  }
+  return { sample: null, detail: `no line within ${SEP.legendSearchIn} in below the name` };
+}
+
+function bandColour(img: GrayImage, T: number, xa: number, xb: number, y0: number, y1: number): LegendSample["colour"] {
+  if (!img.hue) return { kind: "none", hue: null, colouredFrac: 0 };
+  const hs: number[] = []; let ink = 0;
+  for (let y = y0; y < y1; y++) for (let x = xa; x <= xb; x++) { const i = y * img.width + x, h = img.hue[i]; if (img.data[i] < T || h > 0) { ink++; if (h > 0) hs.push(hueDeg(h)); } }
+  const f = ink ? hs.length / ink : 0;
+  if (f >= SEP.legendColourFrac) return { kind: "colour", hue: hueMean(hs), colouredFrac: f };
+  if (f <= SEP.legendBlackFrac) return { kind: "black", hue: null, colouredFrac: f };
+  return { kind: "mixed", hue: null, colouredFrac: f };
+}
+
+// ── colour words ──────────────────────────────────────────────────────────
+
+const COLOUR_WORDS: [RegExp, number | null][] = [
+  [/\b(black|gr[ae]y)\b/, null], [/\bred\b/, 0], [/\borange\b/, 30], [/\bbrown\b/, 25], [/\byellow\b/, 60], [/\bgreen\b/, 120],
+  [/\b(cyan|aqua|turquoise|teal)\b/, 180], [/\bblue\b/, 225], [/\b(purple|violet)\b/, 275], [/\b(magenta|pink|fuchsia)\b/, 310],
+];
+/** The colour a model names: "black" (null hue) or a hue in degrees; undefined when it names none or more than one. */
+export function colourWord(text: string | null | undefined): number | null | undefined {
+  const t = (text ?? "").toLowerCase(), hits = COLOUR_WORDS.filter(([re]) => re.test(t));
+  return hits.length === 1 ? hits[0][1] : undefined;
+}
+
+// ── separation in the body ────────────────────────────────────────────────
+
+export interface SeparationSpec {
+  /** Pixels kept by colour: those of the legend's hue (within SEP.hueTolDeg), or black ones (hue null); null when colour is not used. */
+  colour: { hue: number | null } | null;
+  /** Pieces kept by line style; null when line style is not used. */
+  style: { kind: "solid"; minLenPx: number } | { kind: "broken"; minLenPx: number; maxLenPx: number; dashPx: number; gapPx: number } | null;
+  detail: string;
+}
+
+/** Is the pixel in the colour class? */
+export function inColour(img: GrayImage, T: number, i: number, c: { hue: number | null }): boolean {
+  const h = img.hue![i];
+  return c.hue === null ? h === 0 && img.data[i] < T : h > 0 && hueDist(hueDeg(h), c.hue) <= SEP.hueTolDeg;
+}
+
+export interface Piece { pixels: number; rows: number; y0: number; y1: number; len: number }
+
+/**
+ * Connected pieces of ink from per-row runs (`rows[t]` null on a horizontal grid row). Runs in adjacent rows connect
+ * when they touch (8-connected); across a band of grid rows no thicker than `maxBand`, when they overlap allowing one
+ * pixel per skipped row. Returns each run's piece index (same shape as `rows`) and the pieces, with their length
+ * along the line estimated as pixels / stroke.
+ */
+export function connectPieces(rows: (Run[] | null)[], stroke: number, maxBand: number): { id: (Int32Array | null)[]; pieces: Piece[] } {
+  const parent: number[] = [], id: (Int32Array | null)[] = [];
+  const find = (a: number): number => { while (parent[a] !== a) { parent[a] = parent[parent[a]]; a = parent[a]; } return a; };
+  let n = 0, prevT = -1;
+  for (let t = 0; t < rows.length; t++) {
+    const r = rows[t];
+    if (r === null) { id.push(null); continue; }
+    const ids = new Int32Array(r.length);
+    for (let j = 0; j < r.length; j++) { ids[j] = n; parent.push(n); n++; }
+    // prevT is the last row before t that is not a grid row, so every row between them is one.
+    if (prevT >= 0 && t - prevT - 1 <= maxBand) {
+      const skip = t - prevT - 1, p = rows[prevT]!, pid = id[prevT]!;
+      for (let j = 0, i = 0; j < r.length; j++) {
+        const u = r[j];
+        while (i < p.length && p[i].r + 1 + skip < u.l) i++;
+        for (let k = i; k < p.length && p[k].l <= u.r + 1 + skip; k++) { const a = find(ids[j]), b = find(pid[k]); if (a !== b) parent[a] = b; }
+      }
+    }
+    id.push(ids); prevT = t;
+  }
+  const acc = new Map<number, Piece>();
+  for (let t = 0; t < rows.length; t++) {
+    const r = rows[t], ids = id[t]; if (!r || !ids) continue;
+    for (let j = 0; j < r.length; j++) {
+      const root = find(ids[j]); ids[j] = root;
+      const pc = acc.get(root) ?? { pixels: 0, rows: 0, y0: t, y1: t, len: 0 };
+      pc.pixels += r[j].r - r[j].l + 1; pc.y1 = t; acc.set(root, pc);
+    }
+  }
+  // Rows per piece (a piece may hold several runs in one row).
+  for (let t = 0; t < rows.length; t++) { const ids = id[t]; if (!ids) continue; const seen = new Set<number>(); for (const k of ids) if (!seen.has(k)) { seen.add(k); acc.get(k)!.rows++; } }
+  const roots = [...acc.keys()], index = new Map(roots.map((k, i) => [k, i]));
+  const pieces = roots.map(k => { const p = acc.get(k)!; p.len = p.pixels / stroke; return p; });
+  for (const ids of id) if (ids) for (let j = 0; j < ids.length; j++) ids[j] = index.get(ids[j])!;
+  return { id, pieces };
+}
+
+/** Does the style class keep a piece? */
+export function keepsPiece(style: NonNullable<SeparationSpec["style"]>, p: Piece): boolean {
+  return style.kind === "solid" ? p.len >= style.minLenPx : p.len >= style.minLenPx && p.len <= style.maxLenPx;
+}
+
+/** Style-class length limits for the requested curve, from the legend samples of every curve in the track. */
+export function styleClass(req: LegendSample, others: LegendSample[], dpi: number): { style: NonNullable<SeparationSpec["style"]> } | { refused: string } {
+  if (req.kind === "solid") {
+    const solid = others.filter(o => o.kind === "solid");
+    if (solid.length) return { refused: `${solid.length} other curve(s) in the track also have a solid legend line` };
+    const longest = Math.max(0, ...others.map(o => o.dashPx ?? 0));
+    return { style: { kind: "solid", minLenPx: Math.max(SEP.solidDashMult * longest, SEP.solidMinIn * dpi) } };
+  }
+  const d = req.dashPx!, g = req.gapPx!;
+  const close = others.filter(o => o.kind === "broken" && Math.max(o.dashPx!, d) / Math.min(o.dashPx!, d) < SEP.dashRatio);
+  if (close.length) return { refused: `the dash of another curve (${close.map(o => `${o.dashPx} px`).join(", ")}) is within a factor ${SEP.dashRatio} of this curve's ${d} px` };
+  const shorter = others.filter(o => o.kind === "broken" && o.dashPx! < d).map(o => o.dashPx!), longer = others.filter(o => o.kind === "broken" && o.dashPx! > d).map(o => o.dashPx!);
+  const lo = shorter.length ? Math.sqrt(d * Math.max(...shorter)) : SEP.brokenMinMult * d;
+  const hi = longer.length ? Math.min(SEP.brokenMaxMult * d, Math.sqrt(d * Math.min(...longer))) : SEP.brokenMaxMult * d;
+  return { style: { kind: "broken", minLenPx: lo, maxLenPx: hi, dashPx: d, gapPx: g } };
+}
