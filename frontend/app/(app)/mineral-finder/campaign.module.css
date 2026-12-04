@@ -38,6 +38,12 @@
 .more h4 { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--faint); margin: 0.6rem 0 0.2rem; font-weight: 600; }
 .principle { border-left: 2px solid var(--accent); padding-left: 0.75rem; }
 
+/* Report links */
+.reports { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; align-items: baseline; margin: 0.6rem 0 0; font-size: 0.82rem; }
+.reports a { color: var(--accent); font-weight: 600; }
+.reports span { color: var(--muted); font-size: 0.75rem; }
+.reportLink { font-size: 0.72rem; color: var(--accent); font-weight: 600; margin-right: 0.3rem; }
+
 @media (max-width: 800px) {
   .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .tiers { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-left: 0; }

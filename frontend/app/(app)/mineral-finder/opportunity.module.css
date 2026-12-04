@@ -1,0 +1,49 @@
+/* Opportunity and campaign reports: used inside report.module.css's .shell, whose palette tokens they read. No motion. */
+.part { padding: 1.4rem 2.6rem 0.2rem; border-bottom: 2px solid var(--ink); }
+.part span { display: block; font-size: 0.68rem; letter-spacing: 0.15em; color: var(--teal); }
+.part strong { display: block; font-size: 1.05rem; margin-top: 0.1rem; padding-bottom: 0.5rem; }
+.standing { border-left: 4px solid var(--ink); background: var(--wash); padding: 0.8rem 1rem; margin: 0 0 1rem; }
+.standing strong { display: block; font-size: 1.15rem; }
+.standing p { margin: 0.3rem 0 0; }
+.standing small { margin-top: 0.35rem; }
+.supported_opportunity { border-color: var(--green); background: #E9F2EA; } .supported_opportunity strong { color: var(--green); }
+.research_lead { border-color: var(--amber); background: #FBF2E1; } .research_lead strong { color: var(--amber); }
+.rejected { border-color: var(--red); background: #F8E6E4; } .rejected strong { color: var(--red); }
+.status { display: inline-block; font-size: 0.66rem; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 700; margin: -0.4rem 0 0.6rem; }
+.established { color: var(--green); } .partial { color: var(--amber); } .not_established { color: var(--red); }
+.statements { list-style: none; margin: 0.3rem 0 0.8rem; padding: 0; }
+.statements li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.3rem 1rem; padding: 0.4rem 0; border-bottom: 1px solid var(--line); font-size: 0.84rem; line-height: 1.55; max-width: none !important; }
+.statements li > span:first-child { overflow-wrap: anywhere; }
+.badges { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.25rem; align-content: flex-start; }
+.badge { font-size: 0.64rem; letter-spacing: 0.04em; text-transform: uppercase; border: 1px solid var(--line); padding: 0.05rem 0.4rem; color: var(--muted); white-space: nowrap; }
+.b_measured { border-color: var(--green); color: var(--green); }
+.b_calculated { border-color: var(--teal); color: var(--teal); }
+.b_published_regional { border-color: var(--amber); color: var(--amber); }
+.b_offset_analog { border-color: var(--ink); color: var(--ink); }
+.b_hypothesis { border-style: dashed; color: var(--muted); }
+.b_screening { color: var(--faint); }
+.b_record { color: var(--muted); }
+.refs { color: var(--teal); font-size: 0.72rem; margin-left: 0.35rem; }
+.refs a { color: var(--teal); }
+.detail { font-size: 0.74rem; color: var(--muted); margin: 0.2rem 0 0; }
+.legend { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.3rem 0.8rem; font-size: 0.78rem; margin: 0.4rem 0 1rem; }
+.legend dt { margin: 0; } .legend dd { margin: 0; color: var(--muted); }
+.formation { border-top: 1px solid var(--line); padding: 0.5rem 0; }
+.formation h3 { margin-top: 0.2rem !important; }
+.candidate { border-top: 2px solid var(--ink); padding: 0.8rem 0 0.4rem; margin-top: 0.8rem; }
+.candidate h3 { margin: 0 0 0.2rem !important; font-size: 0.95rem !important; }
+.candidate h4 { font-size: 0.68rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0.8rem 0 0.1rem; }
+.actions { display: flex; gap: 0.9rem; font-size: 0.8rem; margin: 0.3rem 0 0; }
+.actions a { color: var(--teal); }
+.query { background: var(--wash); padding: 0.8rem 1rem; font-size: 0.95rem; margin: 0 0 0.8rem; }
+.query span { display: block; font-size: 0.64rem; letter-spacing: 0.12em; color: var(--muted); margin-bottom: 0.25rem; }
+.unused { font-family: ui-monospace, Menlo, monospace; font-size: 0.78rem; border: 1px dashed var(--muted); padding: 0.05rem 0.4rem; margin-right: 0.3rem; }
+.stage { border-top: 1px solid var(--line); padding: 0.5rem 0; }
+.stage header { display: flex; justify-content: space-between; gap: 1rem; align-items: baseline; }
+.stage header strong { font-size: 0.88rem; }
+.stage header span { font-size: 0.66rem; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 700; color: var(--faint); }
+.stage ul { margin: 0.25rem 0 0.2rem; padding-left: 1.1rem; }
+.s_complete { color: var(--green) !important; } .s_in_progress { color: var(--teal) !important; } .s_stopped { color: var(--red) !important; }
+.links { display: flex; gap: 0.9rem; }
+.links a { color: var(--ink); }
+@media (max-width: 640px) { .part { padding-left: 1.1rem; padding-right: 1.1rem; } .statements li { grid-template-columns: minmax(0, 1fr); } .badges { justify-content: flex-start; } }
