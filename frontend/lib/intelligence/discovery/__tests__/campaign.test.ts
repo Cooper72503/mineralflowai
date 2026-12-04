@@ -4,7 +4,7 @@ import type { CampaignSpec } from "../../contracts";
 import type { StoreRef } from "../area";
 import { bulkStore } from "../../../geology/bulk/store";
 import { clearProfileCaches, formationProfiler } from "../../formation/profile";
-import { applyConclusion, requestFor, stepCampaign, type CampaignDb, type CampaignRow, type CandidateRow, type EnqueueOutcome, type InvestigationRow, type ScreenBatch, type ScreenStore, type StepDeps } from "../campaign";
+import { applyConclusion, requestFor, stepCampaign, type CampaignDb, type CampaignRow, type CandidateRow, type EnqueueOutcome, type InvestigationRow, type SavedStage0, type ScreenBatch, type ScreenStore, type StepDeps } from "../campaign";
 import { subjectKey } from "../stage1";
 import { buildFixtureStore } from "./fixture-store";
 
@@ -191,7 +191,7 @@ describe("campaign orchestration", () => {
 
 /** Saves screening progress as Postgres jsonb returns it (a JSON round trip, keys reordered); can fail after a save. */
 class ProgressDb extends FakeDb {
-  saved: { stage0: unknown; batches: ScreenBatch[] } = { stage0: null, batches: [] };
+  saved: { stage0: SavedStage0 | null; batches: ScreenBatch[] } = { stage0: null, batches: [] };
   saves = 0; failAfter = 0; loads = 0;
   readonly screen: ScreenStore = {
     load: async () => { this.loads++; return jb(this.saved); },

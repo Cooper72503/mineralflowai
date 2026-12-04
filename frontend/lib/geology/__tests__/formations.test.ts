@@ -110,7 +110,7 @@ describe("normaliseFormation memo", () => {
   it("answers a repeated name exactly as the first time, and a caller's changes do not reach the memo", () => {
     for (const name of ["SAN ANDRES", "SPRBRY", "WOLFCAMP A1", "BASE WOLFCAMP A", "CLEARFORK/TUBB", "UNKNOWN XYZ", ""]) {
       const first = normaliseFormation(name), copy = structuredClone(first);
-      first.flags.push("changed by caller");
+      first.flags.push("changed by caller" as never);
       if (first.parts) first.parts.push("changed by caller");
       (first as { canonical: string | null }).canonical = "changed by caller";
       expect(normaliseFormation(name), name).toEqual(copy);

@@ -169,7 +169,7 @@ describe("profile caches", () => {
   const withWellsNear = (store: BulkStore): BulkStore => Object.assign(Object.create(store), {
     wellsNear: async (lat: number, lng: number, r: number) => {
       const seen = new Map<string, { api10: string; lat: number; lng: number; distanceMiles: number }>();
-      for (const p of await store.picksNear(lat, lng, r) as { api10: string; lat: number; lng: number; distanceMiles: number }[]) if (!seen.has(p.api10)) seen.set(p.api10, { api10: p.api10, lat: p.lat, lng: p.lng, distanceMiles: p.distanceMiles });
+      for (const p of await store.picksNear(lat, lng, r) as unknown as { api10: string; lat: number; lng: number; distanceMiles: number }[]) if (!seen.has(p.api10)) seen.set(p.api10, { api10: p.api10, lat: p.lat, lng: p.lng, distanceMiles: p.distanceMiles });
       return [...seen.values()].sort((a, b) => a.distanceMiles - b.distanceMiles || a.api10.localeCompare(b.api10));
     },
   });
