@@ -132,7 +132,7 @@ export function buildCampaignReport(i: CampaignReportInput): CampaignReport {
       .map(s => (s.basis.length ? s : { ...s, basis: ["screening" as const] }));
     const rejected = op.standing.classification === "rejected" ? (op.screening.against.length ? op.screening.against : [{ text: op.standing.statement, basis: ["screening" as const], refs: [] }]) : op.screening.against;
     const seen = new Set<string>();
-    const calculated = [...op.assessment.filter(x => x.factor === "Development cost").flatMap(x => x.statements.filter(s => !s.basis.includes("record"))), ...op.topics.flatMap(t => t.statements.filter(s => s.basis.includes("calculated")))]
+    const calculated = [...op.assessment.filter(x => x.factor === "Development cost").flatMap(x => x.statements.filter(s => !s.basis.includes("record"))), ...op.topics.flatMap(t => t.statements.filter(s => s.basis.length === 1 && s.basis[0] === "calculated"))]
       .filter(s => (seen.has(s.text) ? false : (seen.add(s.text), true))).slice(0, 14);
     // Topics not established, with identical reasons (typically "no deep investigation") stated once.
     const byReason = new Map<string, string[]>();
@@ -148,7 +148,8 @@ export function buildCampaignReport(i: CampaignReportInput): CampaignReport {
   const PHASES = ["screen", "deep", "rank", "done"], reached = (p: string) => PHASES.indexOf(C.phase) > PHASES.indexOf(p) || complete;
   const types = spec.opportunityTypes;
   const hitsTotal = s0 ? Object.entries(s0.hits).filter(([t]) => types.includes(t as never)).reduce((s, [, v]) => s + v, 0) : null;
-  const stageStatus = (done: boolean, active: boolean): CampaignReport["stages"][number]["status"] => (done ? "complete" : failed ? "stopped" : active ? "in_progress" : "not_reached");
+  const running = C.status === "running" || C.status === "waiting";
+  const stageStatus = (done: boolean, active: boolean): CampaignReport["stages"][number]["status"] => (done ? "complete" : failed ? "stopped" : active && running ? "in_progress" : "not_reached");
   const investigatedOps = ops.filter(x => x.k.investigationId);
   const stages: CampaignReport["stages"] = [
     { title: "Stage 0 · Candidates from TRRC bulk records", status: stageStatus(!!s0, C.phase === "screen" && !s0),

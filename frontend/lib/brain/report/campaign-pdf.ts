@@ -6,12 +6,12 @@ import React from "react";
 import { Document, Link, Page, Text, View, renderToBuffer } from "@react-pdf/renderer";
 import { PDF, stampPageNumbers } from "./pdf";
 import { BASIS_LABEL } from "./opportunity";
-import { BASIS_COLOR, legend, STANDING_COLOR, statements } from "./opportunity-pdf";
+import { BASIS_COLOR, legend, section, STANDING_COLOR, statements } from "./opportunity-pdf";
 import type { CampaignReport, CampaignSectionKey } from "./campaign";
 import type { CandidateClass } from "../../intelligence/contracts";
 
 const e = React.createElement;
-const { colors: c, styles: s, section, table, date } = PDF;
+const { colors: c, styles: s, table, date } = PDF;
 const STAGE_COLOR: Record<string, string> = { complete: c.green, in_progress: c.teal, not_reached: c.faint, stopped: c.red };
 const STAGE_LABEL: Record<string, string> = { complete: "Complete", in_progress: "In progress", not_reached: "Not reached", stopped: "Stopped" };
 
@@ -52,7 +52,7 @@ function Report({ m, origin }: { m: CampaignReport; origin: string }) {
       h3("Why candidates were rejected"),
       m.rejection.length ? table([{ label: "Reason", w: "78%" }, { label: "Candidates", w: "22%" }], m.rejection.map(r => [r.reason, String(r.candidates)])) : e(Text, { style: s.p }, m.counts.kept ? "No candidate was rejected." : "No candidates have been assessed.")),
     sec("ranking", e(Text, { style: s.small }, "Ranked strictly in order: class, then rock quality, then development cost, then economics, then upside. There is no weighted score. A candidate without measured rock is never more than a research lead."),
-      ...(m.ranking.length ? [table([{ label: "#", w: "4%" }, { label: "Candidate", w: "25%" }, { label: "Standing", w: "12%" }, { label: "Rock", w: "15%" }, { label: "Cost", w: "14%" }, { label: "Econ.", w: "8%" }, { label: "Evidence classes", w: "11%" }, { label: "Deep investigation", w: "11%" }],
+      ...(m.ranking.length ? [table([{ label: "#", w: "4%" }, { label: "Candidate", w: "22%" }, { label: "Standing", w: "11%" }, { label: "Rock", w: "14%" }, { label: "Cost", w: "14%" }, { label: "Econ.", w: "9%" }, { label: "Evidence classes", w: "15%" }, { label: "Deep investigation", w: "11%" }],
         m.ranking.map(r => [String(r.rank), `${r.subject}${r.formation ? ` · ${r.formation}` : ""} · ${r.opportunity}`, r.standing.label, r.rock, `${r.cost}${r.costEstimate ? `; ${r.costEstimate}` : ""}`, r.economics, r.evidence.map(x => BASIS_LABEL[x]).join(", ") || "—", r.deep])),
         ...m.ranking.filter(r => r.reportHref).map(r => e(View, { key: `l${r.id}`, style: { flexDirection: "row" } }, e(Text, { style: { fontSize: 7.5 } }, `Rank ${r.rank}: `), link(r.reportHref, "opportunity report (web)"), e(Text, { style: { fontSize: 7.5 } }, " · "), link(r.pdfHref, "PDF")))]
         : [note("No candidates", m.status.complete ? "The screen found no candidates in this area for the request; the stages and limitations say what it examined." : "No candidate has been assessed yet.")])),

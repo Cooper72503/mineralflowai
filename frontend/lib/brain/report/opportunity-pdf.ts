@@ -10,7 +10,9 @@ import { BASIS_LABEL, BASIS_NOTE, BASIS_ORDER, TOPIC_STATUS_LABEL, type Opportun
 import type { CandidateClass } from "../../intelligence/contracts";
 
 const e = React.createElement;
-const { colors: c, styles: s, section, table, date } = PDF;
+const { colors: c, styles: s, table, date } = PDF;
+/** A numbered section with room after it. */
+export const section = (n: string, title: string, ...children: React.ReactNode[]) => [...PDF.section(n, title, ...children), e(View, { key: `${n}-end`, style: { height: 12 } })];
 export const BASIS_COLOR: Record<StatementBasis, string> = { measured: c.green, calculated: c.teal, published_regional: c.amber, offset_analog: c.ink, hypothesis: c.muted, screening: c.faint, record: c.muted };
 export const STANDING_COLOR: Record<CandidateClass, [string, string]> = { supported_opportunity: [c.green, c.greenDim], research_lead: [c.amber, c.amberDim], rejected: [c.red, c.redDim] };
 const STATUS_COLOR: Record<Topic["status"], string> = { established: c.green, partial: c.amber, not_established: c.red };

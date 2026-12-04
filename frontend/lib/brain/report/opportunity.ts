@@ -290,7 +290,7 @@ export function buildOpportunityReport(o: OpportunityInput): OpportunityReport {
         for (const t of base?.targets ?? []) if (t.items.length) S.push(st(`${t.label}: ${t.items.join("; ")}. ${t.note}`, ["calculated"], comp("overlooked")?.refs ?? []));
         if (pf.profile) {
           const by = (s: string) => pf.profile!.formations.filter(f => f.penetration.status === s).length;
-          S.push(st(`${pf.source}: ${pf.profile.formations.length} formations (${by("penetrated")} penetrated, ${by("not_reached")} not reached, ${by("uncertain")} uncertain).`, ["calculated"]));
+          S.push(st(`${pf.source}: ${pf.profile.formations.length} formation${pf.profile.formations.length === 1 ? "" : "s"} (${by("penetrated")} penetrated, ${by("not_reached")} not reached, ${by("uncertain")} uncertain).`, ["calculated"]));
           if (fa) S.push(st(`${fa.formation} in the profile: ${fa.penetration.status.replace("_", " ")} — ${fa.penetration.basis}`, [fa.penetration.provenance.class]));
         }
         if (base) set(fromComps(["formations"])); else reason = noDeep;
@@ -459,6 +459,6 @@ export function buildOpportunityReport(o: OpportunityInput): OpportunityReport {
     screening: { basis: (c.screeningBasis ?? []).map(x => st(x, ["screening"])), cautions: (c.cautions ?? []).map(x => st(x, ["screening"])), against: (c.against ?? []).map(x => st(x, [/^Deep investigation/.test(x) ? "record" : "screening"])), reasons: (c.reasons ?? []).map(x => st(x, ["screening"])) },
     profile: pf.profile ? { source: pf.source, rows, gaps: pf.profile.gaps ?? [] } : { source: null, reason: pf.reason },
     topics, references, evidenceClasses, base,
-    provenance: `Prepared by MineralFlow from discovery campaign ${o.campaign.id.slice(0, 8)}: the candidate's screening basis and rock-first assessment as stored with the campaign${base ? `, and the accepted result of deep investigation ${inv!.id.slice(0, 8)} (Part II, unchanged)` : `; ${noDeep.charAt(0).toLowerCase()}${noDeep.slice(1)}`} The report adds no facts. Every statement carries its evidence class; a topic the evidence does not support is marked not established with the reason. A screening report, not a reserves report, an appraisal or a title opinion. Professional review is required before any decision.`,
+    provenance: `Prepared by MineralFlow from discovery campaign ${o.campaign.id.slice(0, 8)}: the candidate's screening basis and rock-first assessment as stored with the campaign${base ? `, and the accepted result of deep investigation ${inv!.id.slice(0, 8)} (Part II, unchanged).` : `; ${noDeep.charAt(0).toLowerCase()}${noDeep.slice(1)}`} The report adds no facts. Every statement carries its evidence class; a topic the evidence does not support is marked not established with the reason. A screening report, not a reserves report, an appraisal or a title opinion. Professional review is required before any decision.`,
   };
 }
