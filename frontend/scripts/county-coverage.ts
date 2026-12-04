@@ -2,7 +2,12 @@
  * What MineralFlow holds for one county, formation by formation: filed tops, TRRC-listed well logs over each
  * formation's filed top, completions and field production, and public core. Read-only on the bulk store.
  *
- *   npx tsx scripts/county-coverage.ts 151 [bulk-store-dir] --json out.json --md out.md
+ *   npx tsx scripts/county-coverage.ts 151 [bulk-store-dir] --json out.json --md out.md \
+ *     [--log-manifest logs.csv] [--wells-manifest wells.csv]
+ *
+ * --log-manifest: every log on TRRC's Well Log Lists for the county, in the Energy-Depot request manifest format.
+ * --wells-manifest: every wellbore in the county with its completion date, filed tops, listed logs and the era
+ *   that says where its logs would be held (for a Central Records request).
  *
  * Output: aggregates, TRRC field names and API numbers only (no lease, operator or survey names).
  */
@@ -19,13 +24,13 @@ import { COUNTY_DISTRICTS } from "../lib/trrc/county-districts";
 
 const args = process.argv.slice(2);
 const flag = (n: string) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : null; };
-const pos = args.filter((a, k) => !a.startsWith("--") && !["--json", "--md"].includes(args[k - 1] ?? ""));
+const pos = args.filter((a, k) => !a.startsWith("--") && !["--json", "--md", "--log-manifest", "--wells-manifest"].includes(args[k - 1] ?? ""));
 const county = pos[0] ?? "151", dir = pos[1] ?? path.join(os.homedir(), "Mineral-ai-worktrees/bulk-store");
 const countyName = COUNTY_DISTRICTS[county]?.county ?? county;
 const lines = <T>(p: string): T[] => (existsSync(p) ? gunzipSync(readFileSync(p)).toString("utf8").split("\n").filter(Boolean).map(l => JSON.parse(l) as T) : []);
 const json = <T>(p: string): T => JSON.parse(gunzipSync(readFileSync(p)).toString("utf8")) as T;
 
-interface LogRow { id: string; api10: string; format: string; families: string[]; topFt: number | null; bottomFt: number | null; imageMb: number | null; logDate: string | null; fieldName: string | null; listedIn: string[] }
+interface LogRow { id: string; api10: string; format: string; families: string[]; topFt: number | null; bottomFt: number | null; imageMb: number | null; logDate: string | null; fieldName: string | null; typeLabel: string | null; listing?: { month: string }; listedIn: string[] }
 const comps = lines<StoredCompletion>(path.join(dir, "completions", `${county}.ndjson.gz`));
 const wbs = lines<BulkWellbore>(path.join(dir, "wellbore", `${county}.ndjson.gz`));
 const logs = lines<LogRow>(path.join(dir, "welllogs/by-county", `${county}.ndjson.gz`));
@@ -137,5 +142,38 @@ if (mp) {
   md.push("", "| Field (TRRC) | Number | Class | County's own | Wells here (index) | Discovery | Depth ft | 2025 oil bbl (field total) | Cumulative oil bbl (field total) | Producing wells |", "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |");
   for (const r of fieldRows.filter(x => x.inOilAnnualReport || x.wellsHereInIndex)) md.push(`| ${r.field} | ${r.fieldNo} | ${r.classification ?? ""} | ${r.countyOwn ? "yes" : "no (multi-county)"} | ${r.wellsHereInIndex} | ${r.discovery ?? ""} | ${r.depthFt ?? ""} | ${r.oil2025Bbl?.toLocaleString("en-US") ?? "not in olf334"} | ${r.cumulativeOilBbl?.toLocaleString("en-US") ?? ""} | ${r.producingWells ?? ""} |`);
   writeFileSync(mp, md.join("\n") + "\n");
+}
+// ── request manifests: API numbers, dates, TRRC field names and filed units only ──
+const csv = (rows: (string | number | null | undefined)[][]) => rows.map(r => r.map(v => { const s = v == null ? "" : String(v); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }).join(",")).join("\n") + "\n";
+const lmp = flag("--log-manifest");
+if (lmp) writeFileSync(lmp, csv([["trrc_file", "api10", "county", "field_name", "log_date", "format", "type_label", "top_ft", "bottom_ft", "image_mb", "list_month"],
+  ...[...logs].sort((a, b) => a.api10.localeCompare(b.api10) || (a.logDate ?? "").localeCompare(b.logDate ?? "") || a.id.localeCompare(b.id))
+    .map(l => [l.id, l.api10, countyName.toUpperCase(), l.fieldName, l.logDate, l.format, l.typeLabel, l.topFt, l.bottomFt, l.imageMb, l.listing?.month ?? l.listedIn[0]])]));
+/**
+ * Where a well's logs would be held, by its completion date (TRRC "Oil and Gas Well Records" page and BEG Geophysical Log
+ * Facility page, read 4 December 2026): TRRC has imaged logs since July 2004 and lists them monthly from July 2006; logs
+ * from September 1985 are also on paper and microfiche at TRRC; Texas required a log for each new, deepened or plugged
+ * well from 1985, and BEG's GLF holds the RRC log collection since then. Before 1985 that requirement did not apply.
+ * A well with a listed log may still have older logs that are not listed.
+ */
+const eraOf = (date: string | null, listed: number) => {
+  if (listed) return "listed";
+  if (!date) return "date_unknown";
+  const k = date.length === 4 ? `${date}-00` : date.slice(0, 7);
+  return k >= "2006-07" ? "2006_on_not_listed" : k >= "2004-07" ? "2004_2006_imaged_not_listed" : k >= "1985-00" ? "1985_2004_paper_or_glf" : "before_1985";
+};
+const wmp = flag("--wells-manifest");
+if (wmp) {
+  const wbBy = new Map(wbs.map(w => [w.api10, w])), commonOther = new Set(oTable.map(r => r.formation));
+  const compBy = new Map<string, StoredCompletion[]>(); for (const c of comps) (compBy.get(c.api10) ?? compBy.set(c.api10, []).get(c.api10)!).push(c);
+  const rows = [...wellsAll].sort().map(api => {
+    const w = wbBy.get(api), pk = compBy.get(api) ?? [];
+    const date = w?.originalCompletionDate ?? (w?.completions ?? []).map(s => s.date).filter((d): d is string => !!d).sort()[0] ?? pk.map(c => c.completedOn ?? c.approvedOn).filter((d): d is string => !!d).sort()[0] ?? null;
+    const listed = logsBy.get(api) ?? [];
+    // Unrecognised units only where 10 or more wells file them: free text filed once can carry anything.
+    const filed = [...(tops.get(api)?.keys() ?? [])], other = [...(otherTops.get(api)?.keys() ?? [])].filter(u => commonOther.has(u));
+    return [api, county, date, w ? (w.plugged ? "y" : "n") : "", w?.totalDepthFt ?? null, filed.join(";"), other.join(";"), pk.length, listed.length, listed.filter(l => l.format === "las").length, eraOf(date, listed.length)];
+  });
+  writeFileSync(wmp, csv([["api10", "county_code", "completion_date", "plugged", "total_depth_ft", "filed_tops_canonical", "filed_tops_other_units", "completion_packets_2020_on", "logs_on_trrc_lists", "las_on_trrc_lists", "log_era"], ...rows]));
 }
 console.log(JSON.stringify({ wells: out.wells, logs: out.logs, fields: { count: out.fields.count, countyOwn: out.fields.countyOwn, ownInOilAnnualReport: out.fields.ownInOilAnnualReport, ownWithOil2025: out.fields.ownWithOil2025, ownOil2025Bbl: out.fields.ownOil2025Bbl, ownGasOnly: out.fields.ownGasOnly, classifications: out.fields.classifications }, formations: fTable.length, cores: out.publicCores }, null, 1));
