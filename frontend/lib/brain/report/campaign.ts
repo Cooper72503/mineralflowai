@@ -186,7 +186,8 @@ export function buildCampaignReport(i: CampaignReportInput): CampaignReport {
 
   const statement = complete ? `Complete. ${plural(ranked.length, "candidate")} ranked; ${plural(investigatedOps.length, "deep investigation")}.`
     : failed ? `The campaign stopped${C.errorSummary ? `: ${C.errorSummary}` : ""}. The stages it completed are reported as they stand.`
-      : `In progress (${C.stage}). The counts and ranking below are as of preparation and will change.`;
+      : C.status === "queued" ? "Queued: no stage has run yet. This report states the request as parsed; nothing has been screened."
+        : `In progress (${C.stage}). The counts and ranking below are as of preparation and will change.`;
 
   // References: datasets, investigations, and the screening sources behind the assessments, by dataset.
   const bySet = new Map<string, Set<string>>();
