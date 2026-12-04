@@ -4,7 +4,7 @@
  * factor k (block average): image pixel coordinate u maps to working coordinate x0 + u·k (pixel edges, so a box
  * [u0, u1] covers working columns [x0 + u0·k, x0 + u1·k]).
  */
-import type { GrayImage } from "../raster-log-image";
+import { hueDeg, type GrayImage } from "../raster-log-image";
 import { toPng } from "../raster-log";
 import type { ImageId } from "./schema";
 import type { VisionImage } from "./types";
@@ -19,15 +19,47 @@ export function reductionFor(w: number, h: number, limits: { maxLongEdgePx: numb
   return k;
 }
 
-/** Rows [y0, y0+h) and columns [x0, x0+w) of the image, reduced by k (each output pixel the mean of its block; edge blocks average what exists). */
-export function reduceRegion(img: GrayImage, x0: number, y0: number, w: number, h: number, k: number): GrayImage {
-  const ow = Math.ceil(w / k), oh = Math.ceil(h / k), data = new Uint8Array(ow * oh);
+/**
+ * Rows [y0, y0+h) and columns [x0, x0+w) of the image, reduced by k (each output pixel the mean of its block; edge
+ * blocks average what exists). With `colour` and a hue plane, the output keeps one: a block has colour when at least a
+ * third of its pixels have, with their mean hue.
+ */
+export function reduceRegion(img: GrayImage, x0: number, y0: number, w: number, h: number, k: number, colour = false): GrayImage {
+  const ow = Math.ceil(w / k), oh = Math.ceil(h / k), data = new Uint8Array(ow * oh), src = colour ? img.hue : undefined, hue = src ? new Uint8Array(ow * oh) : undefined;
   for (let v = 0; v < oh; v++) for (let u = 0; u < ow; u++) {
-    let s = 0, n = 0;
-    for (let y = y0 + v * k; y < Math.min(y0 + h, y0 + (v + 1) * k); y++) for (let x = x0 + u * k; x < Math.min(x0 + w, x0 + (u + 1) * k); x++) { s += img.data[y * img.width + x]; n++; }
+    let s = 0, n = 0, hs = 0, hc = 0, m = 0;
+    for (let y = y0 + v * k; y < Math.min(y0 + h, y0 + (v + 1) * k); y++) for (let x = x0 + u * k; x < Math.min(x0 + w, x0 + (u + 1) * k); x++) {
+      const i = y * img.width + x; s += img.data[i]; n++;
+      if (src && src[i]) { const a = (hueDeg(src[i]) * Math.PI) / 180; hs += Math.sin(a); hc += Math.cos(a); m++; }
+    }
     data[v * ow + u] = n ? Math.round(s / n) : 255;
+    if (hue && m && 3 * m >= n) { let d = (Math.atan2(hs, hc) * 180) / Math.PI; if (d < 0) d += 360; hue[v * ow + u] = 1 + (Math.round(d / 2) % 180); }
   }
-  return { width: ow, height: oh, data };
+  return { width: ow, height: oh, data, ...(hue ? { hue } : {}) };
+}
+
+/** RGB of a hue (degrees) at full saturation and value. */
+function pureRgb(h: number): [number, number, number] {
+  const f = (n: number) => { const k = (n + h / 60) % 6; return Math.round(255 * (1 - Math.max(0, Math.min(k, 4 - k, 1)))); };
+  return [f(5), f(3), f(1)];
+}
+
+/** PNG of an image with a hue plane: a pixel with colour is its hue at the pixel's gray level (darkened, or lightened toward white); the others gray. */
+export async function toPngColour(img: GrayImage): Promise<Buffer> {
+  const { createCanvas } = await import("@napi-rs/canvas");
+  const c = createCanvas(img.width, img.height), g = c.getContext("2d"), id = g.createImageData(img.width, img.height), hue = img.hue!;
+  for (let i = 0; i < img.data.length; i++) {
+    const v = img.data[i];
+    let r = v, gg = v, b = v;
+    if (hue[i]) {
+      const p = pureRgb(hueDeg(hue[i])), l = (p[0] * 19595 + p[1] * 38470 + p[2] * 7471 + 0x8000) >> 16;
+      const t = v <= l ? v / Math.max(1, l) : (v - l) / Math.max(1, 255 - l);
+      [r, gg, b] = v <= l ? p.map(q => Math.round(q * t)) : p.map(q => Math.round(q + (255 - q) * t));
+    }
+    id.data[i * 4] = r; id.data[i * 4 + 1] = gg; id.data[i * 4 + 2] = b; id.data[i * 4 + 3] = 255;
+  }
+  g.putImageData(id, 0, 0);
+  return c.toBuffer("image/png");
 }
 
 /** Working-image coordinates of an image position. */
@@ -59,8 +91,10 @@ export async function prepareImages(img: GrayImage, dpi: number, section: { y0: 
   ];
   const out: PreparedImage[] = [];
   for (const r of regions) {
-    const g = reduceRegion(img, r.x0, r.y0, r.w, r.h, r.k);
-    out.push({ id: r.id, description: r.description, png: await toPng(g), width: g.width, height: g.height, factor: r.k, x0: r.x0, y0: r.y0 });
+    // A colour scan's scale box and body are shown in colour (PREP.colourImages); the overview stays gray.
+    const colour = PREP.colourImages && !!img.hue && r.id !== "overview";
+    const g = reduceRegion(img, r.x0, r.y0, r.w, r.h, r.k, colour);
+    out.push({ id: r.id, description: r.description, png: g.hue ? await toPngColour(g) : await toPng(g), width: g.width, height: g.height, factor: r.k, x0: r.x0, y0: r.y0 });
   }
   return out;
 }
