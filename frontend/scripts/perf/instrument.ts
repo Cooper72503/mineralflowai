@@ -7,10 +7,12 @@
  *  - GC: PerformanceObserver "gc" entries; count and pause time by kind
  *  - memory: process.memoryUsage() sampled every 25 ms (rss, heapUsed) and process.resourceUsage().maxRSS
  *  - CPU: process.cpuUsage() per phase
+ *  - event loop: the longest time the loop was blocked (monitorEventLoopDelay, and a 100 ms timer's worst lateness):
+ *    what the worker's other jobs (heartbeats, Brain streams, Playwright) wait while a campaign screens
  */
 import fs from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
-import { PerformanceObserver, constants as perfConstants } from "node:perf_hooks";
+import { PerformanceObserver, constants as perfConstants, monitorEventLoopDelay } from "node:perf_hooks";
 import zlib from "node:zlib";
 
 export interface IoCounter { reads: number; bytes: number; ms: number }
@@ -52,6 +54,13 @@ new PerformanceObserver(list => {
   }
 }).observe({ entryTypes: ["gc"] });
 
+const eld = monitorEventLoopDelay({ resolution: 10 }); eld.enable();
+/** Worst lateness of a 100 ms timer: the longest stretch with no macrotask turn. */
+export const loop = { worstLateMs: 0, over1s: 0 };
+let expected = performance.now() + 100;
+const lag = setInterval(() => { const late = performance.now() - expected; loop.worstLateMs = Math.max(loop.worstLateMs, late); if (late > 1000) loop.over1s++; expected = performance.now() + 100; }, 100); lag.unref();
+export function eventLoop() { return { maxBlockedMs: Math.round(Math.max(eld.max / 1e6, loop.worstLateMs)), p99Ms: Math.round(eld.percentile(99) / 1e6), timerLateOver1s: loop.over1s }; }
+
 const sample = () => { const m = process.memoryUsage(); mem.samples++; mem.peakRss = Math.max(mem.peakRss, m.rss); mem.peakHeapUsed = Math.max(mem.peakHeapUsed, m.heapUsed); };
 const timer = setInterval(sample, 25); timer.unref();
 export { sample };
@@ -84,7 +93,7 @@ export function delta(a: Snapshot, b: Snapshot) {
 
 export function finalMemory() {
   sample();
-  return { peakRssMB: r(Math.max(mem.peakRss, process.resourceUsage().maxRSS * 1024) / 2 ** 20), sampledPeakRssMB: r(mem.peakRss / 2 ** 20), peakHeapUsedMB: r(mem.peakHeapUsed / 2 ** 20), samples: mem.samples,
+  return { eventLoop: eventLoop(), peakRssMB: r(Math.max(mem.peakRss, process.resourceUsage().maxRSS * 1024) / 2 ** 20), sampledPeakRssMB: r(mem.peakRss / 2 ** 20), peakHeapUsedMB: r(mem.peakHeapUsed / 2 ** 20), samples: mem.samples,
     gcByKind: Object.fromEntries(Object.entries(gc.byKind).map(([k, v]) => [k, { count: v.count, ms: r(v.ms) }])) };
 }
 

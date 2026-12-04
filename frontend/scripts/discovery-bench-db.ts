@@ -1,0 +1,103 @@
+/**
+ * Database calls of a discovery campaign, per phase, through the job's CampaignDb (lib/intelligence/discovery/job.ts
+ * maps each call to Supabase requests). Runs the campaign step by step (stepCampaign, as the worker does) against an
+ * in-memory database that counts every call, its Supabase round trips and the bytes it reads or writes. Deep
+ * investigations are simulated: each runs for --polls worker polls, then concludes ("investigate further", no log
+ * evaluation, $1.50). Stage 1's profiles come from a golden file of scripts/discovery-bench.ts (--golden), so the
+ * screen is the real one without re-profiling; without it, profiles are built on the store (slow).
+ *
+ *   npx tsx scripts/discovery-bench-db.ts --store <dir> [--golden <file.json.gz>] ["<request>"] [--circle lat,lng,mi] [--polls 10] [--report out.json]
+ */
+import { readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { gunzipSync } from "node:zlib";
+import { bulkStore, type StoreManifest } from "../lib/geology/bulk/store";
+import { formationProfiler } from "../lib/intelligence/formation/profile";
+import { basinOf, developmentCost } from "../lib/intelligence/discovery/wiring";
+import { parseCampaignRequest } from "../lib/intelligence/discovery/parse";
+import { stepCampaign, type CampaignDb, type CampaignRow, type CandidateRow, type EnqueueOutcome, type InvestigationRow } from "../lib/intelligence/discovery/campaign";
+import type { Subject, SubjectFormationProfile } from "../lib/intelligence/contracts";
+
+const args = process.argv.slice(2);
+const flag = (k: string) => { const i = args.indexOf(k); if (i < 0) return null; const v = args[i + 1]; args.splice(i, 2); return v; };
+const dir = flag("--store"), golden = flag("--golden"), circle = flag("--circle"), reportOut = flag("--report");
+const polls = Number(flag("--polls") ?? 10);
+const query = args[0] ?? "Find overlooked conventional oil opportunities in Fisher County.";
+if (!dir) { console.error("--store is required"); process.exit(2); }
+const c = circle?.split(",").map(Number);
+const parsed = parseCampaignRequest(query, c?.length === 3 ? { mapArea: { kind: "circle", lat: c[0], lng: c[1], radiusMiles: c[2] } } : {});
+if (!parsed.ok) { console.error(parsed.message); process.exit(2); }
+const spec = parsed.spec;
+
+const subjectKey = (s: Subject) => JSON.stringify(s);
+type Count = { calls: number; roundTrips: number; readBytes: number; writeBytes: number };
+const phases: Record<string, Record<string, Count>> = {};
+let phase = "screen";
+const tick = (method: string, roundTrips: number, readBytes = 0, writeBytes = 0) => {
+  const p = (phases[phase] ??= {}); const x = (p[method] ??= { calls: 0, roundTrips: 0, readBytes: 0, writeBytes: 0 });
+  x.calls++; x.roundTrips += roundTrips; x.readBytes += readBytes; x.writeBytes += writeBytes;
+};
+const size = (x: unknown) => Buffer.byteLength(JSON.stringify(x ?? null));
+
+/** Counts calls as supabaseCampaignDb (job.ts) issues them: fenced writes add one request each. */
+class CountingDb implements CampaignDb {
+  campaign: CampaignRow & Record<string, unknown>;
+  rows: CandidateRow[] = [];
+  invs = new Map<string, InvestigationRow & { polls: number }>();
+  extra: Record<string, unknown> = {};
+  constructor() { this.campaign = { id: "bench", user_id: "u", query, spec_json: spec, phase: "screen", deep_planned: spec.limits.deepInvestigations, budget_usd: spec.limits.budgetUsd, spent_usd: 0, notes_json: [] }; }
+  async update(p: Record<string, unknown>) { tick("update (fenced)", 1, 0, size(p)); Object.assign(this.campaign, p); }
+  async insertCandidates(rows: Omit<CandidateRow, "id" | "investigation_id" | "deep_status">[]) {
+    tick("insertCandidates", 1 + Math.ceil(rows.length / 50), 0, size(rows));
+    rows.forEach((r, i) => this.rows.push({ ...structuredClone(r), id: `cand-${this.rows.length + i}`, investigation_id: null, deep_status: "none" }));
+  }
+  async candidates() { const out = this.rows.map(r => structuredClone(r)); tick("candidates (read all)", 1, size(out)); return out; }
+  async updateCandidate(id: string, p: Partial<CandidateRow>) { tick("updateCandidate (fenced)", 2, 0, size(p)); Object.assign(this.rows.find(r => r.id === id)!, structuredClone(p)); }
+  async investigations(ids: string[]) { const out = ids.map(id => this.invs.get(id)!).filter(Boolean).map(({ polls: _, ...i }) => structuredClone(i)); tick("investigations", 1, size(out)); return out; }
+  async enqueueInvestigation(a: { candidateId: string }): Promise<EnqueueOutcome> {
+    tick("enqueueInvestigation (rpc)", 1);
+    if ([...this.invs.values()].some(i => i.status === "queued" || i.status === "running")) return { outcome: "busy" };
+    const id = `00000000-0000-0000-0000-${String(this.invs.size + 1).padStart(12, "0")}`;
+    this.invs.set(id, { id, status: "queued", outcome: null, cost_usd: 0, result_json: null, error_summary: null, polls: 0 });
+    const r = this.rows.find(x => x.id === a.candidateId)!; r.investigation_id = id; r.deep_status = "queued";
+    return { outcome: "queued", investigationId: id };
+  }
+  /** The Brain worker between two campaign polls. */
+  advance() {
+    for (const i of this.invs.values()) {
+      if (i.status === "queued") i.status = "running";
+      else if (i.status === "running" && ++i.polls >= polls)
+        Object.assign(i, { status: "complete", outcome: "concluded", cost_usd: 1.5, result_json: { finding: { recommendation: "investigate_further", recommendationReasoning: "Simulated conclusion for the database benchmark.", assessment: { components: [] } }, ledger: { evidence: [] } } });
+    }
+  }
+}
+
+async function main() {
+  const store = bulkStore(path.resolve(dir!))!;
+  const storeRef = { dir: store.dir, manifest: JSON.parse(readFileSync(path.join(store.dir, "manifest.json"), "utf8")) as StoreManifest };
+  let profile = formationProfiler(store)!;
+  if (golden) {
+    const g = JSON.parse(gunzipSync(readFileSync(golden)).toString("utf8")) as { stage1: { candidates: { subject: Subject; profile: SubjectFormationProfile | null }[] } };
+    const m = new Map(g.stage1.candidates.filter(x => x.profile).map(x => [subjectKey(x.subject), x.profile!]));
+    profile = async s => { const p = m.get(subjectKey(s)); if (!p) throw Error(`no golden profile for ${subjectKey(s)}`); return { ...p, builtAt: "golden" }; };
+  }
+  const db = new CountingDb();
+  const steps: { phase: string; status: string; stage: string }[] = [];
+  for (let i = 0; i < 500; i++) {
+    phase = db.campaign.phase === "screen" ? "screen" : db.campaign.phase === "deep" ? "deep (per poll)" : "rank";
+    tick("claim + finish (worker rpc)", 2);
+    const r = await stepCampaign(db.campaign, { db, store: storeRef, profile, cost: developmentCost, basinOf, deepEnabled: true });
+    steps.push({ phase, status: r.status, stage: r.stage });
+    if (r.status !== "waiting") break;
+    db.advance();
+  }
+  const sum = (o: Record<string, Count>) => Object.values(o).reduce((s, x) => ({ calls: s.calls + x.calls, roundTrips: s.roundTrips + x.roundTrips, readKB: s.readKB + x.readBytes / 1024, writeKB: s.writeKB + x.writeBytes / 1024 }), { calls: 0, roundTrips: 0, readKB: 0, writeKB: 0 });
+  const report = {
+    query, polls, steps: steps.length, deepPolls: steps.filter(s => s.phase.startsWith("deep")).length, final: steps.at(-1),
+    perPhase: Object.fromEntries(Object.entries(phases).map(([k, v]) => [k, { total: sum(v), methods: Object.fromEntries(Object.entries(v).map(([m, x]) => [m, { ...x, readBytes: undefined, writeBytes: undefined, readKB: Math.round(x.readBytes / 1024), writeKB: Math.round(x.writeBytes / 1024) }])) }])),
+    rows: db.rows.length,
+  };
+  console.log(JSON.stringify(report, null, 1));
+  if (reportOut) writeFileSync(reportOut, JSON.stringify(report, null, 1));
+}
+main().catch(e => { console.error(e); process.exit(1); });

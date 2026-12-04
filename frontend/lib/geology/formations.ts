@@ -441,6 +441,10 @@ function resolve(core: string): { unit: FormationUnit; match: MatchLevel; subuni
   return null;
 }
 
+/** Distinct filed names kept (MINERALFLOW_FORMATION_NAME_CACHE, default 50,000, about 15 MB); the oldest leave first. */
+const NORMALISED_MAX = Math.max(0, Number(process.env.MINERALFLOW_FORMATION_NAME_CACHE ?? 50_000) || 0);
+const NORMALISED = new Map<string, FormationMatch>();
+
 /**
  * Normalise a filed formation name to the canonical unit.
  *
@@ -454,6 +458,20 @@ function resolve(core: string): { unit: FormationUnit; match: MatchLevel; subuni
  *   normaliseFormation("VILLAGE BEND")                               → null (not a unit this dictionary holds)
  */
 export function normaliseFormation(filed: string): FormationMatch {
+  // Memoised: the result depends only on the filed text and the fixed dictionary above, and the same few thousand
+  // names are filed on hundreds of thousands of wells (a discovery campaign normalised them millions of times; the
+  // spelling-distance search made that 60% of its CPU). Each caller gets its own copy, so none can alter another's.
+  if (typeof filed !== "string" || NORMALISED_MAX === 0) return normaliseUncached(filed);
+  let m = NORMALISED.get(filed);
+  if (!m) {
+    m = normaliseUncached(filed);
+    if (NORMALISED.size >= NORMALISED_MAX) NORMALISED.delete(NORMALISED.keys().next().value!);
+    NORMALISED.set(filed, m);
+  }
+  return { ...m, flags: [...m.flags], parts: m.parts ? [...m.parts] : null };
+}
+
+function normaliseUncached(filed: string): FormationMatch {
   const none = (name: string, remark: string | null, boundary: "top" | "base" = "top"): FormationMatch => ({ filed, name, canonical: null, match: null, boundary, remark, flags: filingFlags(remark), subunit: null, parts: null, fuzzy: false, order: null });
   let s = (filed ?? "").toUpperCase().replace(/\s+/g, " ").trim();
   // Operator remarks follow " - " (sometimes "- " or " -"): "WOLFCAMP - HIGH PRESSURE, H2S".
