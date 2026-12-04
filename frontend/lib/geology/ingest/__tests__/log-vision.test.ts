@@ -13,6 +13,7 @@ import { digitizeImage, digitizeTiff, hybridAdmitted, tesseractEngine, RASTER_VA
 import type { GrayImage } from "../raster-log-image";
 import { outsideSchema, parseProposal, PROPOSAL_SCHEMA, type Proposal } from "../log-vision/schema";
 import { PREP, PROMPT, PROMPT_VERSION, TOL } from "../log-vision/protocol";
+import { SEP } from "../raster-separate";
 import { boxToWorking, prepareImages, reduceRegion, reductionFor, toWorking, type PreparedImage } from "../log-vision/prepare";
 import { chooseCurve, hasWholeName, printedNumber, ruleH1, ruleH2, ruleH3, ruleH4, ruleH5, ruleH6, ruleH7, SCALE_SOURCE, unitClass } from "../log-vision/verify";
 import { visionHook, type VisionService } from "../log-vision/hybrid";
@@ -112,7 +113,7 @@ describe("proposal schema", () => {
   });
 
   it("versions the prompt, schema, image preparation and tolerances together", () => {
-    expect(PROMPT_VERSION).toBe(createHash("sha256").update(JSON.stringify({ PROMPT, PROPOSAL_SCHEMA, PREP, TOL })).digest("hex").slice(0, 12));
+    expect(PROMPT_VERSION).toBe(createHash("sha256").update(JSON.stringify({ PROMPT, PROPOSAL_SCHEMA, PREP, TOL, SEP })).digest("hex").slice(0, 12));
     expect(PROMPT).toMatch(/Never report, estimate or describe a curve's value/);
   });
 

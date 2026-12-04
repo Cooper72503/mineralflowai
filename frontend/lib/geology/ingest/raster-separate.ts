@@ -28,7 +28,7 @@ export const SEP = {
   /** A legend line is a band of consecutive inked rows at most this thick (in): its edge rows may be partial (a scanned pen line is blurred), at least one row is a line, and no row is of the other line kind. */
   legendMaxIn: 0.04,
   /** A row with ink over less than this fraction of the measured width is blank (scan specks, a crossing frame ruling). */
-  legendBlankInk: 0.005,
+  legendBlankInk: 0.01,
   /** A name's printed line ends within this distance (in) below the centre of its OCR box. */
   nameLineMaxIn: 0.2,
   /** Rows just below the name line's bottom that may still hold its glyphs (descenders), in inches. */
