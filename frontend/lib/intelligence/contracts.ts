@@ -42,8 +42,11 @@ export interface SurfaceEstimate {
   formation: string;
   /** Subsea elevation of the top (ft, negative below sea level). */
   subseaFt: number;
-  /** Cross-validated absolute error for this formation and area (P50 and P90, ft), and the sample it rests on. */
-  uncertainty: { p50Ft: number; p90Ft: number; n: number; area: string; method: string };
+  /**
+   * Cross-validated absolute error for this formation and area (P50 and P90, ft), the median signed error
+   * (surface − filed, ft; positive when the surface is shallower), the sample it rests on, and where it is recorded.
+   */
+  uncertainty: { p50Ft: number; p90Ft: number; n: number; area: string; method: string; biasFt: number; citation: string };
   /** Control wells used, and the nearest one's distance. */
   control: { n: number; nearestMiles: number };
   provenance: Provenance;

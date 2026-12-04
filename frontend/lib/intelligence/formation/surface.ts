@@ -186,6 +186,19 @@ export interface UncertaintyTable {
   formations: Record<string, Record<string, Cell>>;
 }
 export const MIN_N = 20;
+export const UNCERTAINTY_TABLE = "frontend/lib/intelligence/formation/data/surface-uncertainty.json";
+const BONE_SPRING_DOC = "docs/validation/bone-spring-discrepancy-results-2026-12-03.md";
+
+/**
+ * The measured error of a surface estimate as a sentence: P50/P90, the median signed error, the area and n, cited.
+ * For the First–Third Bone Spring it adds that filed tops of these cycles follow two member conventions.
+ */
+export function uncertaintyNote(formation: string, u: SurfaceEstimate["uncertainty"]): string {
+  const bs = /^(First|Second|Third) Bone Spring$/.test(formation)
+    ? ` Its control is tops filed under the cycle's own name, bare or as the sand; operators file these cycles' tops at the carbonate member or at the sand, which differ by hundreds of feet and in some counties share the bare name (${BONE_SPRING_DOC}), so this error includes that mixture.`
+    : "";
+  return `Cross-validated error ${u.p50Ft} ft P50 / ${u.p90Ft} ft P90, median ${u.biasFt >= 0 ? "+" : ""}${u.biasFt} ft (surface − filed; ${u.area}, n ${u.n}; ${u.citation}). The estimate is not adjusted by it.${bs}`;
+}
 
 let cachedTable: UncertaintyTable | null | undefined;
 /** The committed table (data/surface-uncertainty.json), or null when absent. */
@@ -209,8 +222,9 @@ export function lookupUncertainty(table: UncertaintyTable, formation: string, at
   const areas = [at.county ? `county:${at.county}` : null, at.basin ? `basin:${at.basin}` : null, "state"].filter((x): x is string => !!x);
   const b = bandOf(at.nearestMiles);
   const name = (a: string) => a === "state" ? "Texas (statewide)" : a.startsWith("county:") ? `${table.counties[a.slice(7)] ?? a.slice(7)} County` : a.slice(6);
-  for (const a of areas) { const c = f[a]?.bands[b]; if (c && c[0] >= table.minN) return { p50Ft: c[1], p90Ft: c[2], n: c[0], area: `${formation}, ${name(a)}, nearest control ${bandLabel(b)}`, method: table.method }; }
-  for (const a of areas) { const c = f[a]?.all; if (c && c[0] >= table.minN) return { p50Ft: c[1], p90Ft: c[2], n: c[0], area: `${formation}, ${name(a)}, all distances`, method: table.method }; }
+  const citation = `${UNCERTAINTY_TABLE} (built ${table.builtAt.slice(0, 10)} from the TRRC bulk store of ${table.store.builtAt.slice(0, 10)})`;
+  for (const a of areas) { const c = f[a]?.bands[b]; if (c && c[0] >= table.minN) return { p50Ft: c[1], p90Ft: c[2], n: c[0], biasFt: c[3], area: `${formation}, ${name(a)}, nearest control ${bandLabel(b)}`, method: table.method, citation }; }
+  for (const a of areas) { const c = f[a]?.all; if (c && c[0] >= table.minN) return { p50Ft: c[1], p90Ft: c[2], n: c[0], biasFt: c[3], area: `${formation}, ${name(a)}, all distances`, method: table.method, citation }; }
   return null;
 }
 
