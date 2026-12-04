@@ -19,6 +19,7 @@ import type { StoredCompletion } from "../lib/geology/bulk/store";
 import type { BulkWellbore } from "../lib/geology/bulk/full-wellbore";
 import { normaliseFormation } from "../lib/geology/formations";
 import { fieldFormation } from "../lib/intelligence/formation/profile";
+import { parseFieldName } from "../lib/geology/san-andres-roz";
 import coreIndex from "../lib/intelligence/formation/data/cores-usgs-crc-texas.json";
 import { COUNTY_DISTRICTS } from "../lib/trrc/county-districts";
 
@@ -100,15 +101,24 @@ const completedOnly = [...completedIn.entries()].filter(([f]) => !formations.has
 const fldtpe = json<{ district: string; number: string; county: string; multiCounty: boolean; classification: string; name: string }[]>(path.join(dir, "fields/fields.json.gz"));
 const ft = new Map(fldtpe.map(f => [f.number, f]));
 const prodBy = new Map(prod.map(p => [p.fieldNo, p]));
+// The unit a field name gives, read more loosely than fieldFormation: the nomenclature's canonical unit at any match
+// class (fieldFormation rejects interpretive matches such as "CANYON SD."), else the reservoir text without depths.
+const namedUnitOf = (name: string) => {
+  const r = parseFieldName(name).reservoir?.replace(/[\d,.]+\s*(FT\.?)?/g, " ").replace(/\s+/g, " ").trim() || null;
+  if (!r) return null;
+  return normaliseFormation(r).canonical ?? r.toUpperCase();
+};
 const fieldNos = new Set([...fldtpe.filter(f => f.county === county).map(f => f.number), ...prod.filter(p => (p.county ?? "").toUpperCase() === countyName.toUpperCase()).map(p => p.fieldNo), ...Object.entries(fieldIdx).filter(([, v]) => v.counties[county]).map(([k]) => k)]);
 const fieldRows = [...fieldNos].map(no => {
   const f = ft.get(no), p = prodBy.get(no), ix = fieldIdx[no], y = p?.annual.find(a => a.year === 2025), name = f?.name ?? p?.fieldName ?? ix?.name ?? no;
   const own = (!!f && f.county === county && !f.multiCounty) || (!!p && (p.county ?? "").toUpperCase() === countyName.toUpperCase() && !p.multiCounty);
-  return { fieldNo: no, field: name, classification: f?.classification ?? null, formation: fieldFormation(name), countyOwn: own, wellsHereInIndex: ix?.counties[county] ?? 0, otherCountiesInIndex: ix ? Object.keys(ix.counties).filter(c => c !== county).length : 0,
+  return { fieldNo: no, field: name, classification: f?.classification ?? null, formation: fieldFormation(name), namedUnit: namedUnitOf(name), countyOwn: own, wellsHereInIndex: ix?.counties[county] ?? 0, otherCountiesInIndex: ix ? Object.keys(ix.counties).filter(c => c !== county).length : 0,
     inOilAnnualReport: !!p, discovery: p?.discoveryDate ?? null, depthFt: p?.depthFt ?? null, oil2025Bbl: y?.oilBbl ?? null, cumulativeOilBbl: p?.cumulativeOilBbl ?? null, producingWells: p?.producingWells ?? null };
 }).sort((a, b) => Number(b.countyOwn) - Number(a.countyOwn) || (b.oil2025Bbl ?? -1) - (a.oil2025Bbl ?? -1) || b.wellsHereInIndex - a.wellsHereInIndex);
 const byFormationProd = new Map<string, { fields: number; inReport: number; withOil2025: number; oil2025: number; cum: number }>();
 for (const r of fieldRows.filter(x => x.countyOwn)) { const k = r.formation ?? "(field name names no unit)"; const e = byFormationProd.get(k) ?? { fields: 0, inReport: 0, withOil2025: 0, oil2025: 0, cum: 0 }; e.fields++; if (r.inOilAnnualReport) e.inReport++; if (r.oil2025Bbl) { e.withOil2025++; e.oil2025 += r.oil2025Bbl; } e.cum += r.cumulativeOilBbl ?? 0; byFormationProd.set(k, e); }
+const byNamedUnit = new Map<string, { fields: number; inReport: number; withOil2025: number; oil2025: number; cum: number }>();
+for (const r of fieldRows.filter(x => x.countyOwn)) { const k = r.namedUnit ?? "(field name names no unit)"; const e = byNamedUnit.get(k) ?? { fields: 0, inReport: 0, withOil2025: 0, oil2025: 0, cum: 0 }; e.fields++; if (r.inOilAnnualReport) e.inReport++; if (r.oil2025Bbl) { e.withOil2025++; e.oil2025 += r.oil2025Bbl; } e.cum += r.cumulativeOilBbl ?? 0; byNamedUnit.set(k, e); }
 
 // ── logs overall ─────────────────────────────────────────────────────────
 const fam = new Map<string, Set<string>>();
@@ -124,7 +134,7 @@ const out = {
   formations: fTable, unrecognisedUnits: oTable, completedOnly, unmatchedNames: [...unmatched].sort((a, b) => b[1] - a[1]).slice(0, 30),
   fields: { count: fieldRows.length, countyOwn: fieldRows.filter(r => r.countyOwn).length, ownInOilAnnualReport: fieldRows.filter(r => r.countyOwn && r.inOilAnnualReport).length, ownWithOil2025: fieldRows.filter(r => r.countyOwn && (r.oil2025Bbl ?? 0) > 0).length, ownOil2025Bbl: fieldRows.filter(r => r.countyOwn).reduce((s, r) => s + (r.oil2025Bbl ?? 0), 0),
     ownGasOnly: fieldRows.filter(r => r.countyOwn && !r.inOilAnnualReport).length, classifications: fieldRows.filter(r => r.countyOwn).reduce((m, r) => { const k = r.classification ?? "?"; m[k] = (m[k] ?? 0) + 1; return m; }, {} as Record<string, number>),
-    rows: fieldRows, byFormation: Object.fromEntries([...byFormationProd].sort((a, b) => b[1].oil2025 - a[1].oil2025)) },
+    rows: fieldRows, byFormation: Object.fromEntries([...byFormationProd].sort((a, b) => b[1].oil2025 - a[1].oil2025)), byNamedUnit: Object.fromEntries([...byNamedUnit].sort((a, b) => b[1].cum - a[1].cum)) },
   completedFields: [...completedField].map(([f, s]) => ({ field: f, wells: s.size })).sort((a, b) => b.wells - a.wells).slice(0, 30),
   publicCores: crc.map(c => ({ library: c.library, api10: c.api10, formationFiled: c.formationFiled, age: c.age, topFt: c.topFt, baseFt: c.baseFt, type: c.type, photos: c.photos, thinSections: c.thinSections, analysis: c.analysis })),
 };
@@ -139,6 +149,8 @@ if (mp) {
   md.push("", "Completed in formations with no filed top in the county: " + (completedOnly.map(x => `${x.formation} ${x.wellsCompleted}`).join("; ") || "none"), "");
   md.push("County's own fields (single-county), by the formation the field name gives:", "", "| Formation named by the field | Fields | In the 2025 oil annual report | With 2025 oil | 2025 oil bbl | Cumulative oil bbl |", "| --- | --- | --- | --- | --- | --- |");
   for (const [k, v] of byFormationProd) md.push(`| ${k} | ${v.fields} | ${v.inReport} | ${v.withOil2025} | ${v.oil2025.toLocaleString("en-US")} | ${v.cum.toLocaleString("en-US")} |`);
+  md.push("", "The same fields by the unit the field name gives, read loosely (any nomenclature match, else the name's reservoir text):", "", "| Unit named by the field | Fields | In the 2025 oil annual report | With 2025 oil | 2025 oil bbl | Cumulative oil bbl |", "| --- | --- | --- | --- | --- | --- |");
+  for (const [k, v] of [...byNamedUnit].sort((a, b) => b[1].cum - a[1].cum)) md.push(`| ${k} | ${v.fields} | ${v.inReport} | ${v.withOil2025} | ${v.oil2025.toLocaleString("en-US")} | ${v.cum.toLocaleString("en-US")} |`);
   md.push("", "| Field (TRRC) | Number | Class | County's own | Wells here (index) | Discovery | Depth ft | 2025 oil bbl (field total) | Cumulative oil bbl (field total) | Producing wells |", "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |");
   for (const r of fieldRows.filter(x => x.inOilAnnualReport || x.wellsHereInIndex)) md.push(`| ${r.field} | ${r.fieldNo} | ${r.classification ?? ""} | ${r.countyOwn ? "yes" : "no (multi-county)"} | ${r.wellsHereInIndex} | ${r.discovery ?? ""} | ${r.depthFt ?? ""} | ${r.oil2025Bbl?.toLocaleString("en-US") ?? "not in olf334"} | ${r.cumulativeOilBbl?.toLocaleString("en-US") ?? ""} | ${r.producingWells ?? ""} |`);
   writeFileSync(mp, md.join("\n") + "\n");
