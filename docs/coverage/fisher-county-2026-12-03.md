@@ -297,6 +297,10 @@ All prices are as published on the pages named, read on 4 December 2026. Totals 
   - Noodle Creek (479 wells), Flippen (410), Saddle Creek (305), Swastika (284), Crystal Falls (175), Breckenridge (151), Hope (131), Dothan (117), Odom, and the misspelling GUNSITE (13).
   - Consequence: these units get no surface, no cross-validated error and no profile.
   - This was reported earlier with item 12.
+- **Addendum, 4 December 2026.** Both defects were fixed afterwards at the coordinator's request (commit 8ef9fc5). The tables above are as run on 3 December and were not recomputed.
+  - `fieldFormation` now reads a unit's name followed only by rock words, spelled out or abbreviated. Seven of the 11 fields resolve to the Canyon, KEELER-WIMBERLY (CANYON SD.) among them. Four stay unresolved because their names give a part of the unit: SANDY HILL, W. (CANYON SD., LO.), PAUL HUNTER (CANYON REEF B), PAUL HUNTER (UPPER CANYON SAND) and ROUND TOP (UPPER CANYON).
+  - `formations.ts` now holds Noodle Creek, Saddle Creek and Flippen, each with its published position and age, and GUNSITE as a spelling of Gunsight.
+  - Swastika stays unlisted: no readable published source places it. Crystal Falls, Breckenridge, Hope, Dothan and Odom were outside this fix.
 
 ## 7. Limitations
 
