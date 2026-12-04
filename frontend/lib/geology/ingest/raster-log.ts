@@ -963,7 +963,9 @@ export async function digitizeImage(img: GrayImage, o: DigitizeOptions): Promise
   if (separation) {
     // H5: the curve shares its track; only the pixels of its own colour or line style are traced.
     const g = trackGrid(img, T, dpi, x0, x1, gridLines, ty0, ty1), sr = separatedRows(img, T, dpi, g, ty0, ty1, separation);
-    tr = { ...traceRows(sr.rows, sr.stroke, dpi, Math.round(SEP.patternGapMult * separation.competingGapPx)), hmask: g.hmask };
+    // A broken curve's competitors may be broken too, so the second trace steps over their gaps; a solid curve keeps
+    // only pieces of at least SEP.solidMinIn, each one continuous on its own.
+    tr = { ...traceRows(sr.rows, sr.stroke, dpi, separation.style?.kind === "broken" ? Math.round(SEP.patternGapMult * separation.competingGapPx) : 0), hmask: g.hmask };
     const st = separation.style, pc = sr.pieces;
     // A broken style: rows whose kept ink lies farther from the trace (within its own gaps above and below) than a dash
     // and its gaps could reach belong to another curve of the same class (single_curve_in_track).

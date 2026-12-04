@@ -39,6 +39,9 @@ if (arm !== "digitizer" && arm !== "hybrid") throw Error("--arm is digitizer or 
 const kansasCandidates = new Set((opt("--kansas-candidates") ?? "").split(",").map(s => s.trim()).filter(Boolean));
 const capUsd = Number(opt("--cap") ?? 10);
 
+/** The vision model could not be used for a hybrid attempt: the run stops before anything is recorded. */
+class ModelUnavailable extends Error {}
+
 /** The frozen hybrid's vision layer, with its spend capped and recorded. */
 function hybridArm() {
   const model = visionModelFromEnv();
@@ -93,6 +96,10 @@ async function main() {
         const t0 = Date.now(), tr = STANDARD_TRACK[f.family];
         try {
           const res = await digitizeScanBytes(image, { page: 1, track: tr.track, trackSpan: tr.span, mnemonic: f.mnemonic, unit: f.unit, ocr, scale: null, vision: hybrid?.hook ?? null });
+          // A hybrid attempt whose model call failed (transport, billing) or whose budget ran out was read without the
+          // model: it is not a reading of the frozen hybrid, so the run stops and records nothing.
+          const vm = hybrid ? res.evidence.qc.find(q => q.check === "visual_metadata") : undefined;
+          if (vm && /^not used: (the vision model call failed|the investigation's model budget)/.test(vm.detail)) throw new ModelUnavailable(`pair ${n} ${f.family}: ${vm.detail}`);
           const h = res.hybrid;
           const failed = res.evidence.qc.filter(q => res.evidence.blockingChecks.includes(q.check) && !q.passed && q.check !== "extractor_validated").map(q => `${q.check}: ${q.detail.slice(0, 160)}`);
           const usable = !failed.length && res.curve.some(c => c.value !== null);
@@ -100,7 +107,7 @@ async function main() {
           const compare = sc ? compareCurve({ curve: res.curve, scale: sc, depthResidualFt: res.evidence.depthCalibration.residualFt, las, lasIndex: f.index, family: f.family }) : null;
           runs.push({ pair: n, api, family: f.family, lasCurve: f.mnemonic, usable, refusal: failed, scaleRead: res.scaleRead ? `${res.scaleRead.left}..${res.scaleRead.right}${res.scaleRead.log ? " log" : ""}` : null, scaleUsed: sc, tiePoints: res.evidence.depthCalibration.tiePoints, compare, secs: (Date.now() - t0) / 1000,
             ...(hybrid ? { hybrid: h ? { outcome: h.outcome, modelId: h.modelId, answeredBy: h.answeredBy, promptVersion: h.promptVersion, costUsd: h.costUsd, cached: h.cached, curve: h.curve, rules: h.rules, proposal: h.proposal } : null } : {}) });
-        } catch (e) { runs.push({ pair: n, api, family: f.family, lasCurve: f.mnemonic, usable: false, refusal: [`error: ${e instanceof Error ? e.message : String(e)}`], scaleRead: null, scaleUsed: null, tiePoints: 0, compare: null, secs: (Date.now() - t0) / 1000 }); }
+        } catch (e) { if (e instanceof ModelUnavailable) throw e; runs.push({ pair: n, api, family: f.family, lasCurve: f.mnemonic, usable: false, refusal: [`error: ${e instanceof Error ? e.message : String(e)}`], scaleRead: null, scaleUsed: null, tiePoints: 0, compare: null, secs: (Date.now() - t0) / 1000 }); }
         const r = runs.at(-1)!;
         console.log(`pair ${n} ${api} ${f.family}: ${r.usable ? `usable, all criteria ${r.compare?.allPass ? "met" : "NOT met"}` : `refused (${r.refusal[0] ?? "no values"})`}`);
       }

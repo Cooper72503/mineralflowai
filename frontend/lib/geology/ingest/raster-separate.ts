@@ -188,7 +188,7 @@ export interface SeparationSpec {
   colour: { hue: number | null } | null;
   /** Pieces kept by line style; null when line style is not used. */
   style: { kind: "solid"; minLenPx: number } | { kind: "broken"; minLenPx: number; maxLenPx: number; dashPx: number; gapPx: number } | null;
-  /** The longest legend gap of any broken curve in the track (px; 0 when none): the competing-trace check steps over gaps up to SEP.patternGapMult times this, so a second broken curve is seen as continuous. */
+  /** The longest legend gap of any broken curve in the track (px; 0 when none): for a broken style, the competing-trace check steps over gaps up to SEP.patternGapMult times this, so a second broken curve is seen as continuous. */
   competingGapPx: number;
   detail: string;
 }
