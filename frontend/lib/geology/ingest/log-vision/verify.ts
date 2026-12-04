@@ -6,7 +6,7 @@
  * the OCR values, used only when they equal what the model says is printed.
  */
 import { cleanCrop, curveFamily, gridKind, namedFamily, scaleBoxWords, tightReread, type OcrWord, type ScaleInput, type TrackInfo } from "../raster-log";
-import { colourWord, hueDist, legendBelow, SEP, styleClass, type LegendSample, type SeparationSpec } from "../raster-separate";
+import { colourWord, hueDist, legendBelow, SEP, styleClass, textLineBottom, type LegendSample, type SeparationSpec } from "../raster-separate";
 import { boxToWorking, type PreparedImage } from "./prepare";
 import { TOL } from "./protocol";
 import type { Proposal, ProposedCurve } from "./schema";
@@ -149,7 +149,8 @@ const colourOverlaps = (a: LegendSample["colour"], b: LegendSample["colour"]) =>
  * H5 Shared tracks (protocol addendum v2). With no other curve proposed in the track, it passes. Otherwise the
  * requested curve is read only when a deterministic property separates it from every other curve the proposal places
  * there:
- * - each curve's legend line (the first line drawn below its printed name, before any other text) is found and
+ * - each curve's own tracks are confirmed as H1 confirms the requested curve's (edges on detected rulings), and its
+ *   legend line (the first line drawn below its printed name across those tracks, before any other text) is found and
  *   measured: solid or broken (dash and gap lengths), and on a colour scan its colour;
  * - the model's line style (solid or broken) and colour for each curve are proposals: each one given must agree with
  *   the measured legend, and the requested curve's must be given;
@@ -157,32 +158,46 @@ const colourOverlaps = (a: LegendSample["colour"], b: LegendSample["colour"]) =>
  *   what colour does not: a solid curve from broken ones, or broken styles whose dashes differ by SEP.dashRatio.
  * The body is then traced on the separated pixels alone, with the trace QC applied to them (raster-log.ts).
  */
-export async function ruleH5(p: Proposal, c: ProposedCurve, images: PreparedImage[], ctx: Pick<HybridContext, "img" | "dpi" | "ocr" | "threshold">, spanTracks: TrackInfo[] | undefined, numbersRow?: number): Promise<RuleResult & { separation?: SeparationSpec }> {
+export async function ruleH5(p: Proposal, c: ProposedCurve, images: PreparedImage[], ctx: Pick<HybridContext, "img" | "dpi" | "ocr" | "threshold" | "rulings" | "tracks">, spanTracks: TrackInfo[] | undefined, numbersRow?: number): Promise<RuleResult & { separation?: SeparationSpec }> {
   const others = sharingCurves(p, c);
   if (!others.length) return { rule: "H5", passed: true, detail: `no other curve proposed in track ${c.track_ids.join("+")}` };
   const fail = (why: string): RuleResult => ({ rule: "H5", passed: false, detail: `the proposal places ${others.map(n => `"${n}"`).join(", ")} in the track of "${c.name}"; ${why} (single_curve_in_track)` });
   if (!spanTracks?.length) return fail("the span was not confirmed (H1), so the curves cannot be separated");
-  const { img, dpi, ocr, threshold: T } = ctx, x0 = spanTracks[0].x0, x1 = spanTracks[spanTracks.length - 1].x1;
+  const { img, dpi, ocr, threshold: T } = ctx;
+  const same = (a: string, b: string) => a.trim().toUpperCase() === b.trim().toUpperCase();
   // Rows of each curve's printed scale numbers: confirmed by OCR (H2) for the requested curve, else as proposed.
   const rowOf = (k: ProposedCurve) => { const bs = [k.scale_left, k.scale_right].flatMap(e => { const b = e ? boxToWorking(imgOf(images, e.image), e.box) : null; return b ? [b] : []; }); return bs.length ? bs.reduce((s, b) => s + (b.y0 + b.y1) / 2, 0) / bs.length : undefined; };
-  const entries = [{ name: c.name, curve: c as ProposedCurve | null, near: numbersRow ?? rowOf(c) }, ...others.map(n => { const k = p.curves.find(o => o.name.trim().toUpperCase() === n.trim().toUpperCase()) ?? null; return { name: n, curve: k, near: k ? rowOf(k) : undefined }; })];
+  // Each curve's own columns: the requested curve's confirmed span; another's tracks confirmed on the rulings likewise.
+  type Entry = { name: string; curve: ProposedCurve | null; near?: number; x0: number; x1: number };
+  const entries: Entry[] = [{ name: c.name, curve: c, near: numbersRow ?? rowOf(c), x0: spanTracks[0].x0, x1: spanTracks[spanTracks.length - 1].x1 }];
+  for (const n of others) {
+    const k = p.curves.find(o => same(o.name, n)) ?? null;
+    const ids = k ? k.track_ids : p.shared_tracks.filter(s => s.curve_names.some(m => same(m, n))).map(s => s.track_id);
+    const h1 = ruleH1(p, { ...(k ?? c), name: n, track_ids: ids }, images, { ...ctx, track: 0, trackSpan: 1 });
+    if (!h1.passed || !h1.tracks?.length) return fail(`the tracks of "${n}" are not confirmed (${h1.detail}), so its legend cannot be measured`);
+    entries.push({ name: n, curve: k, near: k ? rowOf(k) : undefined, x0: h1.tracks[0].x0, x1: h1.tracks[h1.tracks.length - 1].x1 });
+  }
   const known = entries.flatMap(e => (e.near === undefined ? [] : [e.near]));
   if (!known.length) return fail("no curve's scale numbers are placed, so the scale box cannot be read");
-  const top = Math.min(...known), bottom = Math.max(...known), bodyTop = bottom + 0.6 * dpi;
-  const sb = await scaleBoxWords(img, dpi, x0, x1, bodyTop, ocr, Math.max(1.6, (bodyTop - top) / dpi + 0.8));
+  const top = Math.min(...known), lowest = Math.max(...known), bodyTop = lowest + 0.6 * dpi;
+  const X0 = Math.min(...entries.map(e => e.x0)), X1 = Math.max(...entries.map(e => e.x1));
+  const sb = await scaleBoxWords(img, dpi, X0, X1, bodyTop, ocr, Math.max(1.6, (bodyTop - top) / dpi + 0.8));
   if (!sb) return fail("the scale box could not be read");
-  // Each curve's legend line, measured.
+  // Each curve's legend line, measured across its own tracks.
   const legends: { name: string; curve: ProposedCurve | null; l: LegendSample }[] = [];
   for (const e of entries) {
-    const at = locateName(sb.words, e.name, x0, x1, e.near);
+    const at = locateName(sb.words, e.name, e.x0, e.x1, e.near);
     if ("none" in at) return fail(`the legend of "${e.name}" cannot be located: ${at.none}`);
     if (e.near !== undefined && Math.abs((at.box.y0 + at.box.y1) / 2 - e.near) > SEP.nameToNumbersIn * dpi) return fail(`"${e.name}" is printed ${((Math.abs((at.box.y0 + at.box.y1) / 2 - e.near)) / dpi).toFixed(2)} in from its scale numbers (more than ${SEP.nameToNumbersIn} in), so its legend cannot be told`);
-    const lg = legendBelow(img, T, dpi, x0, x1, at.lineBottom);
+    const bottom = textLineBottom(img, T, dpi, e.x0, e.x1, (at.box.y0 + at.box.y1) / 2);
+    if (bottom === null) return fail(`the printed line of "${e.name}" is not found in the pixels at its OCR position`);
+    const lg = legendBelow(img, T, dpi, e.x0, e.x1, bottom);
+    if (process.env.SEP_DEBUG) console.error("H5-LEGEND", e.name, JSON.stringify(at), lg.detail, sb.words.filter(w => Math.abs((w.y0 + w.y1) / 2 - (at.box.y0 + at.box.y1) / 2) < 0.15 * dpi && w.x1 >= e.x0 && w.x0 <= e.x1).map(w => `${w.text}@${w.x0},${w.y0}-${w.x1},${w.y1}`).join(" "));
     if (!lg.sample) return fail(`no legend line found below "${e.name}" (${lg.detail})`);
     legends.push({ name: e.name, curve: e.curve, l: lg.sample });
   }
   const [req, ...rest] = legends;
-  const clash = rest.find(o => Math.min(o.l.y1, req.l.y1) > Math.max(o.l.y0, req.l.y0));
+  const clash = rest.find(o => Math.min(o.l.y1, req.l.y1) > Math.max(o.l.y0, req.l.y0) && Math.min(o.l.xb, req.l.xb) > Math.max(o.l.xa, req.l.xa));
   if (clash) return fail(`"${clash.name}" and "${c.name}" lead to the same legend line (rows ${req.l.y0}–${req.l.y1})`);
   // The model's line styles and colours are proposals: each one given must agree with the measured legend.
   const notes: string[] = [];

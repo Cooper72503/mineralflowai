@@ -724,10 +724,13 @@ function separatedRows(img: GrayImage, T: number, dpi: number, g: TrackGrid, y0:
   if (!spec.style) return { rows, stroke, classPx, pieces: null as null | { all: number; kept: number; keptMedianLen: number | null } };
   // Line thickness for piece lengths: a row's run is widest where the line runs across, so the thin end of the widths (SEP.thicknessPct) is the pen.
   const ws = [...widths].sort((a, b) => a - b), thick = Math.max(1, ws.length ? ws[Math.floor(SEP.thicknessPct * (ws.length - 1))] : 2);
-  const { id, pieces } = connectPieces(rows, thick, Math.round(SEP.gridBandMaxIn * dpi), { xa: g.xa, vmask: g.vmask }, Math.round(SEP.maskHideIn * dpi));
-  const st = spec.style, keep = pieces.map(p => keepsPiece(st, p));
+  // A broken curve's own gaps would join its dashes across a hidden crossing, so only a solid style joins them.
+  const st = spec.style, hide = st.kind === "solid" ? Math.round(SEP.maskHideIn * dpi) : 0;
+  const { id, pieces } = connectPieces(rows, thick, Math.round(SEP.gridBandMaxIn * dpi), { xa: g.xa, vmask: g.vmask }, hide);
+  const keep = pieces.map(p => keepsPiece(st, p));
   const kept = rows.map((r, t) => (r ? r.filter((_, j) => keep[id[t]![j]]) : null));
   const keptLens = pieces.filter((_, k) => keep[k]).map(p => p.len);
+  if (process.env.SEP_DEBUG) console.error("PIECES-AT", pieces.map((p, k) => ({ p, k })).filter(({ p }) => (p.y1 >= 18 && p.y0 <= 38) || (p.y1 >= 416 && p.y0 <= 456) || (p.y1 >= 1027 && p.y0 <= 1075)).map(({ p, k }) => `${p.y0}-${p.y1}:px${p.pixels}/len${p.len.toFixed(1)}/rows${p.rows}${keep[k] ? "K" : ""}`).join(" "));
   if (process.env.SEP_DEBUG) { const sm = pieces.filter(p => p.len > 2 && p.len < 40).sort((a, b) => a.y0 - b.y0).slice(0, 60); console.error("stroke", stroke, "pieces", pieces.length, sm.map(p => `${p.y0}-${p.y1}:${p.pixels}/${p.len.toFixed(1)}`).join(" ")); }
   return { rows: kept, stroke, classPx, pieces: { all: pieces.length, kept: keptLens.length, keptMedianLen: keptLens.length ? median(keptLens) : null } };
 }
@@ -957,6 +960,7 @@ export async function digitizeImage(img: GrayImage, o: DigitizeOptions): Promise
     // H5: the curve shares its track; only the pixels of its own colour or line style are traced.
     const g = trackGrid(img, T, dpi, x0, x1, gridLines, ty0, ty1), sr = separatedRows(img, T, dpi, g, ty0, ty1, separation);
     tr = { ...traceRows(sr.rows, sr.stroke, dpi), hmask: g.hmask };
+    if (process.env.SEP_DEBUG) { const out: string[] = []; for (let t = 0, last = -1; t < sr.rows.length; t++) { if (!Number.isFinite(tr.x[t])) continue; if (last >= 0 && t - last > 20) { let n = 0; const xs: string[] = []; for (let k = last + 1; k < t; k++) { const r = sr.rows[k]; if (r && r.length) { n++; if (xs.length < 6) xs.push(`${k}:${r.map(u => u.l + "-" + u.r).join("/")}`); } } out.push(`${last}->${t} (x ${tr.x[last].toFixed(0)}->${tr.x[t].toFixed(0)}) keptRows ${n} ${xs.join(" ")}`); } last = t; } console.error("BIG GAPS\n" + out.slice(0, 25).join("\n")); }
     const st = separation.style, pc = sr.pieces;
     const ok = sr.classPx > 0 && (!st || (pc !== null && (st.kind === "solid" ? pc.kept > 0 : pc.kept >= SEP.bodyMinPieces && pc.keptMedianLen !== null && pc.keptMedianLen >= SEP.bodyDashLo * st.dashPx && pc.keptMedianLen <= SEP.bodyDashHi * st.dashPx)));
     const pieces = pc ? `; ${pc.kept} of ${pc.all} connected pieces kept${st?.kind === "broken" ? `, their median length ${pc.keptMedianLen === null ? "—" : pc.keptMedianLen.toFixed(1)} px against the legend's ${st.dashPx} px dash (need ${SEP.bodyDashLo}–${SEP.bodyDashHi}× over ≥${SEP.bodyMinPieces} pieces)` : ""}` : "";
@@ -988,6 +992,7 @@ export async function digitizeImage(img: GrayImage, o: DigitizeOptions): Promise
     }
   }
   const nonGrid = Math.max(1, rowsN - gridRows), tracedFrac = (traced + patternRows) / nonGrid;
+  if (process.env.SEP_DEBUG) { const h = new Map<number, number>(); for (let t = 0, last = -1; t < rowsN; t++) { if (!Number.isFinite(tr.x[t])) continue; if (last >= 0 && t - last > 1) { let n = 0; for (let k = last + 1; k < t; k++) if (!tr.hmask[k]) n++; h.set(n, (h.get(n) ?? 0) + n); } last = t; } console.error("untraced-by-gap", [...h.entries()].sort((a, b) => a[0] - b[0]).map(([k, v]) => `${k}:${v}`).join(" ")); }
   add("curve_traced", tracedFrac >= 0.85, `${(tracedFrac * 100).toFixed(1)}% of non-grid rows traced (need ≥85%)${patternRows ? `: ${((100 * traced) / nonGrid).toFixed(1)}% on the curve's dashes and ${((100 * patternRows) / nonGrid).toFixed(1)}% in its own gaps (at most ${maxPattern.toFixed(1)} rows, ${SEP.patternGapMult}× the legend gap)` : ""}; ${tr.restarts} restart(s)`);
   add("curve_continuity", jumps <= 0.01 * traced, `${jumps} jump(s) over a quarter of the track width between adjacent traced rows (limit 1% of rows)`);
   const compLimit = separation ? SEP.competingMax : 0.25, compPct = Math.round(compLimit * 100);
