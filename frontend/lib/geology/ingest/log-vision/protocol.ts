@@ -4,6 +4,7 @@
  * that must be validated in its own right before production uses its metadata (RASTER_VALIDATION.hybrid).
  */
 import { createHash } from "node:crypto";
+import { SEP } from "../raster-separate";
 import { PROPOSAL_SCHEMA } from "./schema";
 
 /** Image preparation. Sizes respect the high-resolution vision limit (2576 px on the long edge, about 3.75 MP). */
@@ -17,6 +18,11 @@ export const PREP = {
    */
   scaleBoxAboveIn: 2.5,
   scaleBoxBelowIn: 3,
+  /**
+   * On a colour scan (a TIFF with a hue plane) the scale-box and body images are shown in colour, rendered from each
+   * pixel's gray level and hue (raster-log-image.ts hueCode); the overview stays gray. Gray scans are shown as before.
+   */
+  colourImages: true,
 } as const;
 
 /** Verification tolerances (docs/validation/raster-log-hybrid-protocol-2026-12-02.md, rules H1–H7). */
@@ -70,5 +76,5 @@ Leave out what you cannot see clearly, or give "" where a text is asked for; do 
 
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 
-/** Hash of the prompt, the schema, the image preparation and the tolerances. */
-export const PROMPT_VERSION = sha(JSON.stringify({ PROMPT, PROPOSAL_SCHEMA, PREP, TOL })).slice(0, 12);
+/** Hash of the prompt, the schema, the image preparation, the tolerances and the shared-track separation constants (H5, addendum v2). */
+export const PROMPT_VERSION = sha(JSON.stringify({ PROMPT, PROPOSAL_SCHEMA, PREP, TOL, SEP })).slice(0, 12);

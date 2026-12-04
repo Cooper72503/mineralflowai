@@ -45,8 +45,12 @@ export const SEP = {
   patternGapMult: 1.5,
   /** A separated curve: a second continuous trace on the kept pixels may cover at most this fraction of the rows (25% without separation). */
   competingMax: 0.1,
-  /** Pieces continue across a horizontal grid band at most this thick (in). */
-  gridBandMaxIn: 0.04,
+  /** Pieces continue across a horizontal grid band at most this thick (in), shifting at most this many px per skipped row. */
+  gridBandMaxIn: 0.04, bandSlopePx: 2,
+  /** A piece's length along the line is its pixels over the pen's thickness, the run width at this fraction of a row's only run's widths (low: where the line runs down the page). */
+  thicknessPct: 0.2,
+  /** A curve crossing a vertical grid column may vanish inside it for at most this long (in) and still be one piece. */
+  maskHideIn: 0.1,
   /** Pixel colour threshold (raster-log-image.ts). */
   chromaMin: CHROMA_MIN,
 } as const;
@@ -167,30 +171,48 @@ export function inColour(img: GrayImage, T: number, i: number, c: { hue: number 
 export interface Piece { pixels: number; rows: number; y0: number; y1: number; len: number }
 
 /**
- * Connected pieces of ink from per-row runs (`rows[t]` null on a horizontal grid row). Runs in adjacent rows connect
- * when they touch (8-connected); across a band of grid rows no thicker than `maxBand`, when they overlap allowing one
- * pixel per skipped row. Returns each run's piece index (same shape as `rows`) and the pieces, with their length
- * along the line estimated as pixels / stroke.
+ * Connected pieces of ink from per-row runs (`rows[t]` null on a horizontal grid row). The grid hides parts of a
+ * curve, so pieces are joined across it as the tracer bridges it:
+ * - runs in adjacent rows connect when they touch (8-connected), a vertical grid column (`mask`) next to a run
+ *   counting as part of it;
+ * - across a band of grid rows no thicker than `maxBand`, runs connect when they come within one pixel plus
+ *   SEP.bandSlopePx per skipped row;
+ * - a curve crossing a vertical grid column can vanish inside it for a few rows: a run ending at a column band
+ *   connects to an earlier run on the other side of the same band, at most `hideRows` rows above.
+ * Returns each run's piece index (same shape as `rows`) and the pieces, with their length along the line estimated as
+ * pixels / stroke.
  */
-export function connectPieces(rows: (Run[] | null)[], stroke: number, maxBand: number): { id: (Int32Array | null)[]; pieces: Piece[] } {
-  const parent: number[] = [], id: (Int32Array | null)[] = [];
+export function connectPieces(rows: (Run[] | null)[], stroke: number, maxBand: number, mask?: { xa: number; vmask: Uint8Array }, hideRows = 0): { id: (Int32Array | null)[]; pieces: Piece[] } {
+  const parent: number[] = [], id: (Int32Array | null)[] = [], ext: ({ L: number; R: number; lb: number; rb: number }[] | null)[] = [];
   const find = (a: number): number => { while (parent[a] !== a) { parent[a] = parent[parent[a]]; a = parent[a]; } return a; };
+  const union = (a: number, b: number) => { const x = find(a), y = find(b); if (x !== y) parent[x] = y; };
+  const masked = (x: number) => !!mask && x >= mask.xa && x - mask.xa < mask.vmask.length && mask.vmask[x - mask.xa] === 1;
+  // Runs that end at a column band, by band (its first column): the latest few on each side.
+  const leftOf = new Map<number, { t: number; k: number }[]>(), rightOf = new Map<number, { t: number; k: number }[]>();
+  const note = (m: Map<number, { t: number; k: number }[]>, band: number, t: number, k: number) => { const a = m.get(band) ?? []; a.push({ t, k }); while (a.length && t - a[0].t > hideRows) a.shift(); m.set(band, a); };
   let n = 0, prevT = -1;
   for (let t = 0; t < rows.length; t++) {
     const r = rows[t];
-    if (r === null) { id.push(null); continue; }
-    const ids = new Int32Array(r.length);
+    if (r === null) { id.push(null); ext.push(null); continue; }
+    const ids = new Int32Array(r.length), ex = r.map(u => {
+      let L = u.l, R = u.r, lb = -1, rb = -1;
+      if (masked(L - 1)) { while (masked(L - 1)) L--; lb = L; }
+      if (masked(R + 1)) { rb = R + 1; while (masked(R + 1)) R++; }
+      return { L, R, lb, rb };
+    });
     for (let j = 0; j < r.length; j++) { ids[j] = n; parent.push(n); n++; }
     // prevT is the last row before t that is not a grid row, so every row between them is one.
     if (prevT >= 0 && t - prevT - 1 <= maxBand) {
-      const skip = t - prevT - 1, p = rows[prevT]!, pid = id[prevT]!;
-      for (let j = 0, i = 0; j < r.length; j++) {
-        const u = r[j];
-        while (i < p.length && p[i].r + 1 + skip < u.l) i++;
-        for (let k = i; k < p.length && p[k].l <= u.r + 1 + skip; k++) { const a = find(ids[j]), b = find(pid[k]); if (a !== b) parent[a] = b; }
-      }
+      const skip = t - prevT - 1, slack = 1 + SEP.bandSlopePx * skip, pe = ext[prevT]!, pid = id[prevT]!;
+      for (let j = 0; j < ex.length; j++) for (let k = 0; k < pe.length; k++) if (pe[k].L <= ex[j].R + slack && ex[j].L <= pe[k].R + slack) union(ids[j], pid[k]);
     }
-    id.push(ids); prevT = t;
+    if (hideRows > 0) for (let j = 0; j < ex.length; j++) {
+      const e = ex[j];
+      // This run lies left of a band (ends at it): join an earlier run right of the same band, and vice versa.
+      if (e.rb >= 0) { for (const v of rightOf.get(e.rb) ?? []) if (t - v.t > 1 && t - v.t <= hideRows) union(ids[j], v.k); note(leftOf, e.rb, t, ids[j]); }
+      if (e.lb >= 0) { for (const v of leftOf.get(e.lb) ?? []) if (t - v.t > 1 && t - v.t <= hideRows) union(ids[j], v.k); note(rightOf, e.lb, t, ids[j]); }
+    }
+    id.push(ids); ext.push(ex); prevT = t;
   }
   const acc = new Map<number, Piece>();
   for (let t = 0; t < rows.length; t++) {
@@ -198,7 +220,7 @@ export function connectPieces(rows: (Run[] | null)[], stroke: number, maxBand: n
     for (let j = 0; j < r.length; j++) {
       const root = find(ids[j]); ids[j] = root;
       const pc = acc.get(root) ?? { pixels: 0, rows: 0, y0: t, y1: t, len: 0 };
-      pc.pixels += r[j].r - r[j].l + 1; pc.y1 = t; acc.set(root, pc);
+      pc.pixels += r[j].r - r[j].l + 1; pc.y0 = Math.min(pc.y0, t); pc.y1 = Math.max(pc.y1, t); acc.set(root, pc);
     }
   }
   // Rows per piece (a piece may hold several runs in one row).

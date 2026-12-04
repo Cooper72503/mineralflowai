@@ -701,7 +701,7 @@ function trackGrid(img: GrayImage, T: number, dpi: number, x0: number, x1: numbe
 }
 
 /** Per-row runs of a track (null on grid rows) and the stroke width (median width of a row's only run). */
-function trackRows(img: GrayImage, T: number, g: TrackGrid, y0: number, y1: number, ink?: (i: number) => boolean): { rows: (Run[] | null)[]; stroke: number } {
+function trackRows(img: GrayImage, T: number, g: TrackGrid, y0: number, y1: number, ink?: (i: number) => boolean): { rows: (Run[] | null)[]; stroke: number; widths: number[] } {
   const rows: (Run[] | null)[] = [];
   const widths: number[] = [];
   for (let y = y0; y < y1; y++) {
@@ -709,7 +709,7 @@ function trackRows(img: GrayImage, T: number, g: TrackGrid, y0: number, y1: numb
     const r = runsInRow(img, T, y, g.xa, g.xb, g.vmask, ink); rows.push(r);
     if (widths.length < 20000 && r.length === 1) widths.push(r[0].r - r[0].l + 1);
   }
-  return { rows, stroke: Math.max(1.5, median(widths.length ? widths : [2])) };
+  return { rows, stroke: Math.max(1.5, median(widths.length ? widths : [2])), widths };
 }
 
 /**
@@ -719,13 +719,16 @@ function trackRows(img: GrayImage, T: number, g: TrackGrid, y0: number, y1: numb
  */
 function separatedRows(img: GrayImage, T: number, dpi: number, g: TrackGrid, y0: number, y1: number, spec: SeparationSpec) {
   const c = spec.colour;
-  const { rows, stroke } = trackRows(img, T, g, y0, y1, c ? (i: number) => inColour(img, T, i, c) : undefined);
+  const { rows, stroke, widths } = trackRows(img, T, g, y0, y1, c ? (i: number) => inColour(img, T, i, c) : undefined);
   const classPx = rows.reduce((s, r) => s + (r ? r.reduce((t, u) => t + u.r - u.l + 1, 0) : 0), 0);
   if (!spec.style) return { rows, stroke, classPx, pieces: null as null | { all: number; kept: number; keptMedianLen: number | null } };
-  const { id, pieces } = connectPieces(rows, stroke, Math.round(SEP.gridBandMaxIn * dpi));
+  // Line thickness for piece lengths: a row's run is widest where the line runs across, so the thin end of the widths (SEP.thicknessPct) is the pen.
+  const ws = [...widths].sort((a, b) => a - b), thick = Math.max(1, ws.length ? ws[Math.floor(SEP.thicknessPct * (ws.length - 1))] : 2);
+  const { id, pieces } = connectPieces(rows, thick, Math.round(SEP.gridBandMaxIn * dpi), { xa: g.xa, vmask: g.vmask }, Math.round(SEP.maskHideIn * dpi));
   const st = spec.style, keep = pieces.map(p => keepsPiece(st, p));
   const kept = rows.map((r, t) => (r ? r.filter((_, j) => keep[id[t]![j]]) : null));
   const keptLens = pieces.filter((_, k) => keep[k]).map(p => p.len);
+  if (process.env.SEP_DEBUG) { const sm = pieces.filter(p => p.len > 2 && p.len < 40).sort((a, b) => a.y0 - b.y0).slice(0, 60); console.error("stroke", stroke, "pieces", pieces.length, sm.map(p => `${p.y0}-${p.y1}:${p.pixels}/${p.len.toFixed(1)}`).join(" ")); }
   return { rows: kept, stroke, classPx, pieces: { all: pieces.length, kept: keptLens.length, keptMedianLen: keptLens.length ? median(keptLens) : null } };
 }
 
