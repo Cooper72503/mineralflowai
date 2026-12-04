@@ -15,7 +15,7 @@ import c from "./campaign.module.css";
 /**
  * One discovery campaign: its stages, what each found, and the candidates ranked rock first — classification, rock
  * tier and its basis, cost tier, economics status, upside, and the evidence classes the assessment rests on — with
- * links to the deep investigations.
+ * links to the deep investigations, the campaign report and each investigated candidate's opportunity report.
  */
 type Inv = { id: string; title: string; status: string; stage: string; cost_usd: number; recommendation: string | null };
 type Cand = { id: string; rank: number; opportunity_type: OpportunityType; formation: string | null; classification: string; rock_tier: RockTier; cost_tier: CostTier; economics_status: string; candidate_json: ScreenedCandidate; investigation_id: string | null; deep_status: string };
@@ -73,6 +73,7 @@ export function CampaignBody({ row, error }: { row: Row; error?: string | null }
       <h1>Discovery campaign</h1>
       <p>{row.query}</p>
       <div className={b.meta}><span className={`${b.pill} ${cls}`}>{label}</span><span>{describeArea(row.spec_json.area)}</span><span>{row.spec_json.opportunityTypes.map(t => OPPORTUNITY_LABEL[t]).join(", ")}</span>{row.spec_json.formations.length > 0 && <span>{row.spec_json.formations.join(", ")}</span>}</div>
+      <p className={c.reports}><Link href={`/mineral-finder/campaigns/${row.id}/report`}>Campaign report</Link><a href={`/api/discovery/campaigns/${row.id}/report`}>Download PDF</a>{!finished && <span>The report states what has been established so far.</span>}</p>
     </div></div>
     {error && <div role="alert" className={styles.error}>{error}</div>}
 
@@ -123,6 +124,7 @@ export function CampaignBody({ row, error }: { row: Row; error?: string | null }
             <div><dt>Upside</dt><dd>{a.upside.notes.length ? `${a.upside.notes.length} note${a.upside.notes.length > 1 ? "s" : ""}` : "None noted"}</dd></div>
           </dl>
           <div className={c.evidence}>{x.evidenceClasses.map(e => <span key={e} className={`${c.ev} ${c[`ev_${e}`]}`} title={`Evidence class: ${EV[e]}`}>{EV[e]}</span>)}
+            {k.investigation_id && <Link href={`/mineral-finder/campaigns/${row.id}/candidates/${k.id}`} className={c.reportLink}>Opportunity report</Link>}
             {inv && <Link href={`/mineral-finder/investigations/${inv.id}`} className={b.inline}><span className={`${b.pill} ${inv.recommendation ? RECOMMENDATION[inv.recommendation]?.[1] ?? b.grey : (STATUS[inv.status] ?? ["", b.grey])[1]}`}>{inv.recommendation ? RECOMMENDATION[inv.recommendation]?.[0] ?? inv.recommendation : (STATUS[inv.status] ?? [inv.status])[0]}</span> Deep investigation</Link>}
           </div>
           <details className={`${b.details} ${c.more}`}><summary>Basis<span>rock, cost, economics, screening</span></summary>

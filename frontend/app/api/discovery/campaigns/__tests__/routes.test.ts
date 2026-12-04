@@ -21,13 +21,28 @@ beforeEach(() => {
 });
 
 describe("discovery campaign routes", () => {
-  it("rejects unauthenticated requests and requires the feature flag", async () => {
+  it("rejects unauthenticated requests and honours the deployment-wide switch", async () => {
     getUser.mockResolvedValue({ data: { user: null }, error: null });
     expect((await POST(req())).status).toBe(401);
     getUser.mockResolvedValue({ data: { user: { id: "owner" } }, error: null });
-    delete process.env.DISCOVERY_CAMPAIGNS_ENABLED;
+    process.env.DISCOVERY_CAMPAIGNS_ENABLED = "false";
     expect((await POST(req())).status).toBe(503);
     expect(rpc).not.toHaveBeenCalled();
+    from.mockImplementation(() => builder({ data: [], error: null }, []));
+    expect(await (await LIST(new NextRequest("https://example.test/api/discovery/campaigns"))).json()).toMatchObject({ enabled: false, operator: false });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("leaves access to the per-account grant when the deployment has no switch set", async () => {
+    delete process.env.DISCOVERY_CAMPAIGNS_ENABLED;
+    expect((await POST(req())).status).toBe(202);
+    from.mockImplementation(() => builder({ data: [], error: null }, []));
+    rpc.mockResolvedValue({ data: false, error: null });
+    expect(await (await LIST(new NextRequest("https://example.test/api/discovery/campaigns"))).json()).toMatchObject({ enabled: true, operator: false });
+    expect(rpc).toHaveBeenLastCalledWith("discovery_access");
+    // Migration 050 not applied: the access function is missing, so the account is not granted.
+    rpc.mockResolvedValue({ data: null, error: { message: "function public.discovery_access() does not exist" } });
+    expect(await (await LIST(new NextRequest("https://example.test/api/discovery/campaigns"))).json()).toMatchObject({ operator: false });
   });
 
   it("parses on the server and queues the spec under the signed-in owner", async () => {

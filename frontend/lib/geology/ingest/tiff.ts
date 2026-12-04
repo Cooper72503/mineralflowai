@@ -14,7 +14,7 @@
  * Anything else throws with the specific reason.
  */
 import { inflateSync } from "node:zlib";
-import { decodeJpegLuma, type GrayImage } from "./raster-log-image";
+import { decodeJpegLuma, hueCode, type GrayImage } from "./raster-log-image";
 
 export interface TiffPage {
   index: number; width: number; height: number; bitsPerSample: number; samplesPerPixel: number; compression: number; photometric: number;
@@ -278,19 +278,31 @@ const luma = (r: number, g: number, b: number) => (r * 19595 + g * 38470 + b * 7
 
 class Output {
   readonly outW: number; readonly outH: number; readonly data: Uint8Array; private acc: Uint32Array; private got = 0;
-  constructor(width: number, readonly yFrom: number, yTo: number, readonly f: number) {
+  /** Colour pages decoded with `colour`: the hue code of each output pixel, from the block's mean R, G and B. */
+  readonly hue: Uint8Array | null; private accRgb: Uint32Array | null;
+  constructor(width: number, readonly yFrom: number, yTo: number, readonly f: number, colour = false) {
     this.outW = Math.floor(width / f); this.outH = Math.floor((yTo - yFrom) / f);
     this.data = new Uint8Array(this.outW * this.outH); this.acc = new Uint32Array(this.outW);
+    this.hue = colour ? new Uint8Array(this.outW * this.outH) : null; this.accRgb = colour && f > 1 ? new Uint32Array(3 * this.outW) : null;
   }
   get end() { return this.yFrom + this.outH * this.f; }
-  put(y: number, g: Uint8Array) {
+  /** `rgb` (colour pages decoded with `colour`): the row's R, G, B, interleaved. */
+  put(y: number, g: Uint8Array, rgb?: Uint8Array) {
     if (y < this.yFrom || y >= this.end) return;
-    const f = this.f, w = this.outW;
-    if (f === 1) { this.data.set(g.subarray(0, w), (y - this.yFrom) * w); this.got++; return; }
+    const f = this.f, w = this.outW, hue = this.hue;
+    if (f === 1) {
+      const o = (y - this.yFrom) * w;
+      this.data.set(g.subarray(0, w), o); this.got++;
+      if (hue && rgb) for (let x = 0; x < w; x++) hue[o + x] = hueCode(rgb[3 * x], rgb[3 * x + 1], rgb[3 * x + 2]);
+      return;
+    }
     for (let x = 0, k = 0; x < w; x++) { let s = 0; for (let i = 0; i < f; i++) s += g[k++]; this.acc[x] += s; }
+    const a = this.accRgb;
+    if (a && rgb) for (let x = 0, k = 0; x < w; x++) for (let i = 0; i < f; i++, k++) { a[3 * x] += rgb[3 * k]; a[3 * x + 1] += rgb[3 * k + 1]; a[3 * x + 2] += rgb[3 * k + 2]; }
     if ((y - this.yFrom) % f === f - 1) {
       const o = ((y - this.yFrom - (f - 1)) / f) * w, d = f * f;
       for (let x = 0; x < w; x++) { this.data[o + x] = Math.round(this.acc[x] / d); this.acc[x] = 0; }
+      if (hue && a) { for (let x = 0; x < w; x++) hue[o + x] = hueCode(Math.round(a[3 * x] / d), Math.round(a[3 * x + 1] / d), Math.round(a[3 * x + 2] / d)); a.fill(0); }
       this.got++;
     }
   }
@@ -300,9 +312,10 @@ export interface TiffGray extends GrayImage { dpi: number | null; page: TiffPage
 
 /**
  * Grayscale of one TIFF page (IFD), averaged by `factor`, rows [yFrom, yTo) of the full page.
- * `maxSegmentBytes` caps the decompressed size of one strip or tile (CCITT is decoded row by row).
+ * `maxSegmentBytes` caps the decompressed size of one strip or tile (CCITT is decoded row by row). With `colour`, an
+ * RGB or palette page also returns `hue`, the hue code of each output pixel (from the mean R, G, B of its block).
  */
-export function decodeTiffGray(b: Uint8Array, opts: { page?: number; factor?: number; yFrom?: number; yTo?: number; maxPixels?: number; maxSegmentBytes?: number } = {}): TiffGray {
+export function decodeTiffGray(b: Uint8Array, opts: { page?: number; factor?: number; yFrom?: number; yTo?: number; maxPixels?: number; maxSegmentBytes?: number; colour?: boolean } = {}): TiffGray {
   const info = tiffInfo(b);
   const pi = opts.page ?? 0;
   const P = info.pages[pi];
@@ -326,7 +339,9 @@ export function decodeTiffGray(b: Uint8Array, opts: { page?: number; factor?: nu
   if (C === 7 && PH === 2) throw Error("JPEG-coded RGB TIFF without the YCbCr transform is not supported.");
   const ccitt = C === 2 || C === 3 || C === 4;
   const warnings: string[] = [];
-  const out = new Output(W, yFrom, yTo, f);
+  // `colour`: an RGB or palette page also gets its hue plane (JPEG-coded pages are decoded as luminance only).
+  const colour = !!opts.colour && (PH === 2 || PH === 3) && !ccitt && C !== 7;
+  const out = new Output(W, yFrom, yTo, f, colour);
   const le = info.littleEndian, rev = P.fillOrder === 2;
   const maxSeg = opts.maxSegmentBytes ?? 400e6;
   const planes = P.planar === 2 && SPP > 1 ? SPP : 1, sppPerPlane = planes > 1 ? 1 : SPP;
@@ -338,6 +353,7 @@ export function decodeTiffGray(b: Uint8Array, opts: { page?: number; factor?: nu
   const max = (1 << BPS) - 1;
   // Palette → gray lookup.
   const pal = PH === 3 ? (() => { const n = 1 << BPS, cm = P.colorMap!, g = new Uint8Array(n); for (let i = 0; i < n; i++) g[i] = luma(cm[i] >> 8, cm[n + i] >> 8, cm[2 * n + i] >> 8); return g; })() : null;
+  const palRgb = PH === 3 && colour ? (() => { const n = 1 << BPS, cm = P.colorMap!, c = new Uint8Array(3 * n); for (let i = 0; i < n; i++) { c[3 * i] = cm[i] >> 8; c[3 * i + 1] = cm[n + i] >> 8; c[3 * i + 2] = cm[2 * n + i] >> 8; } return c; })() : null;
   const sample = (row: Uint8Array, i: number): number => {
     if (BPS === 8) return row[i];
     if (BPS === 16) return le ? row[2 * i] | (row[2 * i + 1] << 8) : (row[2 * i] << 8) | row[2 * i + 1];
@@ -345,14 +361,16 @@ export function decodeTiffGray(b: Uint8Array, opts: { page?: number; factor?: nu
     return (byte >> sh) & max;
   };
   const to8 = (v: number) => (BPS === 8 ? v : BPS === 16 ? v >> 8 : Math.round((v * 255) / max));
-  /** Convert one decoded row (all planes) of `w` pixels into gray. */
-  const toGray = (rows: Uint8Array[], w: number, dst: Uint8Array) => {
+  /** Convert one decoded row (all planes) of `w` pixels into gray (and, for `colour`, interleaved R, G, B into `rgb`). */
+  const toGray = (rows: Uint8Array[], w: number, dst: Uint8Array, rgb?: Uint8Array | null) => {
     if (PH === 2) {
       for (let x = 0; x < w; x++) {
         const [r, g, bb] = planes > 1 ? [sample(rows[0], x), sample(rows[1], x), sample(rows[2], x)] : [sample(rows[0], x * SPP), sample(rows[0], x * SPP + 1), sample(rows[0], x * SPP + 2)];
-        dst[x] = luma(to8(r), to8(g), to8(bb));
+        const r8 = to8(r), g8 = to8(g), b8 = to8(bb);
+        dst[x] = luma(r8, g8, b8);
+        if (rgb) { rgb[3 * x] = r8; rgb[3 * x + 1] = g8; rgb[3 * x + 2] = b8; }
       }
-    } else if (pal) for (let x = 0; x < w; x++) dst[x] = pal[sample(rows[0], x * sppPerPlane)];
+    } else if (pal) for (let x = 0; x < w; x++) { const i = sample(rows[0], x * sppPerPlane); dst[x] = pal[i]; if (rgb && palRgb) { rgb[3 * x] = palRgb[3 * i]; rgb[3 * x + 1] = palRgb[3 * i + 1]; rgb[3 * x + 2] = palRgb[3 * i + 2]; } }
     else for (let x = 0; x < w; x++) { const v = to8(sample(rows[0], x * sppPerPlane)); dst[x] = PH === 0 ? 255 - v : v; }
   };
   const unpredict = (row: Uint8Array) => {
@@ -386,6 +404,7 @@ export function decodeTiffGray(b: Uint8Array, opts: { page?: number; factor?: nu
   };
   const band = new Uint8Array(W * (P.tiled ? segH : 1));
   const rowGray = new Uint8Array(Math.max(W, segW));
+  const rowRgb = colour ? new Uint8Array(3 * Math.max(W, segW)) : null, bandRgb = colour && P.tiled ? new Uint8Array(3 * W * segH) : null;
   const zeroLevel = PH === 0 ? 255 : 0, oneLevel = PH === 0 ? 0 : 255; // CCITT white runs are 0 bits
   for (let sy = 0; sy < down; sy++) {
     const y0 = sy * segH, rows = Math.min(segH, H - y0);
@@ -393,7 +412,10 @@ export function decodeTiffGray(b: Uint8Array, opts: { page?: number; factor?: nu
     if (y0 >= out.end) break;
     for (let sx = 0; sx < across; sx++) {
       const k = sy * across + sx, x0 = sx * segW, w = Math.min(segW, W - x0);
-      const emit = (r: number, g: Uint8Array) => { if (P.tiled) band.set(g.subarray(0, w), r * W + x0); else out.put(y0 + r, g); };
+      const emit = (r: number, g: Uint8Array, rgb?: Uint8Array | null) => {
+        if (P.tiled) { band.set(g.subarray(0, w), r * W + x0); if (bandRgb && rgb) bandRgb.set(rgb.subarray(0, 3 * w), 3 * (r * W + x0)); }
+        else out.put(y0 + r, g, rgb ?? undefined);
+      };
       if (ccitt) {
         const off = P.offsets[k], cnt = P.byteCounts[k];
         if (off + cnt > b.length) throw Error(`TIFF data segment ${k} runs past the end of the file; the file is truncated.`);
@@ -412,13 +434,13 @@ export function decodeTiffGray(b: Uint8Array, opts: { page?: number; factor?: nu
         for (let r = 0; r < rows; r++) {
           const rs = data.map(d => d.subarray(r * rowBytes, (r + 1) * rowBytes));
           for (const x of rs) unpredict(x);
-          toGray(rs, segW, rowGray);
-          emit(r, rowGray);
+          toGray(rs, segW, rowGray, rowRgb);
+          emit(r, rowGray, rowRgb);
         }
       }
     }
-    if (P.tiled) for (let r = 0; r < rows; r++) out.put(y0 + r, band.subarray(r * W, (r + 1) * W));
+    if (P.tiled) for (let r = 0; r < rows; r++) out.put(y0 + r, band.subarray(r * W, (r + 1) * W), bandRgb?.subarray(3 * r * W, 3 * (r + 1) * W));
   }
   const dpi = P.dpiX ? P.dpiX : null;
-  return { width: out.outW, height: out.outH, data: out.data, dpi, page: P, factor: f, warnings };
+  return { width: out.outW, height: out.outH, data: out.data, ...(out.hue ? { hue: out.hue } : {}), dpi, page: P, factor: f, warnings };
 }

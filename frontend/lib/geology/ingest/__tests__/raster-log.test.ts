@@ -58,6 +58,12 @@ describe("raster-log pure parts", () => {
     expect(curveFamily("NPOR", "pu")).toBe("neutron"); expect(curveFamily("CNPOR", "%")).toBe("neutron"); expect(curveFamily("TNPH", "v/v")).toBe("neutron");
   });
 
+  it("names DELTA-T and DELTA TIME as sonic, as consecutive words; DELTA alone (DELTA RHO) is not (hybrid Kansas run finding)", () => {
+    expect(namedFamily("DELTA-T")).toBe("sonic"); expect(namedFamily("DELTA TIME")).toBe("sonic"); expect(namedFamily("Delta Time (usec/ft)")).toBe("sonic");
+    expect(namedFamily("DELTA RHO")).toBe("other"); expect(namedFamily("TIME DELTA")).toBe("other");
+    expect(curveFamily("DELTA-T", "")).toBe("sonic"); expect(curveFamily("DELTA TIME", "")).toBe("sonic"); expect(curveFamily("DELTA RHO", "g/cc")).not.toBe("sonic");
+  });
+
   it("tells a uniform grid from a logarithmic one", () => {
     const lin = Array.from({ length: 9 }, (_, k) => 100 + (k + 1) * 50);
     expect(gridKind(lin, 100, 600).kind).toBe("linear");

@@ -47,6 +47,25 @@ export default function ReportView({ id }: { id: string }) {
   if (error) return <div className={r.shell}><div className={r.paper}><p className={r.error}>{error}</p></div></div>;
   if (!row) return <div className={r.shell}><div className={r.paper}><p>Loading the report…</p></div></div>;
   if (!m) return <div className={r.shell}><div className={r.paper}><p>The report is available once the investigation finishes. <Link href={`/mineral-finder/investigations/${id}`}>Follow its progress</Link>.</p></div></div>;
+  return <div className={r.shell}>
+    <div className={r.toolbar}><Link href={`/mineral-finder/investigations/${id}`}>← Technical audit</Link><a className={r.download} href={`/api/brain/investigations/${id}/report`}>Download PDF</a></div>
+    <article className={r.paper}>
+      <header className={r.cover}>
+        <div className={r.brand}>MINERALFLOW AI</div>
+        <div className={r.kicker}>GEOLOGICAL INVESTIGATION REPORT</div>
+        <h1>{m.title}</h1>
+        <p className={r.sub}>{m.subtitle}</p>
+        <p className={r.prepared}>Prepared {new Date(m.preparedAt).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })} · Investigation {m.id.slice(0, 8)}</p>
+      </header>
+      <nav className={r.toc} aria-label="Contents">{m.sections.map(x => <a key={x.key} href={`#s${x.n}`}>{x.n} {x.title}</a>)}</nav>
+
+      <ReportSections m={m} />
+    </article>
+  </div>;
+}
+
+/** The report's numbered sections and its provenance: the investigation report's body, and Part II of the opportunity report. */
+export function ReportSections({ m }: { m: ReportModel }) {
   const f = m.finding, rec = m.recommendation, A = m.assessment;
   const claimsBy = (st: string) => (f?.claims ?? []).map((c, i) => ({ c, n: i + 1 })).filter(x => (x.c.standing ?? "established") === st);
   const S = ({ k, children }: { k: SectionKey; children: React.ReactNode }) => { const x = m.sections.find(y => y.key === k)!; return <Sec n={x.n} title={x.title}>{children}</Sec>; };
@@ -68,18 +87,7 @@ export default function ReportView({ id }: { id: string }) {
   const recovery = m.engineering.filter(x => SECTION_GROUPS.recovery.includes(x.group)), econ = cards("economics"), forecasts = cards("production");
   const geoCalcs = m.calculations.filter(x => !x.title.startsWith("Structure")), structCalcs = m.calculations.filter(x => x.title.startsWith("Structure"));
   const CalcBox = ({ x }: { x: ReportModel["calculations"][number] }) => <div className={r.calc}><strong>{x.title}</strong>{x.lines.map((l, i) => <p key={i}>{l}</p>)}<span className={r.ref}>Source {x.ref}</span></div>;
-  return <div className={r.shell}>
-    <div className={r.toolbar}><Link href={`/mineral-finder/investigations/${id}`}>← Technical audit</Link><a className={r.download} href={`/api/brain/investigations/${id}/report`}>Download PDF</a></div>
-    <article className={r.paper}>
-      <header className={r.cover}>
-        <div className={r.brand}>MINERALFLOW AI</div>
-        <div className={r.kicker}>GEOLOGICAL INVESTIGATION REPORT</div>
-        <h1>{m.title}</h1>
-        <p className={r.sub}>{m.subtitle}</p>
-        <p className={r.prepared}>Prepared {new Date(m.preparedAt).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })} · Investigation {m.id.slice(0, 8)}</p>
-      </header>
-      <nav className={r.toc} aria-label="Contents">{m.sections.map(x => <a key={x.key} href={`#s${x.n}`}>{x.n} {x.title}</a>)}</nav>
-
+  return <>
       <S k="executive">
         {rec && <div className={`${r.rec} ${r[rec.code] ?? ""}`}><div className={r.recLabel}>{rec.label}</div><p>{rec.reasoning}</p></div>}
         <p className={r.lead}>{f?.finding ?? "The investigation did not reach an accepted finding."}</p>
@@ -190,6 +198,5 @@ export default function ReportView({ id }: { id: string }) {
         <div className={r.scroll}><table className={r.table}><tbody>{m.sources.map(x => <tr key={x.id} id={`src-${x.id}`}><td className={r.mono}>{x.id}</td><td>{x.kind}</td><td>{x.url ? <a href={x.url} target="_blank" rel="noreferrer">{x.label}</a> : x.label}{(x.locator || x.sha256) && <small>{[x.locator, x.sha256 ? `SHA-256 ${x.sha256}` : null].filter(Boolean).join(" · ")}</small>}</td></tr>)}</tbody></table></div>
       </S>
       <footer className={r.provenance}>{m.provenance}</footer>
-    </article>
-  </div>;
+  </>;
 }

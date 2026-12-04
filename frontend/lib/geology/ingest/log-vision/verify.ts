@@ -5,7 +5,8 @@
  * rules, curveFamily(), and the OCR depth ties. The model's reading of a number is never used: the scale values are
  * the OCR values, used only when they equal what the model says is printed.
  */
-import { cleanCrop, curveFamily, gridKind, namedFamily, scaleBoxWords, tightReread, type ScaleInput, type TrackInfo } from "../raster-log";
+import { cleanCrop, curveFamily, gridKind, namedFamily, scaleBoxWords, tightReread, type OcrWord, type ScaleInput, type TrackInfo } from "../raster-log";
+import { colourWord, hueDist, legendBelow, SEP, styleClass, textLineBottom, type LegendSample, type SeparationSpec } from "../raster-separate";
 import { boxToWorking, type PreparedImage } from "./prepare";
 import { TOL } from "./protocol";
 import type { Proposal, ProposedCurve } from "./schema";
@@ -110,18 +111,124 @@ export function ruleH1(p: Proposal, c: ProposedCurve, images: PreparedImage[], c
   return { rule: "H1", passed: true, detail: `"${c.name}" in track ${c.track_ids.join("+")} = digitizer track ${track}${span > 1 ? `–${track + span - 1}` : ""}; every edge within ${tol.toFixed(1)} px of a detected ruling`, track, span, tracks: ctx.tracks.filter(d => d.index >= track && d.index < track + span) };
 }
 
-/** H5: a track holding more than one curve is refused (no colour or line-style separation is implemented). */
-export function ruleH5(p: Proposal, c: ProposedCurve): RuleResult {
-  const others = new Set<string>();
-  for (const s of p.shared_tracks) if (c.track_ids.includes(s.track_id)) for (const n of s.curve_names) if (n.trim().toUpperCase() !== c.name.trim().toUpperCase()) others.add(n);
-  for (const o of p.curves) if (o !== c && o.track_ids.some(id => c.track_ids.includes(id))) others.add(o.name);
-  if (others.size) return { rule: "H5", passed: false, detail: `the proposal places other curves in the track of "${c.name}" (${[...others].map(n => `"${n}"`).join(", ")}); separating curves by colour or line style is not implemented, so the curve is refused (single_curve_in_track)` };
-  return { rule: "H5", passed: true, detail: `no other curve proposed in track ${c.track_ids.join("+")}` };
+/** Names of the other curves the proposal places in the track(s) of `c` (as curves, or in its shared-track list). */
+export function sharingCurves(p: Proposal, c: ProposedCurve): string[] {
+  const same = (a: string, b: string) => a.trim().toUpperCase() === b.trim().toUpperCase();
+  const others: string[] = [];
+  for (const o of p.curves) if (o !== c && o.track_ids.some(id => c.track_ids.includes(id)) && !others.some(n => same(n, o.name))) others.push(o.name);
+  for (const s of p.shared_tracks) if (c.track_ids.includes(s.track_id)) for (const n of s.curve_names) if (!same(n, c.name) && !others.some(m => same(m, n))) others.push(n);
+  return others;
+}
+
+type Box = { x0: number; y0: number; x1: number; y1: number };
+
+/**
+ * Where a curve's name is printed in the scale box: its words consecutive in the OCR words (whole words), inside the
+ * span; the match nearest to the row `nearY` when given. Returns the name's box and the bottom of the printed line
+ * it is on (every OCR word overlapping it vertically by half its height, inside the span).
+ */
+export function locateName(ws: OcrWord[], name: string, x0: number, x1: number, nearY?: number): { box: Box; lineBottom: number } | { none: string } {
+  const n = words(name), inSpan = ws.filter(w => (w.x0 + w.x1) / 2 >= x0 && (w.x0 + w.x1) / 2 <= x1), norm = inSpan.map(w => words(w.text).join(" "));
+  if (!n.length) return { none: "no name" };
+  const hits: Box[] = [];
+  for (let i = 0; i + n.length <= inSpan.length; i++) if (n.every((w, k) => norm[i + k] === w)) { const m = inSpan.slice(i, i + n.length); hits.push({ x0: Math.min(...m.map(w => w.x0)), y0: Math.min(...m.map(w => w.y0)), x1: Math.max(...m.map(w => w.x1)), y1: Math.max(...m.map(w => w.y1)) }); }
+  if (!hits.length) return { none: `"${name}" is not in the OCR words of the scale box` };
+  if (nearY === undefined && hits.length > 1) return { none: `"${name}" is printed ${hits.length} times in the scale box` };
+  const box = nearY === undefined ? hits[0] : hits.sort((a, b) => Math.abs((a.y0 + a.y1) / 2 - nearY) - Math.abs((b.y0 + b.y1) / 2 - nearY))[0];
+  const h = box.y1 - box.y0, line = inSpan.filter(w => Math.min(w.y1, box.y1) - Math.max(w.y0, box.y0) >= 0.5 * Math.min(h, w.y1 - w.y0));
+  return { box, lineBottom: Math.max(box.y1, ...line.map(w => w.y1)) };
+}
+
+const STYLE_KIND: Record<ProposedCurve["line_style"], "solid" | "broken" | null> = { solid: "solid", dashed: "broken", dotted: "broken", dash_dot: "broken", other: null, unknown: null };
+const legendText = (l: LegendSample) => `${l.kind === "solid" ? "solid" : `broken, dash ${l.dashPx} px, gap ${l.gapPx} px`}${l.colour.kind === "colour" ? `, hue ${Math.round(l.colour.hue!)}°` : l.colour.kind === "black" ? ", black" : l.colour.kind === "mixed" ? ", colour unclear" : ""}`;
+/** Can two legend colours share a colour class? (unclear colour: assume they can) */
+const colourOverlaps = (a: LegendSample["colour"], b: LegendSample["colour"]) =>
+  a.kind === "mixed" || b.kind === "mixed" || a.kind === "none" || b.kind === "none" || (a.kind === "black" && b.kind === "black") || (a.kind === "colour" && b.kind === "colour" && hueDist(a.hue!, b.hue!) < 2 * SEP.hueTolDeg);
+
+/**
+ * H5 Shared tracks (protocol addendum v2). With no other curve proposed in the track, it passes. Otherwise the
+ * requested curve is read only when a deterministic property separates it from every other curve the proposal places
+ * there:
+ * - each curve's own tracks are confirmed as H1 confirms the requested curve's (edges on detected rulings), and its
+ *   legend line (the first line drawn below its printed name across those tracks, before any other text) is found and
+ *   measured: solid or broken (dash and gap lengths), and on a colour scan its colour;
+ * - the model's line style (solid or broken) and colour for each curve are proposals: each one given must agree with
+ *   the measured legend, and the requested curve's must be given;
+ * - colour separates when the requested curve's colour class (confirmed) differs from another's; line style separates
+ *   what colour does not: a solid curve from broken ones, or broken styles whose dashes differ by SEP.dashRatio.
+ * The body is then traced on the separated pixels alone, with the trace QC applied to them (raster-log.ts).
+ */
+export async function ruleH5(p: Proposal, c: ProposedCurve, images: PreparedImage[], ctx: Pick<HybridContext, "img" | "dpi" | "ocr" | "threshold" | "rulings" | "tracks">, spanTracks: TrackInfo[] | undefined, numbersRow?: number): Promise<RuleResult & { separation?: SeparationSpec }> {
+  const others = sharingCurves(p, c);
+  if (!others.length) return { rule: "H5", passed: true, detail: `no other curve proposed in track ${c.track_ids.join("+")}` };
+  const fail = (why: string): RuleResult => ({ rule: "H5", passed: false, detail: `the proposal places ${others.map(n => `"${n}"`).join(", ")} in the track of "${c.name}"; ${why} (single_curve_in_track)` });
+  if (!spanTracks?.length) return fail("the span was not confirmed (H1), so the curves cannot be separated");
+  const { img, dpi, ocr, threshold: T } = ctx;
+  const same = (a: string, b: string) => a.trim().toUpperCase() === b.trim().toUpperCase();
+  // Rows of each curve's printed scale numbers: confirmed by OCR (H2) for the requested curve, else as proposed.
+  const rowOf = (k: ProposedCurve) => { const bs = [k.scale_left, k.scale_right].flatMap(e => { const b = e ? boxToWorking(imgOf(images, e.image), e.box) : null; return b ? [b] : []; }); return bs.length ? bs.reduce((s, b) => s + (b.y0 + b.y1) / 2, 0) / bs.length : undefined; };
+  // Each curve's own columns: the requested curve's confirmed span; another's tracks confirmed on the rulings likewise.
+  type Entry = { name: string; curve: ProposedCurve | null; near?: number; x0: number; x1: number };
+  const entries: Entry[] = [{ name: c.name, curve: c, near: numbersRow ?? rowOf(c), x0: spanTracks[0].x0, x1: spanTracks[spanTracks.length - 1].x1 }];
+  for (const n of others) {
+    const k = p.curves.find(o => same(o.name, n)) ?? null;
+    const ids = k ? k.track_ids : p.shared_tracks.filter(s => s.curve_names.some(m => same(m, n))).map(s => s.track_id);
+    const h1 = ruleH1(p, { ...(k ?? c), name: n, track_ids: ids }, images, { ...ctx, track: 0, trackSpan: 1 });
+    if (!h1.passed || !h1.tracks?.length) return fail(`the tracks of "${n}" are not confirmed (${h1.detail}), so its legend cannot be measured`);
+    entries.push({ name: n, curve: k, near: k ? rowOf(k) : undefined, x0: h1.tracks[0].x0, x1: h1.tracks[h1.tracks.length - 1].x1 });
+  }
+  const known = entries.flatMap(e => (e.near === undefined ? [] : [e.near]));
+  if (!known.length) return fail("no curve's scale numbers are placed, so the scale box cannot be read");
+  const top = Math.min(...known), lowest = Math.max(...known), bodyTop = lowest + 0.6 * dpi;
+  const X0 = Math.min(...entries.map(e => e.x0)), X1 = Math.max(...entries.map(e => e.x1));
+  const sb = await scaleBoxWords(img, dpi, X0, X1, bodyTop, ocr, Math.max(1.6, (bodyTop - top) / dpi + 0.8));
+  if (!sb) return fail("the scale box could not be read");
+  // Each curve's legend line, measured across its own tracks.
+  const legends: { name: string; curve: ProposedCurve | null; l: LegendSample }[] = [];
+  for (const e of entries) {
+    const at = locateName(sb.words, e.name, e.x0, e.x1, e.near);
+    if ("none" in at) return fail(`the legend of "${e.name}" cannot be located: ${at.none}`);
+    if (e.near !== undefined && Math.abs((at.box.y0 + at.box.y1) / 2 - e.near) > SEP.nameToNumbersIn * dpi) return fail(`"${e.name}" is printed ${((Math.abs((at.box.y0 + at.box.y1) / 2 - e.near)) / dpi).toFixed(2)} in from its scale numbers (more than ${SEP.nameToNumbersIn} in), so its legend cannot be told`);
+    const bottom = textLineBottom(img, T, dpi, e.x0, e.x1, (at.box.y0 + at.box.y1) / 2);
+    if (bottom === null) return fail(`the printed line of "${e.name}" is not found in the pixels at its OCR position`);
+    const lg = legendBelow(img, T, dpi, e.x0, e.x1, bottom);
+    if (!lg.sample) return fail(`no legend line found below "${e.name}" (${lg.detail})`);
+    legends.push({ name: e.name, curve: e.curve, l: lg.sample });
+  }
+  const [req, ...rest] = legends;
+  const clash = rest.find(o => Math.min(o.l.y1, req.l.y1) > Math.max(o.l.y0, req.l.y0) && Math.min(o.l.xb, req.l.xb) > Math.max(o.l.xa, req.l.xa));
+  if (clash) return fail(`"${clash.name}" and "${c.name}" lead to the same legend line (rows ${req.l.y0}–${req.l.y1})`);
+  // The model's line styles and colours are proposals: each one given must agree with the measured legend.
+  const notes: string[] = [];
+  for (const g of legends) {
+    const k = g.curve, claimed = k ? STYLE_KIND[k.line_style] : null;
+    if (g === req && !claimed) return fail(`the proposal gives no line style for "${c.name}" (${c.line_style}), so its legend reading cannot be confirmed`);
+    if (claimed && claimed !== g.l.kind) return fail(`"${g.name}" is proposed ${k!.line_style} but its legend line is ${legendText(g.l)}`);
+    const word = k && img.hue ? colourWord(k.colour) : undefined;
+    if (word !== undefined) {
+      const ok = word === null ? g.l.colour.kind === "black" : g.l.colour.kind === "colour" && hueDist(g.l.colour.hue!, word) <= SEP.colourWordTolDeg;
+      if (!ok) return fail(`"${g.name}" is proposed ${k!.colour} but its legend line is ${legendText(g.l)}`);
+    }
+    notes.push(`"${g.name}": ${legendText(g.l)}${claimed ? ` (proposed ${k!.line_style}${word !== undefined ? `, ${k!.colour}` : ""}: confirmed)` : " (no style proposed)"}`);
+  }
+  // Colour first (only when the requested curve's colour was proposed and confirmed), then line style for what colour leaves.
+  const gaps = legends.flatMap(g => (g.l.kind === "broken" && g.l.gapPx !== null ? [g.l.gapPx] : [])), competingGapPx = gaps.length ? Math.max(...gaps) : 0;
+  const reqWord = img.hue ? colourWord(c.colour) : undefined;
+  const useColour = reqWord !== undefined && (req.l.colour.kind === "colour" || req.l.colour.kind === "black");
+  const left = useColour ? rest.filter(o => colourOverlaps(o.l.colour, req.l.colour)) : rest;
+  const colour = useColour ? { hue: req.l.colour.kind === "colour" ? req.l.colour.hue! : null } : null;
+  const colourText = colour ? (colour.hue === null ? "black (no colour)" : `hue ${Math.round(colour.hue)}° ± ${SEP.hueTolDeg}°`) : "";
+  if (!left.length) return { rule: "H5", passed: true, detail: `separated by colour: ${colourText}; ${notes.join("; ")}`, separation: { colour, style: null, competingGapPx, detail: `separated from ${rest.map(o => `"${o.name}"`).join(", ")} by colour (${colourText})` } };
+  const sc = styleClass(req.l, left.map(o => o.l), dpi);
+  if ("refused" in sc) return fail(`${useColour ? `colour leaves ${left.map(o => `"${o.name}"`).join(", ")} with it, and ` : ""}line style does not separate them: ${sc.refused}; ${notes.join("; ")}`);
+  const st = sc.style, styleText = st.kind === "solid" ? `solid: pieces of at least ${st.minLenPx.toFixed(1)} px` : `broken: pieces of ${st.minLenPx.toFixed(1)}–${st.maxLenPx.toFixed(1)} px (legend dash ${st.dashPx} px)`;
+  return { rule: "H5", passed: true, detail: `separated by ${colour ? `colour (${colourText}) and ` : ""}line style (${styleText}); ${notes.join("; ")}`,
+    separation: { colour, style: st, competingGapPx, detail: `separated from ${rest.map(o => `"${o.name}"`).join(", ")} by ${colour ? `colour (${colourText}) and ` : ""}line style (${styleText})` } };
 }
 
 /** H2: each scale end re-read by OCR in the model's box (padded by part of its own height) reads the number printed. */
-export async function ruleH2(c: ProposedCurve, images: PreparedImage[], ctx: Pick<HybridContext, "img" | "dpi" | "ocr">): Promise<RuleResult & { left?: number; right?: number; confidence?: number; bottom?: number }> {
-  const ends: { side: string; v: number; conf: number; bottom: number }[] = [];
+export async function ruleH2(c: ProposedCurve, images: PreparedImage[], ctx: Pick<HybridContext, "img" | "dpi" | "ocr">): Promise<RuleResult & { left?: number; right?: number; confidence?: number; bottom?: number; row?: number }> {
+  const ends: { side: string; v: number; conf: number; bottom: number; mid: number }[] = [];
   for (const [side, e] of [["left", c.scale_left], ["right", c.scale_right]] as const) {
     if (!e) return { rule: "H2", passed: false, detail: `no ${side} scale number proposed for "${c.name}"` };
     const want = printedNumber(e.text);
@@ -133,9 +240,9 @@ export async function ruleH2(c: ProposedCurve, images: PreparedImage[], ctx: Pic
     const r = await tightReread(crop, b, pad, ctx.dpi, ctx.ocr);
     if (!Number.isFinite(r.value)) return { rule: "H2", passed: false, detail: `the ${side} scale number of "${c.name}" (printed "${e.text}" per the proposal, box ${Math.round(b.x0)},${Math.round(b.y0)}–${Math.round(b.x1)},${Math.round(b.y1)} px) could not be read by OCR (read "${r.text}")` };
     if (r.value !== want) return { rule: "H2", passed: false, detail: `the ${side} scale number of "${c.name}": OCR reads ${r.value} where the proposal says "${e.text}" is printed` };
-    ends.push({ side, v: r.value, conf: r.confidence, bottom: b.y1 });
+    ends.push({ side, v: r.value, conf: r.confidence, bottom: b.y1, mid: (b.y0 + b.y1) / 2 });
   }
-  return { rule: "H2", passed: true, detail: `OCR reads ${ends[0].v} (left, confidence ${Math.round(ends[0].conf)}) and ${ends[1].v} (right, confidence ${Math.round(ends[1].conf)}) in the proposed boxes, as printed`, left: ends[0].v, right: ends[1].v, confidence: Math.min(ends[0].conf, ends[1].conf), bottom: Math.max(ends[0].bottom, ends[1].bottom) };
+  return { rule: "H2", passed: true, detail: `OCR reads ${ends[0].v} (left, confidence ${Math.round(ends[0].conf)}) and ${ends[1].v} (right, confidence ${Math.round(ends[1].conf)}) in the proposed boxes, as printed`, left: ends[0].v, right: ends[1].v, confidence: Math.min(ends[0].conf, ends[1].conf), bottom: Math.max(ends[0].bottom, ends[1].bottom), row: (ends[0].mid + ends[1].mid) / 2 };
 }
 
 /** H3: linear or logarithmic agrees with gridKind() of the span's grid; with no grid kind, a log claim needs positive ends a power of ten apart. */
@@ -242,21 +349,21 @@ export function ruleH7(p: Proposal, images: PreparedImage[], ctx: Pick<HybridCon
 }
 
 /** Run every rule on a proposal. The outcome is verified only when every rule passed. */
-export async function verifyProposal(p: Proposal, images: PreparedImage[], ctx: HybridContext): Promise<{ curve: ProposedCurve | null; rules: RuleResult[]; track?: number; span?: number; scale?: ScaleInput; rows?: [number, number] }> {
+export async function verifyProposal(p: Proposal, images: PreparedImage[], ctx: HybridContext): Promise<{ curve: ProposedCurve | null; rules: RuleResult[]; track?: number; span?: number; scale?: ScaleInput; rows?: [number, number]; separation?: SeparationSpec }> {
   const pick = chooseCurve(p, ctx.family, ctx.mnemonic, ctx.unit);
   if (!pick.curve) return { curve: null, rules: [{ rule: "H4", passed: false, detail: pick.detail }] };
   const c = pick.curve;
   const h1 = ruleH1(p, c, images, ctx);
-  const h5 = ruleH5(p, c);
   const h2 = await ruleH2(c, images, ctx);
   const h3 = ruleH3(c, h1.tracks, h2);
   // Where the curve's scale numbers are printed: confirmed by OCR (H2), or else as proposed, only to find the scale box H4 reads.
   const proposedBottom = [c.scale_left, c.scale_right].flatMap(e => { const b = e ? boxToWorking(imgOf(images, e.image), e.box) : null; return b ? [b.y1] : []; });
   const h4 = await ruleH4(c, ctx.family, h1.tracks, ctx, h2.bottom ?? (proposedBottom.length ? Math.max(...proposedBottom) : undefined), ctx.unit);
+  const h5 = await ruleH5(p, c, images, ctx, h1.tracks, h2.passed && h2.row !== undefined ? h2.row : undefined);
   const h6 = ruleH6(p, images, ctx);
   const h7 = ruleH7(p, images, ctx, h2.passed ? h2.bottom : undefined);
   const rules: RuleResult[] = [h1, h2, h3, { ...h4, detail: `${pick.detail}; ${h4.detail}` }, h5, h6, h7].map(({ rule, passed, detail }) => ({ rule, passed, detail }));
   if (!rules.every(r => r.passed)) return { curve: c, rules };
-  return { curve: c, rules, track: h1.track, span: h1.span, rows: h7.rows,
+  return { curve: c, rules, track: h1.track, span: h1.span, rows: h7.rows, ...(h5.separation ? { separation: h5.separation } : {}),
     scale: { left: h2.left!, right: h2.right!, log: c.scale_kind === "logarithmic", source: SCALE_SOURCE, confidence: h2.confidence ?? null } };
 }

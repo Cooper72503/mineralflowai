@@ -64,8 +64,14 @@ const figureSection = (n: string, title: string, first: Panel, ...rest: React.Re
 const keyed = (n: string, children: React.ReactNode[]) => children.flat().filter(Boolean).map((c2, k) => React.isValidElement(c2) ? React.cloneElement(c2, { key: `${n}-${k}` }) : c2);
 const table = (cols: { label: string; w: string }[], rows: string[][]) => e(View, { style: { marginVertical: 4 } }, e(View, { style: s.tr }, ...cols.map((col, k) => e(Text, { key: k, style: [s.th, { width: col.w }] }, col.label))), ...rows.map((r, i) => e(View, { key: i, style: s.tr, wrap: false }, ...r.map((v, k) => e(Text, { key: k, style: [s.td, { width: cols[k].w }] }, v)))));
 
-function Report({ m }: { m: ReportModel }) {
-  const running = e(View, { style: s.running, fixed: true }, e(Text, {}, "MINERALFLOW AI · GEOLOGICAL INVESTIGATION REPORT"), e(Text, {}, m.title));
+/**
+ * Front matter another report places around the investigation report (the opportunity report, report/opportunity-pdf.ts):
+ * its own cover and pages before the numbered sections, and its own running header. Absent, the report is unchanged.
+ */
+export interface ReportFrontMatter { cover: React.ReactElement; before: React.ReactElement[]; running: string; documentTitle: string; partTitle?: string }
+
+function Report({ m, front }: { m: ReportModel; front?: ReportFrontMatter }) {
+  const running = e(View, { style: s.running, fixed: true }, e(Text, {}, front?.running ?? "MINERALFLOW AI · GEOLOGICAL INVESTIGATION REPORT"), e(Text, {}, m.title));
   const footer = e(View, { style: s.footer, fixed: true }, e(Text, {}, `Investigation ${m.id.slice(0, 8)} · Geological screening, not a reserves report · Professional review required`), e(Text, {}, " "));
   const [recColor, recBg] = REC_STYLE[m.recommendation?.code ?? "not_applicable"] ?? REC_STYLE.not_applicable;
   const f = m.finding;
@@ -111,7 +117,8 @@ function Report({ m }: { m: ReportModel }) {
     p.flags.length ? e(Text, { style: s.small }, `Flags: ${p.flags.join(" ")}`) : null,
     e(Text, { style: s.small }, `Validation: ${p.validation}`));
   const A = m.assessment;
-  const body = e(Page, { size: "LETTER", style: s.page, wrap: true }, running, footer, ...([
+  const part = front?.partTitle ? [e(View, { key: "part", style: { marginBottom: 14, borderBottomWidth: 0.8, borderColor: c.ink, paddingBottom: 6 } }, e(Text, { style: { fontSize: 8, color: c.teal, letterSpacing: 1.5 } }, "PART II"), e(Text, { style: { fontSize: 13, fontWeight: 700 } }, front.partTitle))] : [];
+  const body = e(Page, { size: "LETTER", style: s.page, wrap: true }, running, footer, ...part, ...([
     sec("executive",
       m.recommendation ? e(View, { style: [s.box, { backgroundColor: recBg }] }, e(Text, { style: { fontSize: 11, fontWeight: 700, color: recColor } }, m.recommendation.label), e(Text, { style: [s.p, { marginTop: 4 }] }, m.recommendation.reasoning)) : e(Text, { style: s.p }, "No recommendation was accepted."),
       f ? e(Text, { style: [s.p, { fontSize: 10 }] }, f.finding) : e(Text, { style: s.p }, "The investigation did not reach an accepted finding."),
@@ -178,6 +185,7 @@ function Report({ m }: { m: ReportModel }) {
       ...m.sources.map(x => e(View, { key: x.id, style: { flexDirection: "row", borderBottomWidth: 0.4, borderColor: c.line, paddingVertical: 2.5 }, wrap: false }, e(Text, { style: { width: "7%", fontSize: 7 } }, x.id), e(Text, { style: { width: "10%", fontSize: 7, color: c.muted } }, x.kind),
         e(View, { style: { width: "83%" } }, x.url ? e(Link, { src: x.url, style: { fontSize: 7, color: c.teal } }, x.label) : e(Text, { style: { fontSize: 7 } }, x.label), x.locator || x.sha256 ? e(Text, { style: { fontSize: 6.3, color: c.muted } }, [x.locator, x.sha256 ? `SHA-256 ${x.sha256}` : null].filter(Boolean).join(" · ")) : null)))),
   ] as React.ReactNode[][]).flat());
+  if (front) return e(Document, { title: front.documentTitle, author: "MineralFlow AI", subject: m.subtitle }, front.cover, ...front.before, body);
   return e(Document, { title: `Geological Investigation Report · ${m.title}`, author: "MineralFlow AI", subject: m.subtitle }, cover, body);
 }
 
@@ -185,8 +193,7 @@ function Report({ m }: { m: ReportModel }) {
  * Page numbers are stamped after layout: @react-pdf's dynamic `render` text breaks layout on long reports
  * (live 2026-11-29: "unsupported number" once the report ran past roughly a dozen pages).
  */
-export async function renderInvestigationReport(m: ReportModel): Promise<Buffer> {
-  const raw = await renderToBuffer(e(Report, { m }) as never);
+export async function stampPageNumbers(raw: Buffer): Promise<Buffer> {
   const { PDFDocument, StandardFonts, rgb } = await import("pdf-lib");
   const doc = await PDFDocument.load(raw);
   const font = await doc.embedFont(StandardFonts.Helvetica);
@@ -194,4 +201,9 @@ export async function renderInvestigationReport(m: ReportModel): Promise<Buffer>
   pages.forEach((p, i) => { if (i === 0) return; const label = `Page ${i + 1} of ${pages.length}`; p.drawText(label, { x: p.getWidth() - 40 - font.widthOfTextAtSize(label, 7), y: 22, size: 7, font, color: rgb(0.357, 0.42, 0.478) }); });
   return Buffer.from(await doc.save());
 }
+export async function renderInvestigationReport(m: ReportModel, front?: ReportFrontMatter): Promise<Buffer> {
+  return stampPageNumbers(await renderToBuffer(e(Report, { m, front }) as never));
+}
 export const _fmtApi = fmtApi;
+/** The report's PDF vocabulary, shared by the opportunity and campaign reports so every MineralFlow report reads alike. */
+export const PDF = { colors: c, styles: s, panel, section, table, keyed, date };

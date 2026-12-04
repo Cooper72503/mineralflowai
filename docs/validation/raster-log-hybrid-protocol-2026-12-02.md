@@ -112,3 +112,145 @@ identified curves. Also reported, per verification rule:
 
 These are diagnostics and never count. Errors found during a counted run are fixed afterwards and not re-scored. Model
 spend for the counted runs is capped at $30 and reported.
+
+## Addendum v2 (pre-registered 2026-12-04, before any v2 counted run): separating curves that share a track
+
+Written and committed with the frozen v2 code, before the v2 counted Kansas run and before anyone looks at a Texas
+image. It replaces rule H5 above and changes nothing else:
+
+- The acceptance criteria are unchanged: D1, D2, C1, E1, E2, V1, P1 and P2 of
+  `raster-log-acceptance-criteria-2026-12-02.md`.
+- The Texas rules are unchanged.
+- The decision rule above is unchanged: (a) and (b), with at least 3 usable Texas curves of the family, every one
+  meeting every criterion. One usable-but-wrong Texas curve rejects the family.
+- H0–H4, H6 and H7 and their tolerances (`TOL`) are unchanged.
+- Every existing blocking QC check stays blocking. The validation gate stays the only way in.
+
+### Kansas is now a development set
+
+The v1 counted attempts (the same 75 attempts on the same 35 wells) were used to develop v2:
+- they were replayed with the v1 model replies, at no model cost;
+- the scale boxes and log bodies of several of their scans were examined to design the legend reading and the separation.
+
+**The v2 Kansas run is therefore not blind.** A v2 Kansas pass is development evidence and makes a family a candidate
+only. Admission still requires the Texas held-out set, under (b).
+
+### H5 (v2) Shared tracks
+
+The other curves are those the proposal places in any of the requested curve's tracks, either as curves or in its
+shared-track list. With none, H5 passes as before. Otherwise every step below must succeed, or the curve is refused as
+`single_curve_in_track`.
+
+1. **Each curve's columns.**
+   - The requested curve's span is the one H1 confirmed.
+   - Each other curve's tracks are confirmed as H1 confirms the requested curve's: edges on detected rulings, each
+     proposed track exactly one digitizer track, and the span contiguous.
+2. **Its name.**
+   - The scale box is read by the existing OCR, over the columns of all the curves. The band runs from 0.6 in below the
+     lowest scale-number row up to max(1.6 in, the rows of the scale numbers plus 0.8 in).
+   - Each curve's printed name is found as consecutive whole OCR words inside its own columns. Where several are found,
+     the one nearest its scale-number row is used: the H2-confirmed row for the requested curve, the proposed row for
+     the others. It must lie within 0.5 in of that row.
+3. **Its printed line, from the pixels.** Rows are classified over the curve's columns, inset by 3% of their width at
+   each side:
+   - blank: ink over less than 1% of the width;
+   - solid: ink over at least 90%;
+   - broken: at least 6 runs spread over at least 80% of the width, ink 15–85%, and the coefficient of variation of the
+     inner run lengths and of the gaps at most 0.35;
+   - text: anything else.
+
+   The name's line runs from the centre row of the name's OCR box down to the first blank or line row, at most 0.2 in.
+   OCR word boxes are not used for this, since on a noisy scan they take in the rulings and the legend line.
+4. **Its legend line.**
+   - The rows below the name's line are read as bands of consecutive non-blank rows.
+   - The first band within 0.25 in is the legend line when it is at most 0.04 in thick and holds solid rows or broken
+     rows, but not both. Its other rows are the blurred edges of the pen line.
+   - A first band that is not a line, starts within 0.015 in of the name's line and is no thicker than that is the tail
+     of its glyphs, and is passed over. Any other first band refuses the curve.
+   - A broken legend's dash and gap are the medians, over its broken rows, of each row's median inner run and gap.
+   - **Colour** is measured on a colour scan only:
+     - colour, with the circular mean hue, when at least 60% of its ink has a hue (chroma at least 64);
+     - black when at most 20% has;
+     - unclear otherwise.
+   - Two curves whose legend bands overlap in both rows and columns refuse the curve.
+5. **The model's readings are proposals.**
+   - The line style of every curve where the model gives one must agree with the measured legend. Solid means solid;
+     dashed, dotted and dash-dot mean broken.
+   - The requested curve's line style must be given.
+   - On a colour scan, a colour the model names must be confirmed by the legend:
+     - one recognized colour word must lie within 40° of the legend's hue. The words map to hues: red 0°, brown 25°,
+       orange 30°, yellow 60°, green 120°, cyan 180°, blue 225°, purple 275°, magenta 310°;
+     - black or gray must match a black legend.
+   - No word, or several colour words, is not a proposal and is not used.
+6. **Colour first.** Colour separates only when the requested curve's colour was proposed and confirmed.
+   - The curve's pixel class is ink whose hue lies within 20° of its legend's hue, or ink with no hue for a black
+     legend.
+   - Another curve stays with it when their classes can overlap: hues less than 40° apart, both black, or either one
+     unclear or without colour.
+7. **Line style for the rest.**
+   - **A solid requested curve** needs every remaining curve broken. It keeps connected pieces at least
+     max(4 × the longest remaining dash, 0.3 in) long.
+   - **A broken requested curve (dash d)** needs every remaining broken dash to differ from d by a factor of at least
+     1.5. It keeps pieces from lo to hi long:
+     - lo = √(d × the longest shorter dash), or 0.5 d without one;
+     - hi = min(2.5 d, √(d × the shortest longer dash)).
+8. **Pieces in the body.**
+   - The track's rows are taken as the tracer takes them: vertical grid columns masked and bridged, horizontal grid rows
+     skipped. With colour, only the colour class is used.
+   - Runs in adjacent rows join when they touch, a masked column next to a run counting as part of it.
+   - Across at most 0.04 in of grid rows, runs join within 1 px plus 2 px per skipped row.
+   - For a solid style only, a run ending at a masked column joins an earlier run on the other side of that column
+     within 0.1 in. A broken curve's own gaps would join its dashes.
+   - A piece's length along the line is the longer of two measures: the path through its rows' pixel-weighted centres
+     (plus one), or its pixels divided by the pen's thickness. The pen's thickness is the 20th percentile of the widths
+     of rows holding a single run.
+9. **Trace and QC on the kept pixels alone,** by the existing tracer.
+   - **`curve_separated` (new, blocking)** requires a non-empty pixel class. A broken style also needs at least 10 kept
+     pieces, with a median length 0.65–1.5 × the legend dash. A solid style needs at least one kept piece.
+   - **`curve_traced` (85%, unchanged):** for a broken style, untraced non-grid rows between two traced rows count as
+     traced when the two are at most 1.5 × the legend gap apart. These are the curve's own gaps.
+   - **`single_curve_in_track`:** the limit for a separated curve is 10% of rows (25% otherwise, unchanged). For a
+     broken style, two more things count:
+     - the second trace's continuity steps over gaps of up to 1.5 × the longest legend gap of any broken curve in the
+       track (distance across and down the page, plus 2 px);
+     - a row counts when kept ink lies farther from the trace than hi + 1.5 × gap, the trace being taken within
+       1.5 × gap rows above and below.
+
+     The larger of the two counts is used. A solid style keeps only pieces at least 0.3 in long, each continuous on its
+     own, so its second trace is measured as before.
+   - Values are resampled exactly as before.
+
+These constants are `SEP` in `frontend/lib/geology/ingest/raster-separate.ts`.
+
+### Other changes in v2
+
+- **Images for the model.** On a colour scan, the scale-box image and the body strip are sent in colour, from the hue
+  plane of the TIFF decoder. RGB and palette pages have a hue plane; JPEG-coded and bilevel pages do not. The overview
+  stays gray. A gray scan gives the same images as v1 (`PREP.colourImages`).
+- **Names.**
+  - `namedFamily` reads "DELTA-T" and "DELTA TIME" (consecutive words) as sonic. "DELTA" alone is not ("DELTA RHO").
+  - The fixes of `57dc34f` made after the v1 run are part of v2: ratio scales, NPOR/CNPOR/TNPH/NPHS, and msec.
+- **Prompt version.** The prompt text and the schema are unchanged. The prompt version now hashes
+  {PROMPT, PROPOSAL_SCHEMA, PREP, TOL, SEP}, so it changes with the colour images and the separation constants. An
+  admission stays keyed to the model id and that version.
+
+### v2 counted Kansas run
+
+- Arm B only. Arm A (54b5aa8) is unchanged, and its v1 numbers stand.
+- Same attempts, files, track steps and metrics, with `validate3.mts` unchanged.
+- Runner `raster-validation/scripts/hybrid-run-v2.mjs`, outside git. It is a copy of `hybrid-run.mjs` with:
+  - a new output directory and a fresh proposal cache (every proposal is asked again);
+  - a stop when a model call fails or the budget runs out. Such an attempt would be read without the model, so it is
+    not a hybrid reading and is not recorded.
+- Model spend for this phase is capped at $30.
+- Errors found during the run are fixed afterwards and not re-scored.
+
+### Texas
+
+Unchanged. The 13 wireline pairs are not held: the log library has none of their files. When they arrive, the run is
+`frontend/scripts/validate-raster-pairs.ts --arm hybrid` on the frozen v2, once. Its `--kansas-candidates` are the
+families that met P1 and P2 in the v2 Kansas arm.
+
+The runner now stops, and records nothing, when a hybrid attempt's model call fails (transport or billing) or the cap
+runs out. Such an attempt would be read without the model, so it would not be a reading of the frozen hybrid. A stopped
+run is not read. It is started again from the beginning once the model is reachable, and that is the one run.

@@ -32,4 +32,6 @@ await build({entryPoints:[fileURLToPath(new URL('../../frontend/lib/intelligence
  // Regional geology layers (published structure and isopach maps) and, when present, their validation summary.
  copyFileSync(fileURLToPath(new URL('../../frontend/lib/geology/regional/data/regional-layers.json.gz',import.meta.url)),fileURLToPath(new URL('../dist/data/regional-layers.json.gz',import.meta.url)));
  const v=fileURLToPath(new URL('../../frontend/lib/geology/regional/data/regional-validation.json',import.meta.url));
- if((await import('node:fs')).existsSync(v)) copyFileSync(v,fileURLToPath(new URL('../dist/data/regional-validation.json',import.meta.url)));}
+ if((await import('node:fs')).existsSync(v)) copyFileSync(v,fileURLToPath(new URL('../dist/data/regional-validation.json',import.meta.url)));
+ // Measured error of those layers by county and, for the Bone Spring, by the member a filed top names (lib/geology/regional/measured-error.ts).
+ copyFileSync(fileURLToPath(new URL('../../frontend/lib/geology/regional/data/measured-error.json',import.meta.url)),fileURLToPath(new URL('../dist/data/measured-error.json',import.meta.url)));}

@@ -67,7 +67,7 @@ export function visionHook(svc: VisionService): VisionHook {
       record.rules = [{ rule: "H0", passed: true, detail: `layout proposal from ${m.provider}/${reply.model || m.id} (prompt ${PROMPT_VERSION}${cached ? ", from this investigation's cache" : ""}) follows the schema${parsed.dropped ? `; ${parsed.dropped} field(s) outside the schema dropped` : ""}` }, ...v.rules];
       if (!v.scale || v.track === undefined || v.span === undefined || !v.rows) return { kind: "refused", checks: toChecks(record.rules), record };
       record.outcome = "verified";
-      return { kind: "verified", track: v.track, span: v.span, scale: v.scale, rows: v.rows, checks: toChecks(record.rules), record };
+      return { kind: "verified", track: v.track, span: v.span, scale: v.scale, rows: v.rows, checks: toChecks(record.rules), record, ...(v.separation ? { separation: v.separation } : {}) };
     },
   };
 }

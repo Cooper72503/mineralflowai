@@ -6,12 +6,14 @@ import { LIMITS, MAP_AREA, parseCampaignRequest, QUERY_MAX, type MapArea } from 
 /**
  * Discovery campaigns: start one from a plain-language request (parsed here, deterministically, exactly as the page
  * previews it) and list the signed-in user's campaigns. The screening and deep investigations run on the worker;
- * this route only validates and queues. Enabled with DISCOVERY_CAMPAIGNS_ENABLED.
+ * this route only validates and queues. Access is granted per account (brain_operators.discovery_campaigns, migration
+ * 050, checked by the database); DISCOVERY_CAMPAIGNS_ENABLED=false switches campaigns off for the whole deployment.
  */
 export const dynamic = "force-dynamic";
 export const fetchCache = "force-no-store";
 export const revalidate = 0;
 const headers = { "Cache-Control": "private, no-store" };
+const switchedOff = () => process.env.DISCOVERY_CAMPAIGNS_ENABLED === "false";
 const coord = z.number().finite();
 const Area = z.union([
   z.object({ kind: z.literal("circle"), lat: coord, lng: coord, radiusMiles: z.number().finite().positive().max(MAP_AREA.maxRadiusMiles) }).strict(),
@@ -31,7 +33,7 @@ export async function POST(request: NextRequest) {
   const db = await createSupabaseFromRouteRequest(request);
   const { data: { user }, error } = await db.auth.getUser();
   if (error || !user) return NextResponse.json({ error: "Not authenticated" }, { status: 401, headers });
-  if (process.env.DISCOVERY_CAMPAIGNS_ENABLED !== "true") return NextResponse.json({ error: "Discovery campaigns are not enabled on this deployment." }, { status: 503, headers });
+  if (switchedOff()) return NextResponse.json({ error: "Discovery campaigns are not enabled on this deployment." }, { status: 503, headers });
   const parsed = Input.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Provide a valid campaign request." }, { status: 400, headers });
   const i = parsed.data;
@@ -41,7 +43,7 @@ export async function POST(request: NextRequest) {
   if (q.error || !q.data) {
     const m = q.error?.message ?? "";
     const status = /not enabled for this account/.test(m) ? 403 : /already in progress|already used/.test(m) ? 409 : /Invalid campaign/.test(m) ? 400 : 503;
-    return NextResponse.json({ error: status === 503 ? `The campaign could not be queued. Retry; if it persists, confirm migration 049 is applied. ${m}` : m }, { status, headers });
+    return NextResponse.json({ error: status === 503 ? `The campaign could not be queued. Retry; if it persists, confirm migrations 049 and 050 are applied. ${m}` : m }, { status, headers });
   }
   return NextResponse.json({ id: q.data, spec: r.spec }, { status: 202, headers });
 }
@@ -50,8 +52,9 @@ export async function GET(request: NextRequest) {
   const db = await createSupabaseFromRouteRequest(request);
   const { data: { user }, error } = await db.auth.getUser();
   if (error || !user) return NextResponse.json({ error: "Not authenticated" }, { status: 401, headers });
-  const enabled = process.env.DISCOVERY_CAMPAIGNS_ENABLED === "true";
-  const access = enabled ? await db.rpc("brain_access") : { data: false, error: null };
+  const enabled = !switchedOff();
+  // Without migration 050 the access check fails, and the account is treated as not granted.
+  const access = enabled ? await db.rpc("discovery_access") : { data: false, error: null };
   const r = await db.from("discovery_campaigns").select("id,query,status,phase,stage,deep_planned,deep_done,budget_usd,spent_usd,created_at,finished_at")
     .eq("user_id", user.id).order("created_at", { ascending: false }).limit(25);
   if (r.error) return NextResponse.json({ enabled, operator: false, data: [], error: enabled ? "Campaign history unavailable; confirm migration 049 is applied." : undefined }, { headers });
