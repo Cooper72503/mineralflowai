@@ -412,7 +412,7 @@ function formationAt(ctx: Context, subject: Subject, f: string, centre: { lat: n
   for (const r of rows) if (r.pick?.agreement.status === "conflict")
     hypotheses.push({ statement: `Filings of ${r.w.api10} disagree on the ${f} top (${[r.pick.depthFt, ...r.pick.alternatives.map(a => a.depthFt)].join(", ")} ft).`, tests: "The log pick decides which filing is right; until then structure and thickness carry that spread." });
   for (const c of cores.slice(0, 3))
-    hypotheses.push({ statement: `Core of the ${f} exists for ${c.api10} (${c.repository}, ${c.topFt}–${c.baseFt} ft).`, tests: "A core analysis of that interval (porosity, permeability, saturations) would measure the rock; the catalogue record alone does not." });
+    hypotheses.push({ statement: `Core of the ${f} exists for ${c.api10} (${c.repository}, ${c.topFt}–${c.baseFt} ft${c.type ? `, ${c.type.toLowerCase()}` : ""}). ${((held: string[]) => held.length ? `The catalogue lists ${held.length > 1 ? `${held.slice(0, -1).join(", ")} and ${held.at(-1)}` : held[0]} at the repository; none of their values are held here.` : "The catalogue lists no analysis, thin sections or photographs for it.")([c.analysis && "a core analysis", c.thinSections && "thin sections", c.photos && "photographs"].filter((x): x is string => !!x))}`, tests: "A core analysis of that interval (porosity, permeability, saturations) would measure the rock; the catalogue record alone does not." });
   return { formation: f, penetration, topTvdFt, baseTvdFt, thicknessFt, subseaTopFt, completion, hydrocarbons, reservoirQuality, offsetProduction, structure, continuity, depletion, remainingPotential, hypotheses };
 }
 
