@@ -239,6 +239,7 @@ export function buildOpportunityReport(o: OpportunityInput): OpportunityReport {
 
   // The deep investigation, and why its result may be missing.
   const statusText = !inv ? "not run" : inv.status === "complete" && inv.outcome === "concluded" ? "concluded with an accepted finding"
+    : inv.status === "unavailable" ? "could not be read for this report"
     : inv.status === "queued" || inv.status === "running" ? `${inv.status === "queued" ? "is queued" : "is running"}; its result is not yet available`
       : `ended without an accepted finding (${inv.outcome ?? inv.status}${inv.errorSummary ? `: ${inv.errorSummary}` : ""})`;
   const noDeep = !inv ? "No deep investigation was run on this candidate; only its screening and stage-1 assessment are available." : `The deep investigation ${statusText}.`;

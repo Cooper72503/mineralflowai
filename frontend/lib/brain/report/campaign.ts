@@ -88,7 +88,7 @@ export function buildCampaignReport(i: CampaignReportInput): CampaignReport {
   const ops = ranked.map(k => {
     const inv = k.investigationId ? invs.get(k.investigationId) ?? null : null;
     const op = buildOpportunityReport({ campaign: { id: C.id, query: C.query, spec }, candidate: { id: k.id, rank: k.rank, classification: k.classification, deepStatus: k.deepStatus, investigationId: k.investigationId, data: k.data },
-      investigation: inv ? { id: inv.id, title: inv.title, status: inv.status, outcome: inv.outcome, errorSummary: inv.errorSummary, input: inv.input } : k.investigationId ? { id: k.investigationId, title: "Deep investigation", status: k.deepStatus === "none" ? "queued" : k.deepStatus, outcome: null, input: null } : null, preparedAt: i.preparedAt });
+      investigation: inv ? { id: inv.id, title: inv.title, status: inv.status, outcome: inv.outcome, errorSummary: inv.errorSummary, input: inv.input } : k.investigationId ? { id: k.investigationId, title: "Deep investigation", status: k.deepStatus === "queued" || k.deepStatus === "running" ? k.deepStatus : "unavailable", outcome: null, input: null } : null, preparedAt: i.preparedAt });
     const investigated = !!k.investigationId;
     return { k, op, inv, reportHref: investigated ? opportunityHref(C.id, k.id) : null, pdfHref: investigated ? opportunityPdfHref(C.id, k.id) : null };
   });
