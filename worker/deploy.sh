@@ -41,6 +41,22 @@ SUPABASE_URL=https://mevttpgjaeqxccmqitax.supabase.co
 SUPABASE_SERVICE_ROLE_KEY=YOUR_SERVICE_ROLE_KEY_HERE
 MAX_CONCURRENT=3
 POLL_INTERVAL_MS=5000
+# Discovery campaigns (only with DISCOVERY_CAMPAIGNS_ENABLED=true). Limits trade time for memory and CPU share; a
+# smaller value makes a campaign slower, never less thorough. Defaults suit 1 vCPU / ~1.6 GB; see
+# frontend/lib/intelligence/discovery/config.ts and docs/infrastructure/discovery-capacity-2026-12-03.md.
+# DISCOVERY_SCREEN_ISOLATION=process   # stages 0-1 in a child process (inline = in the worker, not recommended)
+# DISCOVERY_SCREEN_NICE=10
+# DISCOVERY_SCREEN_HEAP_MB=
+# DISCOVERY_PROFILE_CONCURRENCY=1
+# DISCOVERY_SCREEN_BATCH=20
+# DISCOVERY_HEAP_BUDGET_MB=
+# DISCOVERY_YIELD_MS=25
+# DISCOVERY_LEASE_MINUTES=5
+# MINERALFLOW_BULK_COUNTIES=3
+# MINERALFLOW_BULK_INDEX_COUNTIES=64
+# DISCOVERY_WELL_CACHE=4000
+# DISCOVERY_CONTROL_CACHE=200000
+# DISCOVERY_SURFACE_CACHE=20000
 EOF
   echo ""
   echo "!!! Edit .env with your actual keys before starting the worker !!!"

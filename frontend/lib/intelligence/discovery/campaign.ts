@@ -1,7 +1,11 @@
 /**
  * Discovery campaign orchestration: one step per worker claim (worker/src/campaign-jobs.ts).
  *
- *  screen  stage 0 (candidates) and stage 1 (profiles, rock-first assessment, ranking); the top candidates are stored
+ *  screen  stage 0 (candidates) and stage 1 (profiles, rock-first assessment, ranking); the top candidates are stored.
+ *          Stage 0's candidates and each batch of stage-1 subjects are saved as they finish (CampaignDb.screen,
+ *          migration 060), so a step that is interrupted (a worker restart, a lost lease) resumes after the last
+ *          saved batch. Subjects are independent and the ranking is a total order, so a resumed screen ranks the
+ *          same candidates exactly as an uninterrupted one
  *  deep    stage 2: deep investigations of the best-ranked candidates that are not rejected, one at a time, as
  *          ordinary Brain investigations owned by the campaign's owner (kinds api, location, field). The screening
  *          is passed as context to verify, never as evidence. A step queues one, then waits for it; it never queues
@@ -16,7 +20,10 @@ import { ROCK_ORDER } from "../contracts";
 import { fmtApi, OBJECTIVE_MAX, titleFor, type InvestigationRequest } from "../../brain/requests";
 import type { StoreRef } from "./area";
 import { runStage0, type Stage0Result } from "./stage0";
-import { classify, compareCandidates, runStage1, type BasinOf, type CostModel, type ProfileSubject, type ScreenedCandidate } from "./stage1";
+import { classify, compareCandidates, finishStage1, spatialOrder, stage1Subjects, subjectKey, type BasinOf, type CostModel, type ProfileSubject, type ScreenedCandidate } from "./stage1";
+import type { Stage0Candidate } from "./stage0";
+import { campaignConfig, type CampaignConfig } from "./config";
+import { inlineRunner, type ScreenRunner } from "./screen-runner";
 import { OPPORTUNITY_LABEL } from "./vocab";
 
 export const HARD_CAP_USD = 5;
@@ -37,6 +44,19 @@ export interface CandidateRow {
 export interface InvestigationRow { id: string; status: "queued" | "running" | "complete" | "failed"; outcome: string | null; cost_usd: number | string; result_json: Record<string, unknown> | null; error_summary: string | null; title?: string }
 export type EnqueueOutcome = { outcome: "queued"; investigationId: string } | { outcome: "busy" } | { outcome: "daily_limit"; retryAt: string | null } | { outcome: "not_operator" };
 
+/** Stage 0's output as stage 1 needs it, saved once stage 0 finishes. */
+export interface SavedStage0 { candidates: Stage0Candidate[]; radiusMiles: number; total: number }
+/** One batch of stage-1 subjects: their assessed candidates (profiles are not kept, as in the stored rows). */
+export interface ScreenBatch { batch: number; subjects: string[]; candidates: ScreenedCandidate[]; built: number; failed: number; runtimeMs: number }
+/** Screening progress of the claimed campaign (migration 060). Every write is fenced by the claim. */
+export interface ScreenStore {
+  load(): Promise<{ stage0: SavedStage0 | null; batches: ScreenBatch[] }>;
+  saveStage0(s: SavedStage0): Promise<void>;
+  saveBatch(b: ScreenBatch): Promise<void>;
+  /** Drop the saved progress once the ranked candidates are stored. */
+  clear(): Promise<void>;
+}
+
 export interface CampaignDb {
   /** Fenced update of the claimed campaign (throws when the claim is lost). */
   update(patch: Partial<Record<string, unknown>>): Promise<void>;
@@ -45,6 +65,8 @@ export interface CampaignDb {
   updateCandidate(id: string, patch: Partial<CandidateRow>): Promise<void>;
   investigations(ids: string[]): Promise<InvestigationRow[]>;
   enqueueInvestigation(a: { candidateId: string; kind: "api" | "location" | "field"; request: InvestigationRequest; title: string; maxUsd: number }): Promise<EnqueueOutcome>;
+  /** Screening progress; without it the screen runs in one step and an interrupted step starts again. */
+  screen?: ScreenStore;
 }
 export interface StepDeps {
   db: CampaignDb;
@@ -58,6 +80,10 @@ export interface StepDeps {
   now?: () => Date;
   stage0?: typeof runStage0;
   progress?: (stage: string) => Promise<void>;
+  /** Resource limits (default: campaignConfig(), from the environment). */
+  config?: CampaignConfig;
+  /** Where stages 0 and 1 run (default: in this process with profile, cost and basinOf; the worker uses a child process). */
+  runner?: ScreenRunner;
 }
 export type StepResult =
   | { status: "waiting"; stage: string; nextCheck: Date }
@@ -77,18 +103,49 @@ export async function stepCampaign(c: CampaignRow, d: StepDeps): Promise<StepRes
 
   if (phase === "screen") {
     if (!d.store) return { status: "failed", stage: "Screening could not start", error: "The TRRC bulk store is not installed on this worker (MINERALFLOW_BULK_DIR)." };
-    await say("Stage 0: screening the TRRC bulk store for candidates");
-    const s0 = await (d.stage0 ?? runStage0)(c.spec_json, { store: d.store });
-    const total = s0.candidates.length + s0.beyondCeiling;
-    await d.db.update({ stage0_json: stage0Summary(s0), stage: `Stage 1: profiling ${s0.candidates.length} candidates rock first` });
-    await say(`Stage 1: profiling ${s0.candidates.length} of ${total} candidates rock first`);
-    const s1 = await runStage1(s0, { profile: d.profile, cost: d.cost, basinOf: d.basinOf });
+    const cfg = d.config ?? campaignConfig();
+    const runner = d.runner ?? inlineRunner({ profile: d.profile, cost: d.cost, basinOf: d.basinOf, stage0: d.stage0, heapBudgetBytes: cfg.heapBudgetBytes });
+    const saved = d.db.screen ? await d.db.screen.load() : { stage0: null, batches: [] };
+    let s0 = saved.stage0;
+    if (!s0) {
+      await say("Stage 0: screening the TRRC bulk store for candidates");
+      const full = await runner.stage0(c.spec_json, d.store);
+      s0 = { candidates: full.candidates, radiusMiles: full.radiusMiles, total: full.candidates.length + full.beyondCeiling };
+      await d.db.update({ stage0_json: stage0Summary(full), stage: `Stage 1: profiling ${full.candidates.length} candidates rock first` });
+      await d.db.screen?.saveStage0(s0);
+    }
+    // Stage 1, a batch of subjects at a time; batches saved by an earlier, interrupted step are not run again.
+    const bySubject = stage1Subjects(s0.candidates);
+    const assessed = new Map<string, ScreenedCandidate[]>();
+    const totals = { built: 0, failed: 0 };
+    let runtimeMs = 0, nextBatch = 0;
+    for (const b of saved.batches) {
+      for (const k of b.subjects) assessed.set(k, []);
+      for (const x of b.candidates) assessed.get(subjectKey(x.subject))?.push(x);
+      totals.built += b.built; totals.failed += b.failed; runtimeMs += b.runtimeMs; nextBatch = Math.max(nextBatch, b.batch + 1);
+    }
+    const todo = spatialOrder([...bySubject.keys()].filter(k => !assessed.has(k)), bySubject);
+    const of = `${s0.candidates.length} of ${s0.total} candidates (${bySubject.size} subjects)`;
+    await say(assessed.size ? `Stage 1: resuming after ${assessed.size} of ${bySubject.size} subjects profiled; profiling ${of} rock first` : `Stage 1: profiling ${of} rock first`);
+    for (let i = 0; i < todo.length; i += cfg.screenBatch) {
+      const t0 = Date.now(), keys = todo.slice(i, i + cfg.screenBatch);
+      const r = await runner.screen(d.store, keys, keys.map(k => [k, bySubject.get(k)!]), s0.radiusMiles, cfg.profileConcurrency);
+      // Profiles are not stored with the candidates (row() drops them); dropping them here frees them batch by batch.
+      const batch: ScreenBatch = { batch: nextBatch++, subjects: keys, candidates: keys.flatMap(k => r.assessed.get(k)!.map(x => ({ ...x, profile: null }))), built: r.built, failed: r.failed, runtimeMs: Date.now() - t0 };
+      await d.db.screen?.saveBatch(batch);
+      for (const k of keys) assessed.set(k, batch.candidates.filter(x => subjectKey(x.subject) === k));
+      totals.built += r.built; totals.failed += r.failed; runtimeMs += batch.runtimeMs;
+      if (i + cfg.screenBatch < todo.length) await say(`Stage 1: profiled ${assessed.size} of ${bySubject.size} subjects rock first`);
+    }
+    const s1 = finishStage1(bySubject, assessed, totals, { profile: d.profile, cost: d.cost }, runtimeMs);
     const kept = s1.candidates.slice(0, c.spec_json.limits.candidates);
     await d.db.insertCandidates(kept.map(x => row(x)));
     const deep = d.deepEnabled ? c.deep_planned : 0;
     if (c.deep_planned > 0 && !d.deepEnabled) notes.push("Deep investigations are not enabled on this deployment; the ranking rests on stages 0 and 1.");
     phase = deep > 0 ? "deep" : "rank";
     await d.db.update({ stage1_json: { counts: s1.counts, assessed: s1.candidates.length, kept: kept.length, profiles: s1.profiles, limitations: s1.limitations, runtimeMs: s1.runtimeMs }, phase, notes_json: notes });
+    // Housekeeping only: progress left behind is deleted with the campaign.
+    await d.db.screen?.clear().catch(() => undefined);
   }
 
   if (phase === "deep") {

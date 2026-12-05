@@ -29,18 +29,25 @@ export const boxesTouch = (a: [number, number, number, number], b: [number, numb
 
 /** Points bucketed in cells of about `cellMiles`, for radius searches. */
 export class Grid<T extends Pt> {
-  private cells = new Map<string, T[]>();
+  // Cells by row, then column (number keys: no key strings built per lookup).
+  private cells = new Map<number, Map<number, T[]>>();
   constructor(readonly cellMiles = 1) {}
-  private key(lat: number, lng: number) { const d = this.cellMiles / 69; return `${Math.floor(lat / d)}:${Math.floor(lng / d)}`; }
-  add(p: T) { const k = this.key(p.lat, p.lng); const c = this.cells.get(k); if (c) c.push(p); else this.cells.set(k, [p]); }
+  add(p: T) {
+    const d = this.cellMiles / 69, i = Math.floor(p.lat / d), j = Math.floor(p.lng / d);
+    let row = this.cells.get(i); if (!row) this.cells.set(i, (row = new Map()));
+    const c = row.get(j); if (c) c.push(p); else row.set(j, [p]);
+  }
   /** Every point within `miles` of `at`, with its distance, nearest first. */
   near(at: Pt, miles: number): { p: T; d: number }[] {
     const d = this.cellMiles / 69, cos = Math.max(0.2, Math.cos((at.lat * Math.PI) / 180));
     const rLat = Math.ceil(miles / this.cellMiles) + 1, rLng = Math.ceil(miles / (this.cellMiles * cos)) + 1;
     const i0 = Math.floor(at.lat / d), j0 = Math.floor(at.lng / d), out: { p: T; d: number }[] = [];
-    for (let i = i0 - rLat; i <= i0 + rLat; i++) for (let j = j0 - rLng; j <= j0 + rLng; j++) for (const p of this.cells.get(`${i}:${j}`) ?? []) {
-      const dist = milesBetween(at, p);
-      if (dist <= miles) out.push({ p, d: dist });
+    for (let i = i0 - rLat; i <= i0 + rLat; i++) {
+      const row = this.cells.get(i);
+      if (row) for (let j = j0 - rLng; j <= j0 + rLng; j++) for (const p of row.get(j) ?? []) {
+        const dist = milesBetween(at, p);
+        if (dist <= miles) out.push({ p, d: dist });
+      }
     }
     return out.sort((a, b) => a.d - b.d);
   }
@@ -70,6 +77,46 @@ export function inConvex(hull: [number, number][], q: [number, number]): boolean
     if ((b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0]) < 0) return false;
   }
   return true;
+}
+
+/**
+ * Distance from a plane point (miles) to the nearest of a set of points, optionally skipping one of them by index:
+ * the least Math.hypot(x - q[0], y - q[1]), exactly as scanning every point computes it, found by searching a grid
+ * of cells ring by ring until no nearer point can remain (performance, 2026-12-03). Infinity when there is none.
+ */
+export class PlaneIndex {
+  private cells = new Map<number, Map<number, number[]>>();
+  private scan = false;
+  private lo = [Infinity, Infinity]; private hi = [-Infinity, -Infinity];
+  constructor(readonly points: [number, number][], readonly cell = 0.25) {
+    for (let k = 0; k < points.length; k++) {
+      const [x, y] = points[k];
+      if (!Number.isFinite(x) || !Number.isFinite(y)) { this.scan = true; return; }
+      const i = Math.floor(x / cell), j = Math.floor(y / cell);
+      this.lo = [Math.min(this.lo[0], i), Math.min(this.lo[1], j)]; this.hi = [Math.max(this.hi[0], i), Math.max(this.hi[1], j)];
+      let row = this.cells.get(i); if (!row) this.cells.set(i, (row = new Map()));
+      const c = row.get(j); if (c) c.push(k); else row.set(j, [k]);
+    }
+  }
+  nearest(x: number, y: number, skip = -1): number {
+    if (this.scan || !Number.isFinite(x) || !Number.isFinite(y)) return Math.min(...this.points.filter((_, k) => k !== skip).map(q => Math.hypot(x - q[0], y - q[1])));
+    const ci = Math.floor(x / this.cell), cj = Math.floor(y / this.cell);
+    const rings = Math.max(Math.abs(ci - this.lo[0]), Math.abs(ci - this.hi[0]), Math.abs(cj - this.lo[1]), Math.abs(cj - this.hi[1]));
+    let best = Infinity;
+    // A point r rings out is more than (r - 1) cells away; one ring more is searched for rounding at cell edges.
+    for (let r = 0; r <= rings && (r - 2) * this.cell <= best; r++) {
+      for (let i = ci - r; i <= ci + r; i++) {
+        const row = this.cells.get(i);
+        if (!row) continue;
+        const edge = i === ci - r || i === ci + r;
+        for (let j = cj - r; j <= cj + r; j += edge ? 1 : 2 * r || 1) {
+          const c = row.get(j);
+          if (c) for (const k of c) { if (k === skip) continue; const q = this.points[k], d = Math.hypot(x - q[0], y - q[1]); if (d < best) best = d; }
+        }
+      }
+    }
+    return best;
+  }
 }
 
 /** Single-linkage clusters of points closer than `linkMiles`. */

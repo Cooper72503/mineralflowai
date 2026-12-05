@@ -2,7 +2,10 @@ import { rmSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { CampaignSpec } from "../../contracts";
 import type { StoreRef } from "../area";
-import { applyConclusion, requestFor, stepCampaign, type CampaignDb, type CampaignRow, type CandidateRow, type EnqueueOutcome, type InvestigationRow, type StepDeps } from "../campaign";
+import { bulkStore } from "../../../geology/bulk/store";
+import { clearProfileCaches, formationProfiler } from "../../formation/profile";
+import { applyConclusion, requestFor, stepCampaign, type CampaignDb, type CampaignRow, type CandidateRow, type EnqueueOutcome, type InvestigationRow, type SavedStage0, type ScreenBatch, type ScreenStore, type StepDeps } from "../campaign";
+import { subjectKey } from "../stage1";
 import { buildFixtureStore } from "./fixture-store";
 
 let store: StoreRef;
@@ -183,5 +186,68 @@ describe("campaign orchestration", () => {
     expect((loc as { objective: string }).objective.length).toBeLessThanOrEqual(1500);
     expect(requestFor({ ...base, subject: { kind: "field", fieldName: "FIELD X (STRAWN)", county: "FISHER" } })).toMatchObject({ kind: "field", field: "FIELD X (STRAWN)", county: "FISHER" });
     expect(requestFor({ ...base, subject: { kind: "field", fieldName: "FIELD X (STRAWN)", county: null } })).toBeNull();
+  });
+});
+
+/** Saves screening progress as Postgres jsonb returns it (a JSON round trip, keys reordered); can fail after a save. */
+class ProgressDb extends FakeDb {
+  saved: { stage0: SavedStage0 | null; batches: ScreenBatch[] } = { stage0: null, batches: [] };
+  saves = 0; failAfter = 0; loads = 0;
+  readonly screen: ScreenStore = {
+    load: async () => { this.loads++; return jb(this.saved); },
+    saveStage0: async s0 => { this.saved.stage0 = jb(s0); },
+    saveBatch: async b => {
+      this.saved.batches = [...this.saved.batches.filter(x => x.batch !== b.batch), jb(b)];
+      if (++this.saves === this.failAfter) throw Error("worker restarted");
+    },
+    clear: async () => { this.saved = { stage0: null, batches: [] }; },
+  };
+}
+function jb<T>(x: T): T {
+  const order = (v: any): any => Array.isArray(v) ? v.map(order) : v && typeof v === "object" ? Object.fromEntries(Object.keys(v).sort((a, b) => a.length - b.length || (a < b ? -1 : 1)).map(k => [k, order(v[k])])) : v;
+  return order(JSON.parse(JSON.stringify(x)));
+}
+const stored = (db: FakeDb) => db.rows.map(r => JSON.parse(JSON.stringify({ ...r, candidate_json: { ...r.candidate_json, profile: null } }, (_, v) => v)));
+
+describe("campaign screening progress", () => {
+  const profile = () => formationProfiler(bulkStore(store.dir)!)!;
+  const run = async (db: FakeDb, config: StepDeps["config"]) => step(db, { profile: profile(), cost: null, deepEnabled: false, config });
+
+  it("screens in batches and resumes an interrupted screen after its last saved batch, storing the same candidates", async () => {
+    clearProfileCaches();
+    const whole = new FakeDb(0);
+    expect((await run(whole, { profileConcurrency: 4, screenBatch: 1_000, heapBudgetBytes: Infinity })).status).toBe("complete");
+    expect(whole.rows.length).toBeGreaterThan(3);
+
+    clearProfileCaches();
+    const db = new ProgressDb(0);
+    db.failAfter = 2;
+    await expect(run(db, { profileConcurrency: 1, screenBatch: 1, heapBudgetBytes: Infinity })).rejects.toThrow("worker restarted");
+    expect(db.rows).toHaveLength(0);
+    expect(db.saved.stage0).not.toBeNull();
+    expect(db.saved.batches.map(b => b.batch)).toEqual([0, 1]);
+    const done = db.saved.batches.flatMap(b => b.subjects);
+
+    // A new worker process: empty caches, the saved progress read back from the database.
+    clearProfileCaches();
+    const profiled: string[] = [];
+    const p = profile();
+    const r = await step(db, { profile: async s => { profiled.push(subjectKey(s)); return p(s); }, cost: null, deepEnabled: false, config: { profileConcurrency: 1, screenBatch: 1, heapBudgetBytes: Infinity } });
+    expect(r.status).toBe("complete");
+    expect(db.loads).toBe(2);
+    expect(profiled.length).toBeGreaterThan(0);
+    expect(profiled.filter(k => done.includes(k))).toEqual([]);
+    expect(new Set([...done, ...profiled]).size).toBe(done.length + profiled.length);
+    expect(stored(db)).toEqual(stored(whole));
+    expect(db.campaign.stage1_json).toMatchObject({ counts: (whole.campaign.stage1_json as { counts: unknown }).counts, profiles: (whole.campaign.stage1_json as { profiles: unknown }).profiles });
+    expect(db.saved).toEqual({ stage0: null, batches: [] });
+  });
+
+  it("gives the same candidates when the heap budget empties the profile caches after every batch", async () => {
+    clearProfileCaches();
+    const a = new FakeDb(0), b = new FakeDb(0);
+    await run(a, { profileConcurrency: 2, screenBatch: 3, heapBudgetBytes: Infinity });
+    await run(b, { profileConcurrency: 1, screenBatch: 1, heapBudgetBytes: 0 });
+    expect(stored(b)).toEqual(stored(a));
   });
 });

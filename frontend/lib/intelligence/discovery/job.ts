@@ -4,6 +4,8 @@
  *
  * Every write is fenced by the claim token of the campaign the worker holds. Deep investigations are queued only
  * through enqueue_campaign_investigation (migration 049), which applies the Brain's rules for the campaign's owner.
+ * Screening progress (stage 0's candidates, stage 1's batches) is saved in discovery_campaigns.screen_json and
+ * discovery_screen_batches (migration 060) so an interrupted screen resumes; saving progress sets attempts back to 0.
  * No model is called here.
  */
 import { existsSync, readFileSync } from "node:fs";
@@ -11,7 +13,8 @@ import path from "node:path";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { StoreManifest } from "../../geology/bulk/store";
 import type { StoreRef } from "./area";
-import { stepCampaign, type CampaignDb, type CampaignRow, type CandidateRow, type InvestigationRow, type StepResult } from "./campaign";
+import { stepCampaign, type CampaignDb, type CampaignRow, type CandidateRow, type InvestigationRow, type ScreenBatch, type ScreenStore, type StepResult } from "./campaign";
+import { processRunner, processRunnerOptions, screenIsolation } from "./screen-process";
 import { discoveryWiring } from "./wiring";
 
 export interface CampaignJob extends CampaignRow { claim_token: string }
@@ -29,8 +32,40 @@ export function supabaseCampaignDb(db: SupabaseClient, job: CampaignJob): Campai
     if (error) throw Error(`Campaign update failed: ${error.message}`);
     if (!data?.length) throw Error("Campaign claim lost");
   };
+  // Until migration 060 is applied the progress column and table are missing: the screen then runs in one step, as
+  // before, and an interrupted screen starts again.
+  let saving = true;
+  const missing = (e: { code?: string; message?: string }) => ["42703", "42P01", "PGRST204", "PGRST205"].includes(e.code ?? "") || /screen_json|discovery_screen_batches/.test(e.message ?? "");
+  const screen: ScreenStore = {
+    async load() {
+      const { data: c, error } = await db.from("discovery_campaigns").select("screen_json").eq("id", job.id).single();
+      if (error && missing(error)) { saving = false; return { stage0: null, batches: [] }; }
+      if (error) throw Error(`Screening progress not read: ${error.message}`);
+      const { data: rows, error: e2 } = await db.from("discovery_screen_batches").select("batch,subject_keys,candidates_json,profiles_built,profiles_failed,runtime_ms").eq("campaign_id", job.id).order("batch");
+      if (e2 && missing(e2)) { saving = false; return { stage0: null, batches: [] }; }
+      if (e2) throw Error(`Screening progress not read: ${e2.message}`);
+      return {
+        stage0: (c as { screen_json: unknown } | null)?.screen_json as Awaited<ReturnType<ScreenStore["load"]>>["stage0"] ?? null,
+        batches: (rows ?? []).map(r => ({ batch: r.batch, subjects: r.subject_keys, candidates: r.candidates_json, built: r.profiles_built, failed: r.profiles_failed, runtimeMs: r.runtime_ms }) as ScreenBatch),
+      };
+    },
+    async saveStage0(s0) { if (saving) await fenced({ screen_json: s0, attempts: 0 }); },
+    async saveBatch(b) {
+      if (!saving) return;
+      await fenced({ attempts: 0 });
+      const { error } = await db.from("discovery_screen_batches").upsert({ campaign_id: job.id, batch: b.batch, subject_keys: b.subjects, candidates_json: b.candidates, profiles_built: b.built, profiles_failed: b.failed, runtime_ms: Math.round(b.runtimeMs) }, { onConflict: "campaign_id,batch" });
+      if (error) throw Error(`Screening batch not saved: ${error.message}`);
+    },
+    async clear() {
+      if (!saving) return;
+      const { error } = await db.from("discovery_screen_batches").delete().eq("campaign_id", job.id);
+      if (error) throw Error(`Screening progress not cleared: ${error.message}`);
+      await fenced({ screen_json: null });
+    },
+  };
   return {
     update: fenced,
+    screen,
     async insertCandidates(rows) {
       await fenced({});
       for (let i = 0; i < rows.length; i += 50) {
@@ -71,8 +106,14 @@ export function supabaseCampaignDb(db: SupabaseClient, job: CampaignJob): Campai
 export async function runCampaignStep(o: { db: SupabaseClient; job: CampaignJob; deepEnabled: boolean; log?: (line: string) => void }): Promise<StepResult> {
   const cdb = supabaseCampaignDb(o.db, o.job);
   const { profile, cost, basinOf } = discoveryWiring();
-  return stepCampaign(o.job, {
-    db: cdb, store: storeFromEnv(), profile, cost, basinOf, deepEnabled: o.deepEnabled,
-    progress: async stage => { o.log?.(stage); await cdb.update({ stage }); },
-  });
+  // Screening runs in a child process at lower priority unless DISCOVERY_SCREEN_ISOLATION=inline (screen-process.ts).
+  const runner = o.job.phase === "screen" && screenIsolation() === "process" ? processRunner({ ...processRunnerOptions(), log: o.log }) : undefined;
+  try {
+    return await stepCampaign(o.job, {
+      db: cdb, store: storeFromEnv(), profile, cost, basinOf, deepEnabled: o.deepEnabled, runner,
+      progress: async stage => { o.log?.(stage); await cdb.update({ stage }); },
+    });
+  } finally {
+    runner?.close();
+  }
 }

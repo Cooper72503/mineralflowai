@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { processDiscoveryCampaign } from "../campaign-jobs.js";
+import { leaseMinutes, processDiscoveryCampaign } from "../campaign-jobs.js";
 
 function database(job: any, o: { fence?: () => boolean; finished?: boolean } = {}) {
   const writes: any[] = [], rpcs: any[] = [];
@@ -56,4 +56,14 @@ it("a failed step result is published with its error", async () => {
   await processDiscoveryCampaign(db, (async () => ({ status: "failed", stage: "Screening could not start", error: "The TRRC bulk store is not installed on this worker (MINERALFLOW_BULK_DIR)." })) as any);
   expect(writes[0].error_summary).toMatch(/MINERALFLOW_BULK_DIR/);
   expect(rpcs.at(-1)[1]).toMatchObject({ p_status: "failed", p_stage: "Screening could not start" });
+});
+
+it("renews the lease for DISCOVERY_LEASE_MINUTES (default 5, at least 2)", () => {
+  const was = process.env.DISCOVERY_LEASE_MINUTES;
+  try {
+    delete process.env.DISCOVERY_LEASE_MINUTES; expect(leaseMinutes()).toBe(5);
+    process.env.DISCOVERY_LEASE_MINUTES = "12"; expect(leaseMinutes()).toBe(12);
+    process.env.DISCOVERY_LEASE_MINUTES = "1"; expect(leaseMinutes()).toBe(5);
+    process.env.DISCOVERY_LEASE_MINUTES = "soon"; expect(leaseMinutes()).toBe(5);
+  } finally { if (was === undefined) delete process.env.DISCOVERY_LEASE_MINUTES; else process.env.DISCOVERY_LEASE_MINUTES = was; }
 });

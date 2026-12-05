@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { FormationAtSubject, SubjectFormationProfile } from "../../contracts";
-import { fieldFormation, formationProfiler, profileSubject } from "../profile";
+import type { BulkStore } from "../../../geology/bulk/store";
+import { clearProfileCaches, fieldFormation, formationProfiler, profileCacheStats, profileSubject } from "../profile";
 import { fakeStore, offsetWells, tableOf, where, type FakeWell } from "./fake-store";
 
 const SUBJECT = "4232900001";
@@ -160,5 +161,44 @@ describe("fieldFormation", () => {
     expect(fieldFormation("AMACKER-TIPPETT (WOLFCAMP 9800)")).toBe("Wolfcamp");
     expect(fieldFormation("WOLFBONE")).toBeNull();
     expect(fieldFormation(null)).toBeNull();
+  });
+});
+
+describe("profile caches", () => {
+  /** The same store with the bulk store's wellsNear (the wells with a filed top within the radius, nearest first). */
+  const withWellsNear = (store: BulkStore): BulkStore => Object.assign(Object.create(store), {
+    wellsNear: async (lat: number, lng: number, r: number) => {
+      const seen = new Map<string, { api10: string; lat: number; lng: number; distanceMiles: number }>();
+      for (const p of await store.picksNear(lat, lng, r) as unknown as { api10: string; lat: number; lng: number; distanceMiles: number }[]) if (!seen.has(p.api10)) seen.set(p.api10, { api10: p.api10, lat: p.lat, lng: p.lng, distanceMiles: p.distanceMiles });
+      return [...seen.values()].sort((a, b) => a.distanceMiles - b.distanceMiles || a.api10.localeCompare(b.api10));
+    },
+  });
+  const subjects = [
+    { kind: "well", api10: SUBJECT },
+    { kind: "well", api10: "4232900002" },
+    { kind: "location", lat: 32.0, lng: -102.0, radiusMiles: 0.5 },
+    { kind: "lease", district: "08", lease: "77", leaseType: "oil" },
+  ] as const;
+  const wells = () => [subjectWell({ lease: "77" }), subjectWell({ api10: "4232900002", x: 0.1, y: 0, tops: [["SPRABERRY", 7000], ["DEAN", 8000]], perfs: [[8100, 8150]], lease: "77" }), ...offsetWells()];
+  const leases = { "08-77": ["4232900002", SUBJECT] };
+
+  it("a warm store, shared surface fits and the wellsNear path give the profiles a cold scan gives", async () => {
+    const cold: string[] = [];
+    for (const subject of subjects) { clearProfileCaches(); cold.push(JSON.stringify(await profileSubject(fakeStore(wells(), { leases }), subject, opts))); }
+    const store = withWellsNear(fakeStore(wells(), { leases }));
+    for (let round = 0; round < 2; round++)
+      for (const [i, subject] of subjects.entries()) expect(JSON.stringify(await profileSubject(store, subject, opts)), `${subject.kind} round ${round}`).toBe(cold[i]);
+    const stats = profileCacheStats(store)!;
+    expect(stats.fits.hits).toBeGreaterThan(0);
+  });
+
+  it("a profile's caller cannot change what the caches hold", async () => {
+    clearProfileCaches();
+    const store = fakeStore(wells(), { leases });
+    const a = await profileSubject(store, { kind: "well", api10: SUBJECT }, opts);
+    const before = JSON.stringify(a);
+    a.formations.forEach(x => { (x as { topTvdFt: unknown }).topTvdFt = null; });
+    a.wells.length = 0;
+    expect(JSON.stringify(await profileSubject(store, { kind: "well", api10: SUBJECT }, opts))).toBe(before);
   });
 });

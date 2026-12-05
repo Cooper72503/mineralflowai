@@ -25,6 +25,10 @@ await build({entryPoints:[fileURLToPath(new URL('../../frontend/lib/brain/job.ts
 await build({entryPoints:[fileURLToPath(new URL('../../frontend/lib/intelligence/discovery/job.ts',import.meta.url))],outfile:fileURLToPath(new URL('../dist/discovery-engine.mjs',import.meta.url)),bundle:true,platform:'node',format:'esm',target:'node22',logLevel:'info',
  external:['@supabase/supabase-js'],
  banner:{js:"import {createRequire as __cr} from 'node:module'; const require=__cr(import.meta.url);"}});
+// Its screening child process (stages 0 and 1 at lower priority, lib/intelligence/discovery/screen-process.ts), forked
+// from beside discovery-engine.mjs.
+await build({entryPoints:[fileURLToPath(new URL('../../frontend/lib/intelligence/discovery/screen-child.ts',import.meta.url))],outfile:fileURLToPath(new URL('../dist/discovery-screen-child.mjs',import.meta.url)),bundle:true,platform:'node',format:'esm',target:'node22',logLevel:'info',
+ banner:{js:"import {createRequire as __cr} from 'node:module'; const require=__cr(import.meta.url);"}});
 {const {mkdirSync,copyFileSync}=await import('node:fs');mkdirSync(fileURLToPath(new URL('../dist/data/',import.meta.url)),{recursive:true});
  copyFileSync(fileURLToPath(new URL('../../frontend/lib/geology/discovery/data/usgs-log-index.csv.gz',import.meta.url)),fileURLToPath(new URL('../dist/data/usgs-log-index.csv.gz',import.meta.url)));
  // Formation-top surface uncertainty (cross-validated, lib/intelligence/formation/surface.ts).

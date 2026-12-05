@@ -6,6 +6,11 @@
  * the largest Permian county), so the worker's memory stays bounded however many wells an
  * investigation touches. Field names and field production are small and loaded
  * once; the lease index is sharded by the lease number's last two digits.
+ *
+ * Radius queries (picksNear, wellsNear) use a per-county index of the wells' surface points, built once from the
+ * county's files and bucketed on a 0.02° grid, so a query reads only the wells near it instead of every well of
+ * every county it touches (and does not reload a county the LRU let go just to place its wells). The index holds
+ * about 60 bytes per well (MINERALFLOW_BULK_INDEX_COUNTIES counties, default 64). Answers are the same as a scan.
  */
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -42,9 +47,17 @@ export function milesBetween(a: { lat: number; lng: number }, b: { lat: number; 
   return 2 * R_MI * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
+/** A well's surface point as picksNear places it, with its distance from the query point (miles, 3 decimals). */
+export interface WellPoint { api10: string; lat: number; lng: number; distanceMiles: number }
+
 export interface BulkStore extends BulkSources {
   manifest: StoreManifest;
   dir: string;
+  /**
+   * The wells picksNear would return picks for (at least one filed top with a depth), without building the picks:
+   * one entry per well and county file, nearest first, then by API. Optional so test stores need not implement it.
+   */
+  wellsNear?(lat: number, lng: number, radiusMiles: number): Promise<WellPoint[]>;
   /** Full Wellbore record with every stored detail (leases, filings, location, plugs). */
   wellboreRecord(api10: string): Promise<BulkWellbore | null>;
   /** Best surface location: county well layer (NAD83), else Full Wellbore (WGS84), else the filing's own NAD83/WGS84 coordinates. */
@@ -73,22 +86,89 @@ export function bulkSources(dir: string, o: { maxCounties?: number } = {}): Bulk
   const lru = new Map<string, Map<string, unknown[]>>();
   const gz = (p: string) => (existsSync(p) ? gunzipSync(readFileSync(p)).toString("utf8") : null);
 
-  /** One part of one county, keyed by API; most recently used last. */
+  /**
+   * One part of one county, keyed by API; most recently used last. The least recently used parts are let go before a
+   * new one is read, and its lines are parsed straight from the inflated file (no copy of the whole text as a string),
+   * so reading a county does not briefly hold one part more than MINERALFLOW_BULK_COUNTIES allows.
+   */
   function part<T extends { api10: string }>(kind: "completions" | "wellbore" | "locations", county: string): Map<string, T[]> {
     const k = `${kind}:${county}`;
     const hit = lru.get(k);
     if (hit) { lru.delete(k); lru.set(k, hit); return hit as Map<string, T[]>; }
+    while (lru.size && lru.size >= max) lru.delete(lru.keys().next().value!);
     const m = new Map<string, T[]>();
-    const text = gz(path.join(dir, kind, `${county}.ndjson.gz`));
-    if (text) for (const line of text.split("\n")) { if (!line) continue; const r = JSON.parse(line) as T; const l = m.get(r.api10); if (l) l.push(r); else m.set(r.api10, [r]); }
+    const p = path.join(dir, kind, `${county}.ndjson.gz`);
+    if (existsSync(p)) {
+      const buf = gunzipSync(readFileSync(p));
+      for (let s = 0; s < buf.length;) {
+        let e = buf.indexOf(10, s); if (e < 0) e = buf.length;
+        if (e > s) { const r = JSON.parse(buf.toString("utf8", s, e)) as T; const l = m.get(r.api10); if (l) l.push(r); else m.set(r.api10, [r]); }
+        s = e + 1;
+      }
+    }
     lru.set(k, m as Map<string, unknown[]>);
     while (lru.size > max) lru.delete(lru.keys().next().value!);
     return m;
   }
   const cty = (api10: string) => api10.slice(2, 5);
+
+  /**
+   * The located wells of one county's files, placed as picksNear always placed them (well layer, else Full Wellbore
+   * location, else a NAD83/WGS84 packet coordinate), with whether the well filed a top with a depth. Points with a
+   * finite latitude and longitude are bucketed on the grid; any other (a malformed coordinate) is kept aside and
+   * tested on every query, exactly as a scan would.
+   */
+  interface CountyIndex { apis: string[]; at: { lat: number; lng: number }[]; picks: Uint8Array; cells: Map<number, number[]>; odd: number[] }
+  const indexes = new Map<string, CountyIndex>();
+  const maxIndexes = Math.max(1, Number(process.env.MINERALFLOW_BULK_INDEX_COUNTIES ?? 64) || 64);
+  const CELL = 0.02;
+  const cellKey = (i: number, j: number) => (i + 5000) * 100_000 + (j + 50_000);
+  const positive = (v: number | null | undefined) => typeof v === "number" && Number.isFinite(v) && v > 0;
+  function countyIndex(c: string): CountyIndex {
+    const hit = indexes.get(c);
+    if (hit) { indexes.delete(c); indexes.set(c, hit); return hit; }
+    const locs = part<WellLocation>("locations", c), comps = part<StoredCompletion>("completions", c), wbs = part<BulkWellbore>("wellbore", c);
+    const where = new Map<string, { lat: number; lng: number }>();
+    for (const [api, [l]] of locs) where.set(api, l);
+    for (const [api, [w]] of wbs) if (!where.has(api) && w.location) where.set(api, w.location);
+    for (const [api, ps] of comps) if (!where.has(api)) { const p = ps.find(x => x.lat != null && (x.latLongDatum === "NAD83" || x.latLongDatum === "WGS84")); if (p) where.set(api, { lat: p.lat!, lng: p.lng! }); }
+    const ix: CountyIndex = { apis: [], at: [], picks: new Uint8Array(where.size), cells: new Map(), odd: [] };
+    for (const [api, at] of where) {
+      const i = ix.apis.length;
+      ix.apis.push(api); ix.at.push(at);
+      // picksNear keeps a well when one of its filed tops has a depth (depthPick's positive TVD).
+      ix.picks[i] = (comps.get(api) ?? []).some(p => p.formations.some(f => positive(f.tvdFt))) || (wbs.get(api)?.[0]?.completions ?? []).some(f => f.formations.some(x => positive(x.depthFt))) ? 1 : 0;
+      if (typeof at.lat === "number" && typeof at.lng === "number" && Number.isFinite(at.lat) && Number.isFinite(at.lng)) {
+        const k = cellKey(Math.floor(at.lat / CELL), Math.floor(at.lng / CELL));
+        const l = ix.cells.get(k); if (l) l.push(i); else ix.cells.set(k, [i]);
+      } else ix.odd.push(i);
+    }
+    indexes.set(c, ix);
+    while (indexes.size > maxIndexes) indexes.delete(indexes.keys().next().value!);
+    return ix;
+  }
+  /** Counties whose extent, widened by the radius, holds the point (picksNear's rule). */
+  const countiesNear = (lat: number, lng: number, dLat: number, dLng: number) =>
+    Object.entries(manifest.counties).filter(([, c]) => c.extent && c.extent[0] - dLng <= lng && lng <= c.extent[2] + dLng && c.extent[1] - dLat <= lat && lat <= c.extent[3] + dLat).map(([k]) => k);
+  /** Wells of one county index inside the box (lat ± dLat, lng ± dLng) and the radius: [index, distance]. One cell of margin on every side. */
+  function within(ix: CountyIndex, lat: number, lng: number, dLat: number, dLng: number, radiusMiles: number): [number, number][] {
+    const out: [number, number][] = [];
+    const test = (i: number) => {
+      const at = ix.at[i];
+      if (Math.abs(at.lat - lat) > dLat || Math.abs(at.lng - lng) > dLng) return;
+      const d = milesBetween({ lat, lng }, at);
+      if (d > radiusMiles) return;
+      out.push([i, d]);
+    };
+    const i0 = Math.floor((lat - dLat) / CELL) - 1, i1 = Math.floor((lat + dLat) / CELL) + 1, j0 = Math.floor((lng - dLng) / CELL) - 1, j1 = Math.floor((lng + dLng) / CELL) + 1;
+    if ((i1 - i0 + 1) * (j1 - j0 + 1) > ix.cells.size) { for (const l of ix.cells.values()) for (const i of l) test(i); }
+    else for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) for (const k of ix.cells.get(cellKey(i, j)) ?? []) test(k);
+    for (const i of ix.odd) test(i);
+    return out;
+  }
   const wbSource = (): HistoricalWellbore["source"] => ({ dataset: "TRRC Full Wellbore (dbf900)", file: manifest.datasets.wellbore?.files ?? "dbf900.txt.gz", sha256: manifest.datasets.wellbore?.sha256 ?? "", asOf: manifest.datasets.wellbore?.asOf ?? "" });
 
-  let fieldNames: BulkField[] | null = null, production: BulkFieldProduction[] | null = null, fieldIdx: Record<string, { name: string; district: string; counties: Record<string, number> }> | null = null;
+  let fieldNames: BulkField[] | null = null, production: BulkFieldProduction[] | null = null, productionBy: { number: Map<string, BulkFieldProduction[]>; name: Map<string, BulkFieldProduction[]> } | null = null, fieldIdx: Record<string, { name: string; district: string; counties: Record<string, number> }> | null = null;
   const shards = new Map<string, Record<string, string[]>>();
 
   const store: BulkStore = {
@@ -107,7 +187,12 @@ export function bulkSources(dir: string, o: { maxCounties?: number } = {}): Bulk
     },
     async fieldProduction(f) {
       production ??= JSON.parse(gz(path.join(dir, "fields/production.json.gz")) ?? "[]") as BulkFieldProduction[];
-      const rows = production.filter(p => (f.number && p.fieldNo === f.number) || (!f.number && f.name && p.fieldName === normFieldName(f.name)));
+      // Rows by field number and by name, in file order (a campaign asks for hundreds of fields; the table has thousands of rows).
+      if (!productionBy) {
+        productionBy = { number: new Map(), name: new Map() };
+        for (const p of production) for (const [m, k] of [[productionBy.number, p.fieldNo], [productionBy.name, p.fieldName]] as const) { const l = m.get(k); if (l) l.push(p); else m.set(k, [p]); }
+      }
+      const rows = [...(f.number ? productionBy.number.get(f.number) ?? [] : f.name ? productionBy.name.get(normFieldName(f.name)) ?? [] : [])];
       if (!rows.length) return null;
       const r = rows.sort((a, b) => b.year - a.year)[0];
       const annual = rows.flatMap(x => x.annual).sort((a, b) => a.year - b.year);
@@ -138,18 +223,13 @@ export function bulkSources(dir: string, o: { maxCounties?: number } = {}): Bulk
     },
     async picksNear(lat, lng, radiusMiles, canonical) {
       const dLat = radiusMiles / 69, dLng = radiusMiles / (69 * Math.cos((lat * Math.PI) / 180));
-      const counties = Object.entries(manifest.counties).filter(([, c]) => c.extent && c.extent[0] - dLng <= lng && lng <= c.extent[2] + dLng && c.extent[1] - dLat <= lat && lat <= c.extent[3] + dLat).map(([k]) => k);
       const out: BulkPick[] = [];
-      for (const c of counties) {
-        const locs = part<WellLocation>("locations", c), comps = part<StoredCompletion>("completions", c), wbs = part<BulkWellbore>("wellbore", c);
-        const where = new Map<string, { lat: number; lng: number }>();
-        for (const [api, [l]] of locs) where.set(api, l);
-        for (const [api, [w]] of wbs) if (!where.has(api) && w.location) where.set(api, w.location);
-        for (const [api, ps] of comps) if (!where.has(api)) { const p = ps.find(x => x.lat != null && (x.latLongDatum === "NAD83" || x.latLongDatum === "WGS84")); if (p) where.set(api, { lat: p.lat!, lng: p.lng! }); }
-        for (const [api, at] of where) {
-          if (Math.abs(at.lat - lat) > dLat || Math.abs(at.lng - lng) > dLng) continue;
-          const d = milesBetween({ lat, lng }, at);
-          if (d > radiusMiles) continue;
+      for (const c of countiesNear(lat, lng, dLat, dLng)) {
+        const ix = countyIndex(c), hits = within(ix, lat, lng, dLat, dLng, radiusMiles);
+        if (!hits.length) continue;
+        const comps = part<StoredCompletion>("completions", c), wbs = part<BulkWellbore>("wellbore", c);
+        for (const [i, d] of hits) {
+          const api = ix.apis[i], at = ix.at[i];
           const seen = new Set<string>();
           const add = (p: DepthPick, dataset: BulkPick["dataset"]) => {
             if (p.tvdFt === null || (canonical && p.canonical !== canonical)) return;
@@ -163,6 +243,15 @@ export function bulkSources(dir: string, o: { maxCounties?: number } = {}): Bulk
         }
       }
       return out.sort((a, b) => a.distanceMiles - b.distanceMiles || a.api10.localeCompare(b.api10) || (a.tvdFt ?? 0) - (b.tvdFt ?? 0));
+    },
+    async wellsNear(lat, lng, radiusMiles) {
+      const dLat = radiusMiles / 69, dLng = radiusMiles / (69 * Math.cos((lat * Math.PI) / 180));
+      const out: WellPoint[] = [];
+      for (const c of countiesNear(lat, lng, dLat, dLng)) {
+        const ix = countyIndex(c);
+        for (const [i, d] of within(ix, lat, lng, dLat, dLng, radiusMiles)) if (ix.picks[i]) out.push({ api10: ix.apis[i], lat: ix.at[i].lat, lng: ix.at[i].lng, distanceMiles: Math.round(d * 1000) / 1000 });
+      }
+      return out.sort((a, b) => a.distanceMiles - b.distanceMiles || a.api10.localeCompare(b.api10));
     },
     coverage() {
       return { datasets: Object.values(manifest.datasets).filter((d): d is DatasetInfo => !!d).map(d => ({ name: `${d.name} (${d.coverage})`, asOf: d.asOf, rows: d.rows })) };

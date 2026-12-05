@@ -119,13 +119,24 @@ export function localSurface(ns: Neighbour[]): LocalFit | null {
   const idw = (set: Neighbour[]): number => { let s = 0, w = 0; for (const q of set) { const k = 1 / Math.max(q.d, 0.1) ** 2; s += k * q.c.z; w += k; } return s / w; };
   if (n < MIN_ROBUST) return { subseaFt: idw(ns), method: "idw", n, inliers: n, scaleFt: null, limitFt: null, nearestMiles, rejected: [] };
   let best: { p: [number, number, number]; med: number } | null = null;
-  const sq = new Float64Array(n);
+  const sq = new Float64Array(n), z = new Float64Array(n), dx = new Float64Array(n), dy = new Float64Array(n);
+  for (let k = 0; k < n; k++) { z[k] = ns[k].c.z; dx[k] = ns[k].dx; dy[k] = ns[k].dy; }
+  // The plane with the least median squared residual (the first such triple on ties). A triple can beat the best so
+  // far only when more than half of its squared residuals (m + 1 of them) are below the best median, so its residuals
+  // stop as soon as n - m are not, and only a triple that beats the best is sorted for its median: the same plane is
+  // chosen as by sorting every triple's residuals (performance, 2026-12-03).
+  const m = Math.floor((n - 1) / 2), notBelow = n - m;
   for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) for (let c = b + 1; c < n; c++) {
     const p = plane3(ns[a], ns[b], ns[c]);
     if (!p) continue;
-    for (let k = 0; k < n; k++) sq[k] = (ns[k].c.z - (p[0] + p[1] * ns[k].dx + p[2] * ns[k].dy)) ** 2;
+    let k = 0;
+    if (best) {
+      const bm = best.med;
+      for (let above = 0; k < n; k++) { const r = (z[k] - (p[0] + p[1] * dx[k] + p[2] * dy[k])) ** 2; sq[k] = r; if (!(r < bm) && ++above >= notBelow) break; }
+      if (k < n) continue;
+    } else for (; k < n; k++) sq[k] = (z[k] - (p[0] + p[1] * dx[k] + p[2] * dy[k])) ** 2;
     sq.sort();
-    const med = sq[Math.floor((n - 1) / 2)];
+    const med = sq[m];
     if (!best || med < best.med) best = { p, med };
   }
   if (!best) return { subseaFt: idw(ns), method: "idw", n, inliers: n, scaleFt: null, limitFt: null, nearestMiles, rejected: [] };
@@ -229,9 +240,11 @@ export function lookupUncertainty(table: UncertaintyTable, formation: string, at
 }
 
 /** A SurfaceEstimate for a formation at a point, or null with the reason. */
-export function surfaceEstimate(formation: string, lat: number, lng: number, index: ControlIndex, o: { county: string | null; basin: string | null; table: UncertaintyTable | null; skip?: (c: Control) => boolean; datasets: Provenance["sources"] }):
+export function surfaceEstimate(formation: string, lat: number, lng: number, index: ControlIndex, o: { county: string | null; basin: string | null; table: UncertaintyTable | null; skip?: (c: Control) => boolean; datasets: Provenance["sources"];
+  /** estimateAt or an equivalent (profile.ts passes one that remembers fits by their exact inputs). */
+  estimate?: typeof estimateAt }):
   { value: SurfaceEstimate; fit: LocalFit } | { value: null; reason: string } {
-  const fit = estimateAt(index, lat, lng, o.skip);
+  const fit = (o.estimate ?? estimateAt)(index, lat, lng, o.skip);
   if (!fit) return { value: null, reason: `No ${formation} control top within ${RADIUS_MILES} mi.` };
   const unc = o.table ? lookupUncertainty(o.table, formation, { county: o.county, basin: o.basin, nearestMiles: fit.nearestMiles }) : null;
   if (!unc) return { value: null, reason: o.table ? `${formation} has fewer than ${o.table.minN} cross-validated picks in this county, sub-basin and statewide, so its surface error is unmeasured.` : "The surface-uncertainty table is not available." };

@@ -31,8 +31,9 @@ import { rozCitation, sanAndresRozContext } from "../../geology/san-andres-roz";
 import { isWithin } from "../../geology/formations";
 import { readCountyFacts, readFieldTables, type FieldTables, type StoreRef, type WellFacts, type WellTop } from "./area";
 import { fieldFormation, keyMatches, within, type FormationKey } from "./formation-key";
-import { areaBox, boxesTouch, clusters, convexHull, expandBox, Grid, inConvex, inPolygon, milesBetween, projector, round, type Pt } from "./geo";
+import { areaBox, boxesTouch, clusters, convexHull, expandBox, Grid, inConvex, inPolygon, milesBetween, PlaneIndex, projector, round, type Pt } from "./geo";
 import { LIMITS } from "./parse";
+import { yieldToEventLoop } from "../cooperative";
 import { countiesInDistrict, countyByFips, countyByName, isFieldLevel, OPPORTUNITY_LABEL } from "./vocab";
 
 /** Development activities, named as lib/engineering/development-cost.ts names them. */
@@ -195,6 +196,7 @@ export async function runStage0(spec: CampaignSpec, o: Stage0Options): Promise<S
     const near = box ? expandBox(box, R + (a.kind === "field" ? SCREEN.fieldFootprintMiles : 0)) : null;
     offsetCounties = near ? Object.keys(manifest.counties).filter(c => !subjectCounties.includes(c) && extentOf(c) && boxesTouch(extentOf(c)!, near)) : [];
     for (const c of [...subjectCounties, ...offsetCounties]) {
+      await yieldToEventLoop();
       facts.push(...readCountyFacts(o.store, c));
       if (facts.length > SCREEN.maxWellsRead) throw Error(`The area and its ${R}-mile offset margin hold more than ${SCREEN.maxWellsRead.toLocaleString("en-US")} wells, more than one screen reads at a time. Narrow the area (fewer counties, a field, or a drawn area) or name a formation.`);
     }
@@ -228,6 +230,7 @@ export async function runStage0(spec: CampaignSpec, o: Stage0Options): Promise<S
     g.add(p); byKey.get(p.key)!.push(p);
   };
   for (const w of located) {
+    await yieldToEventLoop();
     for (const t of w.tops) {
       if (t.depthFt === null || w.horizontal) continue;
       const [top, base] = intervalOf(w, t);
@@ -243,14 +246,24 @@ export async function runStage0(spec: CampaignSpec, o: Stage0Options): Promise<S
     }
   }
 
+  /** The producer grids of a formation key's related units, in the producers' order (fixed once they are read). */
+  const related = new Map<string, Map<string | null, Grid<Producer>[]>>();
+  const relatedGrids = (key: FormationKey) => {
+    let byCanonical = related.get(key.key);
+    if (!byCanonical) related.set(key.key, (byCanonical = new Map()));
+    let gs = byCanonical.get(key.canonical);
+    if (!gs) {
+      gs = [];
+      for (const [k, g] of producers) { const ref = { key: k, canonical: isCanonical(k) ? k : null }; if (within(ref, key) || within(key, ref)) gs.push(g); }
+      byCanonical.set(key.canonical, gs);
+    }
+    return gs;
+  };
   /** Hydrocarbon evidence in a formation within R of a point, excluding one well. */
   const evidenceNear = (key: FormationKey, at: Pt, exclude: string | null) => {
     const found: { p: Producer; d: number }[] = [];
     // Completions in the formation or in a unit inside it (a member, a bench), or in the unit it lies inside.
-    for (const [k, g] of producers) {
-      const ref = { key: k, canonical: isCanonical(k) ? k : null };
-      if (within(ref, key) || within(key, ref)) for (const x of g.near(at, R)) if (x.p.api10 !== exclude) found.push(x);
-    }
+    for (const g of relatedGrids(key)) for (const x of g.near(at, R)) if (x.p.api10 !== exclude) found.push(x);
     found.sort((a, b) => a.d - b.d);
     const wells = new Map<string, { p: Producer; d: number }>();
     for (const x of found) if (!wells.has(x.p.api10) || (x.p.test && !wells.get(x.p.api10)!.p.test)) wells.set(x.p.api10, x);
@@ -312,6 +325,7 @@ export async function runStage0(spec: CampaignSpec, o: Stage0Options): Promise<S
     const surfaceUsed = !!o.surface && spec.formations.length > 0;
     if (!surfaceUsed) limitations.push("Penetration is read from filed formation tops (TRRC Full Wellbore and W-2/G-1 packets); total depth against a mapped formation surface was not used" + (o.surface ? " (no formation was named)." : " (formation surfaces are not wired on this deployment)."));
     for (const w of subjects) {
+      await yieldToEventLoop();
       if (!statusFilter(w)) { count("wells outside the status filter"); continue; }
       if (spec.conventional && w.horizontal) { count("horizontal wellbores (conventional screen)"); continue; }
       const tops: WellTop[] = w.tops.filter(t => keyMatches(t, spec.formations));
@@ -363,6 +377,7 @@ export async function runStage0(spec: CampaignSpec, o: Stage0Options): Promise<S
   if (types.has("infill") && a.kind !== "statewide") {
     const penetrations = new Map<string, Grid<Pt & { api10: string }>>();
     for (const w of located) for (const t of w.tops) if (t.depthFt !== null && completionIn(w, t).status === "never_completed") {
+      await yieldToEventLoop();
       let g = penetrations.get(t.key); if (!g) { g = new Grid(1); penetrations.set(t.key, g); } g.add({ lat: w.lat, lng: w.lng, api10: w.api10 });
     }
     const subjectSet = new Set(subjects.map(w => w.api10));
@@ -371,17 +386,23 @@ export async function runStage0(spec: CampaignSpec, o: Stage0Options): Promise<S
       if (!keyMatches({ key, canonical: isCanonical(key) ? key : null }, spec.formations)) continue;
       const unique = [...new Map(list.map(p => [p.api10, p])).values()];
       for (const c of clusters(unique, SCREEN.clusterLinkMiles)) {
+        await yieldToEventLoop();
         if (c.length < SCREEN.infillMinWells || !c.some(p => subjectSet.has(p.api10))) continue;
         count("producing clusters examined for infill");
         const proj = projector(c[0]), xy = c.map(p => proj.to(p)), hull = convexHull(xy);
-        const nn = xy.map((p, i) => Math.min(...xy.filter((_, j) => j !== i).map(q => Math.hypot(p[0] - q[0], p[1] - q[1])))).sort((x, y) => x - y);
+        // Nearest-neighbour distances from a grid of the wells, not every pair (exactly the same distances).
+        const near = new PlaneIndex(xy);
+        const nn: number[] = [];
+        for (let i = 0; i < xy.length; i++) { if (i % 256 === 0) await yieldToEventLoop(); nn.push(near.nearest(xy[i][0], xy[i][1], i)); }
+        nn.sort((x, y) => x - y);
         const median = nn[Math.floor(nn.length / 2)];
         const gap = Math.max(SCREEN.infillMinGapMiles, 2 * median);
         const xs = hull.map(p => p[0]), ys = hull.map(p => p[1]);
         const pts: { at: Pt; d: number; xy: [number, number] }[] = [];
         for (let x = Math.min(...xs); x <= Math.max(...xs); x += SCREEN.infillGridMiles) for (let y = Math.min(...ys); y <= Math.max(...ys); y += SCREEN.infillGridMiles) {
           if (!inConvex(hull, [x, y])) continue;
-          const d = Math.min(...xy.map(q => Math.hypot(x - q[0], y - q[1])));
+          await yieldToEventLoop();
+          const d = near.nearest(x, y);
           if (d < gap) continue;
           const at = proj.from([x, y]);
           if (!inAreaPoint(at)) continue;

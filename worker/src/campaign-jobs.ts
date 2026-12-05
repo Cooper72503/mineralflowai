@@ -11,6 +11,15 @@ const url = new URL("../dist/discovery-engine.mjs", import.meta.url).href;
 type StepResult = { status: "waiting"; stage: string; nextCheck: Date } | { status: "complete"; stage: string } | { status: "failed"; stage: string; error: string };
 type Engine = (o: { db: SupabaseClient; job: any; deepEnabled: boolean; log: (line: string) => void }) => Promise<StepResult>;
 const defaultEngine: Engine = async o => (await import(url)).runCampaignStep(o);
+/**
+ * The claim's lease, renewed every minute while a step runs (DISCOVERY_LEASE_MINUTES, default 5, at least 2). When the
+ * worker restarts mid-step, the campaign can be claimed again once the lease runs out, and the screen resumes from its
+ * saved progress (migration 060). The claim itself sets 15 minutes (049); the first renewal shortens it.
+ */
+export function leaseMinutes(): number {
+  const v = Number(process.env.DISCOVERY_LEASE_MINUTES);
+  return Number.isFinite(v) && v >= 2 ? v : 5;
+}
 
 export async function processDiscoveryCampaign(db: SupabaseClient, engine: Engine = defaultEngine): Promise<void> {
   const { data } = await checkedQuery(db.rpc("claim_discovery_campaign"), "Campaign claim");
@@ -25,7 +34,7 @@ export async function processDiscoveryCampaign(db: SupabaseClient, engine: Engin
   const timer = setInterval(() => {
     if (heartbeatActive) return;
     heartbeatActive = true;
-    fenced({ lease_until: new Date(Date.now() + 15 * 60_000).toISOString() }).catch(e => console.error(`[campaign ${job.id}] heartbeat`, e)).finally(() => { heartbeatActive = false; });
+    fenced({ lease_until: new Date(Date.now() + leaseMinutes() * 60_000).toISOString() }).catch(e => console.error(`[campaign ${job.id}] heartbeat`, e)).finally(() => { heartbeatActive = false; });
   }, 60_000);
   const finish = async (status: string, stage: string, nextCheck: Date | null) => {
     const { data: ok } = await checkedQuery(db.rpc("finish_discovery_campaign", { p_id: job.id, p_token: job.claim_token, p_status: status, p_stage: stage.slice(0, 500), p_next_check: nextCheck?.toISOString() ?? null }), "Campaign step");

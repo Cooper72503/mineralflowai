@@ -23,6 +23,7 @@ import { CLASS_ORDER, COST_ORDER, ROCK_ORDER } from "../contracts";
 import { formationKey, within } from "./formation-key";
 import { neutralOrder, type Activity, type Stage0Candidate, type Stage0Result } from "./stage0";
 import { OPPORTUNITY_LABEL } from "./vocab";
+import { yieldToEventLoop } from "../cooperative";
 
 /** The formation profile (WS-F's profileSubject); injected so stage 1 runs on whichever profile is wired. */
 export type ProfileSubject = (subject: Subject) => Promise<SubjectFormationProfile>;
@@ -78,7 +79,7 @@ const EV_ORDER: EvidenceClass[] = ["measured", "calculated", "published_regional
 const ROCK_KINDS = new Set(["log_evaluation", "core"]);
 const HC_KINDS = new Set(["production", "potential_test", "drill_stem_test", "show"]);
 
-const subjectKey = (s: Subject) => s.kind === "well" ? `well:${s.api10}` : s.kind === "field" ? `field:${s.fieldNumber ?? s.fieldName}` : s.kind === "lease" ? `lease:${s.district}-${s.lease}` : `loc:${s.lat},${s.lng},${s.radiusMiles}`;
+export const subjectKey = (s: Subject) => s.kind === "well" ? `well:${s.api10}` : s.kind === "field" ? `field:${s.fieldNumber ?? s.fieldName}` : s.kind === "lease" ? `lease:${s.district}-${s.lease}` : `loc:${s.lat},${s.lng},${s.radiusMiles}`;
 const known = <T>(m: Maybe<T> | undefined): m is Extract<Maybe<T>, { provenance: Provenance }> => !!m && m.value !== null;
 
 /** The profile's entry for the candidate's formation (same unit, or one inside the other). */
@@ -220,36 +221,74 @@ export function rankCandidates(cs: ScreenedCandidate[]): ScreenedCandidate[] {
   return [...cs].sort(compareCandidates).map((c, i) => ({ ...c, rank: i + 1 }));
 }
 
-/** Profile every subject once, assess every candidate, rank. */
-export async function runStage1(s0: Pick<Stage0Result, "candidates" | "radiusMiles">, o: Stage1Options): Promise<Stage1Result> {
-  const t0 = Date.now();
-  const limitations: string[] = [];
+/** Stage 0's candidates by subject, in the order stage 0 found them: each subject is profiled once. */
+export function stage1Subjects(candidates: Stage0Candidate[]): Map<string, Stage0Candidate[]> {
   const bySubject = new Map<string, Stage0Candidate[]>();
-  for (const c of s0.candidates) { const k = subjectKey(c.subject); (bySubject.get(k) ?? bySubject.set(k, []).get(k)!).push(c); }
+  for (const c of candidates) { const k = subjectKey(c.subject); (bySubject.get(k) ?? bySubject.set(k, []).get(k)!).push(c); }
+  return bySubject;
+}
+
+/**
+ * The order to profile subjects in: by 0.25° cell (about 17 miles), cells in Z order, so that consecutive profiles
+ * read the same counties and the bulk store's county cache is not thrashed. Subjects without a point (a field or a
+ * lease stage 0 did not place) follow in stage 0's order. Only the work order changes: each subject's profile and
+ * assessment are independent of it, and the ranking is a total order.
+ */
+export function spatialOrder(keys: string[], bySubject: Map<string, Stage0Candidate[]>): string[] {
+  const z = (i: number, j: number) => { let r = 0; for (let b = 0; b < 16; b++) r += (((i >> b) & 1) * 2 + ((j >> b) & 1)) * 4 ** b; return r; };
+  const at = keys.map((k, n) => {
+    const c = bySubject.get(k)![0], s = c.subject;
+    const p = s.kind === "location" ? { lat: s.lat, lng: s.lng } : c.location ?? null;
+    return { k, n, z: p && Number.isFinite(p.lat) && Number.isFinite(p.lng) ? z(Math.floor((p.lat + 90) * 4), Math.floor((p.lng + 180) * 4)) : Infinity };
+  });
+  return at.sort((a, b) => a.z - b.z || a.n - b.n).map(x => x.k);
+}
+
+export interface ScreenedSubjects { assessed: Map<string, ScreenedCandidate[]>; built: number; failed: number }
+/**
+ * Profile some subjects (at most `concurrency` at once, yielding the event loop between them) and assess their
+ * candidates. Subjects are independent: screening them in batches, in any order, gives the same assessments.
+ */
+export async function screenSubjects(keys: string[], bySubject: Map<string, Stage0Candidate[]>, o: Stage1Options, radiusMiles: number): Promise<ScreenedSubjects> {
   const profiles = new Map<string, { profile: SubjectFormationProfile | null; gap: string | null }>();
   let built = 0, failed = 0;
-  if (!o.profile) limitations.push("Formation profiles are not wired on this deployment: rock tiers rest on stage 0's screening facts, so no candidate reaches R1 or R2.");
-  else {
-    const keys = [...bySubject.keys()];
+  if (o.profile) {
     let next = 0;
     const worker = async () => {
       while (next < keys.length) {
         const k = keys[next++];
         try { profiles.set(k, { profile: await o.profile!(bySubject.get(k)![0].subject), gap: null }); built++; }
         catch (e) { failed++; profiles.set(k, { profile: null, gap: `The formation profile could not be built: ${e instanceof Error ? e.message : String(e)}` }); }
+        await yieldToEventLoop();
       }
     };
     await Promise.all(Array.from({ length: Math.max(1, o.concurrency ?? 4) }, worker));
-    if (failed) limitations.push(`${failed} of ${keys.length} formation profiles could not be built; those candidates rest on stage 0's screening facts.`);
   }
+  const assessed = new Map<string, ScreenedCandidate[]>();
+  for (const k of keys) {
+    const cs = bySubject.get(k)!, p = profiles.get(k) ?? { profile: null, gap: null };
+    assessed.set(k, cs.map(c => assess(c, p.profile, p.gap, { cost: o.cost, basinOf: o.basinOf, radiusMiles: o.radiusMiles ?? radiusMiles }, cs.filter(x => x !== c))));
+  }
+  return { assessed, built, failed };
+}
+
+/** Rank every assessed candidate (in stage 0's subject order) and state what limited the screen. */
+export function finishStage1(bySubject: Map<string, Stage0Candidate[]>, assessedBySubject: Map<string, ScreenedCandidate[]>, totals: { built: number; failed: number }, o: Pick<Stage1Options, "profile" | "cost">, runtimeMs: number): Stage1Result {
+  const limitations: string[] = [];
+  if (!o.profile) limitations.push("Formation profiles are not wired on this deployment: rock tiers rest on stage 0's screening facts, so no candidate reaches R1 or R2.");
+  else if (totals.failed) limitations.push(`${totals.failed} of ${bySubject.size} formation profiles could not be built; those candidates rest on stage 0's screening facts.`);
   if (!o.cost) limitations.push("Development-cost references are not wired on this deployment: cost tiers are not set.");
-  const assessed: ScreenedCandidate[] = [];
-  for (const [k, cs] of bySubject) {
-    const p = profiles.get(k) ?? { profile: null, gap: null };
-    for (const c of cs) assessed.push(assess(c, p.profile, p.gap, { cost: o.cost, basinOf: o.basinOf, radiusMiles: o.radiusMiles ?? s0.radiusMiles }, cs.filter(x => x !== c)));
-  }
+  const assessed = [...bySubject.keys()].flatMap(k => assessedBySubject.get(k) ?? []);
   const candidates = rankCandidates(assessed);
   const counts = { supported_opportunity: 0, research_lead: 0, rejected: 0 } as Record<CandidateClass, number>;
   for (const c of candidates) counts[c.classification]++;
-  return { version: "discovery-stage1-v1", candidates, counts, profiles: { built, failed, notWired: !o.profile }, limitations, runtimeMs: Date.now() - t0 };
+  return { version: "discovery-stage1-v1", candidates, counts, profiles: { built: totals.built, failed: totals.failed, notWired: !o.profile }, limitations, runtimeMs };
+}
+
+/** Profile every subject once, assess every candidate, rank. */
+export async function runStage1(s0: Pick<Stage0Result, "candidates" | "radiusMiles">, o: Stage1Options): Promise<Stage1Result> {
+  const t0 = Date.now();
+  const bySubject = stage1Subjects(s0.candidates);
+  const r = await screenSubjects(spatialOrder([...bySubject.keys()], bySubject), bySubject, o, s0.radiusMiles);
+  return finishStage1(bySubject, r.assessed, r, o, Date.now() - t0);
 }
