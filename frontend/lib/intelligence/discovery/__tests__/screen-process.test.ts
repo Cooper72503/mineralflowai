@@ -36,7 +36,8 @@ class Db implements CampaignDb {
 }
 const config = { profileConcurrency: 1, screenBatch: 2, heapBudgetBytes: Infinity };
 const deps = (db: Db, runner?: ReturnType<typeof processRunner>) => ({ db, store, profile: formationProfiler(bulkStore(store.dir)!), cost: developmentCost, basinOf, deepEnabled: false, config, runner, now: () => new Date("2026-12-04T12:00:00Z") });
-const stored = (db: Db) => JSON.parse(JSON.stringify({ rows: db.rows, stage0: db.campaign.stage0_json, stage1: { ...(db.campaign.stage1_json as object), runtimeMs: 0 } }));
+/** What the step stored, without run times. */
+const stored = (db: Db) => JSON.parse(JSON.stringify({ rows: db.rows, stage0: db.campaign.stage0_json, stage1: db.campaign.stage1_json }, (k, v) => (k === "runtimeMs" ? undefined : v)));
 
 describe("screening in a child process", () => {
   it("stores exactly what screening in the worker process stores, while the worker's timers keep firing", async () => {
