@@ -30,6 +30,8 @@ import { loadRegional, valueAt, KM_PER_DEG_LAT, kmPerDegLng, type IndexedLayer }
 import { matchFiledName } from "../lib/geology/regional/sources";
 import { epqsElevation } from "../lib/geology/regional/query";
 import type { BulkCompletion } from "../lib/geology/discovery/trrc-bulk-completions";
+// Registered run: the filed-name rule as it was when this protocol was registered (no Bone Spring member rule).
+const REGISTERED = { ignoreMember: true };
 
 const [ndjson, shpDir, outDir] = process.argv.slice(2).filter((a, k, all) => !a.startsWith("--") && all[k - 1] !== "--dem");
 const DEM_N = (() => { const i = process.argv.indexOf("--dem"); return i > 0 ? Number(process.argv[i + 1]) : 0; })();
@@ -130,7 +132,7 @@ function declustered(rows: { lat: number; lng: number; e: number }[]) {
     for (const f of ref.formations) {
       nameCounts.set(f.name.toUpperCase().replace(/\s+-\s+.*$/, "").trim(), (nameCounts.get(f.name.toUpperCase().replace(/\s+-\s+.*$/, "").trim()) ?? 0) + 1);
       const why = ref.elevationFt === null ? "no filed elevation" : !f.tvdFt || f.tvdFt <= 0 ? "TVD missing or ≤ 0" : f.encountered === false ? "marked not encountered" : null;
-      const matches = structure.map(ix => ({ ix, m: matchFiledName(f.name, ix.meta) })).filter((x): x is { ix: IndexedLayer; m: "exact" | "interpretive" } => !!x.m);
+      const matches = structure.map(ix => ({ ix, m: matchFiledName(f.name, ix.meta, REGISTERED) })).filter((x): x is { ix: IndexedLayer; m: "exact" | "interpretive" } => !!x.m);
       if (!matches.length) continue;
       if (why) { excluded[why] = (excluded[why] ?? 0) + 1; continue; }
       const flags: string[] = [];

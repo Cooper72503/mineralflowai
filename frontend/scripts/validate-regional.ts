@@ -35,6 +35,8 @@ import { GIS, mapLimit, request, countyName } from "../lib/geology/discovery/trr
 import type { W2Record } from "../lib/geology/discovery/w2";
 import { decodeLine, insideRings, loadRegional, valueAt, KM_PER_DEG_LAT, kmPerDegLng, type IndexedLayer, type LngLat } from "../lib/geology/regional/layers";
 import { epqsElevation, matchFiledName, type SurfaceElevation } from "../lib/geology/regional/query";
+// Registered run: the filed-name rule as it was when this protocol was registered (no Bone Spring member rule).
+const REGISTERED = { ignoreMember: true };
 
 const STAGE = (() => { const i = process.argv.indexOf("--stage"); return i > 0 ? Number(process.argv[i + 1]) : 1; })();
 const SEED = STAGE === 1 ? 20261130 : 20261130 + STAGE, CELL_DEG = 0.15, PER_CELL = 4, RECENT_FRACTION = STAGE === 1 ? 0.12 : 0.06, CONCURRENCY = Number(process.env.VALIDATE_CONCURRENCY ?? 2);
@@ -174,7 +176,7 @@ async function score() {
     const kx = kmPerDegLng(c.lat), isControl = control.some(r => Math.hypot(((r[0] as number) - c.lng) * kx, ((r[1] as number) - c.lat) * KM_PER_DEG_LAT) < 0.05);
     let matchedAny = false;
     for (const t of rec.formationTops) {
-      const layers = structure.map(ix => ({ ix, m: matchFiledName(t.formation, ix.meta) })).filter((x): x is { ix: IndexedLayer; m: "exact" | "interpretive" } => !!x.m);
+      const layers = structure.map(ix => ({ ix, m: matchFiledName(t.formation, ix.meta, REGISTERED) })).filter((x): x is { ix: IndexedLayer; m: "exact" | "interpretive" } => !!x.m);
       if (!layers.length) { const k = t.formation.toUpperCase(); unmatchedNames.set(k, (unmatchedNames.get(k) ?? 0) + 1); continue; }
       const reason = !rec.elevation ? "filing has no elevation" : t.tvdFt === null || t.tvdFt <= 0 ? "TVD missing or ≤ 0" : t.encountered === false ? "marked not encountered"
         : rec.totalDepthTvdFt !== null && t.tvdFt > rec.totalDepthTvdFt + 100 ? `TVD ${t.tvdFt} exceeds total depth TVD ${rec.totalDepthTvdFt}` : null;

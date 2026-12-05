@@ -26,7 +26,7 @@ import type { FieldProductionSummary } from "../../brain/contracts";
 import { bulkStore, milesBetween } from "../../geology/bulk/store";
 import type { BulkCompletion } from "../../geology/discovery/trrc-bulk-completions";
 import type { BulkWellbore } from "../../geology/bulk/full-wellbore";
-import { compareStratigraphic, isWithin, normaliseFormation } from "../../geology/formations";
+import { compareStratigraphic, isWithin, normaliseFormation, unitWithLithology } from "../../geology/formations";
 import { decodeLine, loadRegional } from "../../geology/regional/layers";
 import { parseFieldName, sanAndresRozContext, describeRoz, rozCitation } from "../../geology/san-andres-roz";
 import { COUNTY_DISTRICTS } from "../../trrc/county-districts";
@@ -218,7 +218,8 @@ function intervalOf(w: WellData, f: string): { topFt: number; bottomFt: number |
 /**
  * The formation a TRRC field name denotes, or null: its reservoir part when that names a unit ("PHANTOM (WOLFCAMP)"
  * → Wolfcamp; "AMACKER-TIPPETT (WOLFCAMP 9800)" → Wolfcamp), else its core name when that does ("SPRABERRY (TREND
- * AREA)" → Spraberry). Interpretive matches are not used.
+ * AREA)" → Spraberry). A rock word after the unit's name, spelled out or abbreviated, names the unit ("KEELER-WIMBERLY
+ * (CANYON SD.)" → Canyon). Other interpretive matches (parts, zones, benches) are not used.
  */
 export function fieldFormation(fieldName: string | null | undefined): string | null {
   if (!fieldName) return null;
@@ -228,6 +229,8 @@ export function fieldFormation(fieldName: string | null | undefined): string | n
   for (const part of [p.reservoir, undepthed, p.core]) {
     const n = part ? normaliseFormation(part) : null;
     if (n?.canonical && n.match !== "interpretive") return n.canonical;
+    const withRock = part ? unitWithLithology(part) : null;
+    if (withRock) return withRock;
   }
   return null;
 }

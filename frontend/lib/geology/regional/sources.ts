@@ -14,6 +14,7 @@
  * top of the Wolfcamp A bench). Answers and validation keep the two apart.
  */
 import { normaliseFormation as canonicalFormation } from "../formations";
+import { classifyBoneSpringName, type BoneSpringNameClass } from "./bone-spring-names";
 
 export type Quantity = "top_subsea_ft" | "thickness_ft";
 
@@ -96,6 +97,8 @@ const delaware = (): LayerSource[] => {
     ];
   };
   const bsZip = "BoneSping_Formations_Elevation_Isopach_EIA.zip";
+  // The name lists below are the registered 2 December lists (they still hold sand-named tops). At match time the
+  // member rule (MEMBER_RULES, below) decides first: only a carbonate-named top is exact for these three cycles.
   const bs = (unit: string, file: string, exact: string[]): LayerSource[] => [
     { id: `eia-delaware-${file.toLowerCase()}-structure`, basin: "Delaware Basin", formation: unit, quantity: "top_subsea_ft", publisher: EIA, title: `${unit} (Delaware Basin) Elevation`,
       url: `${MAPS}${bsZip}`, zip: bsZip, shapefile: `ShalePlay_${file}_Elevation_EIA_Mar2019`, valueField: "ElevTop_ft", publishedOn: "2019-03-25", dataAsOf: null, definition: ELEV_DEF, method: ENVERUS_STRUCTURE, extent: null, names: { exact, interpretive: [] } },
@@ -147,8 +150,42 @@ export const FRAMEWORK_SOURCES = {
 /** Normalised formation name for matching filed names to catalog names. */
 export const normaliseFormation = (s: string) => s.toLowerCase().replace(/[._,]/g, " ").replace(/\bfm\b|\bformation\b/g, "").replace(/\s+/g, " ").trim();
 
-/** The catalog formation a filed name denotes, if any: exact (the mapped surface) or interpretive (common usage). */
-export function matchFiledName(name: string, f: { names: { exact: string[]; interpretive: string[] } }): "exact" | "interpretive" | null {
+/**
+ * Layers whose mapped top is one member of a depositional cycle. EIA's First, Second and Third Bone Spring surfaces
+ * agree with the tops operators file as the cycle's carbonate (lime) member (median map − filed +36, −13, +67 ft);
+ * tops filed as the cycle's sand lie 387–647 ft deeper; tops filed under the bare cycle name agree with the carbonate
+ * in Loving County and lie between the two, or near the sand, elsewhere. EIA's report places "the sandstone members in
+ * the base of each interval". So only a carbonate-named top is the mapped surface ("exact"); a top that names the
+ * cycle's sand, shale, an unqualified or qualified cycle name, or several members is "interpretive", and the
+ * reading's measured error (measured-error.ts) gives the bias of its class. The published surface is never adjusted.
+ */
+export interface MemberRule { cycle: 1 | 2 | 3; mapped: "carbonate"; basis: string }
+const BONE_SPRING_BASIS = "docs/validation/bone-spring-discrepancy-results-2026-12-03.md (median map − filed by class of filed name, set \"all\", interpolated). The carbonate-top reading is confirmed by the registered definition test for the Third Bone Spring only; for the First and Second it rests on the carbonate class's agreement with the map";
+const MEMBER_RULES: Record<string, MemberRule> = {
+  "Delaware Basin|First Bone Spring": { cycle: 1, mapped: "carbonate", basis: `Carbonate-named tops +36 ft (n 72), sand-named +573 ft (n 672), unqualified +545 ft (n 1,484): ${BONE_SPRING_BASIS}` },
+  "Delaware Basin|Second Bone Spring": { cycle: 2, mapped: "carbonate", basis: `Carbonate-named tops −13 ft (n 137), sand-named +387 ft (n 737), unqualified +167 ft (n 2,666): ${BONE_SPRING_BASIS}` },
+  "Delaware Basin|Third Bone Spring": { cycle: 3, mapped: "carbonate", basis: `Carbonate-named tops +67 ft (n 252), sand-named +647 ft (n 729), unqualified +449 ft (n 3,098): ${BONE_SPRING_BASIS}` },
+};
+type LayerRef = { names: { exact: string[]; interpretive: string[] }; basin?: string; formation?: string };
+export const memberRuleOf = (f: { basin?: string; formation?: string }): MemberRule | null => (f.basin && f.formation ? MEMBER_RULES[`${f.basin}|${f.formation}`] ?? null : null);
+
+export interface FiledMember { cycle: 1 | 2 | 3; filedNameClass: BoneSpringNameClass; mapped: boolean; rule: MemberRule }
+/** For a layer whose mapped top is one member of a cycle: which member a filed top of that cycle names, and whether it is the mapped one. */
+export function filedMember(name: string, f: { basin?: string; formation?: string }): FiledMember | null {
+  const rule = memberRuleOf(f);
+  if (!rule) return null;
+  const k = classifyBoneSpringName(name);
+  if (k.cycle !== rule.cycle || !k.cls || k.base) return null;
+  return { cycle: k.cycle, filedNameClass: k.cls, mapped: k.cls === rule.mapped, rule };
+}
+
+/**
+ * The catalog formation a filed name denotes, if any: exact (the mapped surface) or interpretive (common usage, or
+ * another member of the mapped cycle). `ignoreMember` reproduces the name rule of the registered 1–3 December
+ * validation runs, before the member rule above existed.
+ */
+export function matchFiledName(name: string, f: LayerRef, opts: { ignoreMember?: boolean } = {}): "exact" | "interpretive" | null {
+  if (!opts.ignoreMember) { const m = filedMember(name, f); if (m) return m.mapped ? "exact" : "interpretive"; }
   // Operators append remarks to names on the W-2 ("WOLFCAMP - HIGH PRESSURE, H2S"); match on the name itself.
   const n = normaliseFormation(name.replace(/\s+-\s+.*$/, "").replace(/,.*$/, "")).replace(/^top (of )?/, "");
   if (f.names.exact.some(x => normaliseFormation(x) === n)) return "exact";

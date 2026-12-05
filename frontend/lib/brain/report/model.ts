@@ -7,7 +7,8 @@
  */
 import { COMPONENT_LABEL } from "../ledger";
 import { completionDiagram, crossSection, digitizedPanel, formationColors, formationKey, locationMap, logPanel, offsetTestsChart, productionChart, regionalMap, regionalProfile, seriesChart, stratColumn, structureMap, type LogEvalInput, type Panel, type RegionalMapInput, type RegionalProfileInput, type StructureInput, type WellColumn, type WellPoint } from "./figures";
-import { matchFiledName } from "../../geology/regional/sources";
+import { filedMember, matchFiledName, type FiledMember } from "../../geology/regional/sources";
+import type { FiledNameBias } from "../../geology/regional/measured-error";
 import { parseLas } from "../../geology/ingest/las";
 import type { DigitizedCurveEvidence, FieldProductionSummary } from "../contracts";
 import { dataRequests, digitizedRows, engineeringItems, fmtNum, hydrocarbonRows, isDigitized, isFieldProduction, petroIntervals, summarizeAssessment, type Assessment, type AssessmentComponent, type DigitizedRow, type EngineeringItem, type HcRow, type PetroInterval, type RequestRow } from "./science";
@@ -80,7 +81,10 @@ export const SECTION_GROUPS: Record<"calcs" | "production" | "recovery" | "econo
 };
 export const sectionNumber = (m: Pick<ReportModel, "sections">, key: SectionKey) => m.sections.find(s => s.key === key)?.n ?? "";
 
-export interface RegionalRow { formation: string; basin: string; mappedTopSubseaFt: number | null; status: string; depthBelowGroundFt: number | null; thicknessFt: number | null; dip: string | null; filedTvdFt: number | null; filedSubseaFt: number | null; differenceFt: number | null; match: "exact" | "interpretive" | null; validated: string; published: string; ref: string }
+export interface RegionalRow { formation: string; basin: string; mappedTopSubseaFt: number | null; status: string; depthBelowGroundFt: number | null; thicknessFt: number | null; dip: string | null; filedTvdFt: number | null; filedSubseaFt: number | null; differenceFt: number | null; match: "exact" | "interpretive" | null;
+  /** Maps whose top is one member of a cycle (the Bone Spring maps): which member the compared filed top names, and how tops so named measured against the map. */
+  filedMember: { filedName: string; filedNameClass: string; mapped: boolean; label: string; note: string } | null;
+  validated: string; published: string; ref: string }
 const fmtApi = (a: string) => a.replace(/^42(\d{3})(\d{5})$/, "42-$1-$2");
 /** "SAN ANDRES - HIGH FLOWS, H2S," → "SAN ANDRES": operators append remarks to top names. */
 export const cleanFormation = (n: string) => n.replace(/\s+-\s+.*$/, "").replace(/,.*$/, "").replace(/\s+/g, " ").trim();
@@ -236,19 +240,26 @@ export function buildReport(inv: InvestigationInput): ReportModel {
   formations.sort((a, b) => (a.subjectDepthFt ?? a.offsetDepthFt?.[0] ?? 1e9) - (b.subjectDepthFt ?? b.offsetDepthFt?.[0] ?? 1e9));
 
   // Published regional surfaces at the subject (regional_geology), with the subject's own filed tops beside them.
-  type RegionalData = RegionalMapInput & { depthBelowGroundFt: number | null; thickness: { thicknessFt: number | null; status: string } | null; dip: { ftPerMile: number; downdipAzimuthDeg: number } | null; names: { exact: string[]; interpretive: string[] }; top: RegionalMapInput["top"] & { source: { publishedOn: string } } };
+  type RegionalData = RegionalMapInput & { depthBelowGroundFt: number | null; thickness: { thicknessFt: number | null; status: string } | null; dip: { ftPerMile: number; downdipAzimuthDeg: number } | null; names: { exact: string[]; interpretive: string[] }; top: RegionalMapInput["top"] & { source: { publishedOn: string } };
+    measuredError?: { byFiledName?: FiledNameBias[] | null } | string | null };
   const regionalEv = byTool("regional_geology").filter(e => e.kind === "published" && (e.data as { formation?: string }).formation);
   const atSubject = (e: Ev) => { const a = (e.data as { at?: { lat: number; lng: number } }).at; return !subjectLoc || !a || miles(a, subjectLoc) < 0.05; };
   const regionalLatest = new Map<string, Ev>(); for (const e of regionalEv.filter(atSubject)) { const d = e.data as RegionalData; regionalLatest.set(`${d.basin}|${d.formation}`, e); }
   const settingEv = [...byTool("regional_geology")].reverse().find(e => e.kind === "published" && (e.data as { subBasin?: unknown }).subBasin !== undefined && atSubject(e));
   const regionalRows: RegionalRow[] = [...regionalLatest.values()].map(e => {
     const d = e.data as RegionalData;
-    const filed = ownFiled ? ownFiled.tops.map(t => ({ t, m: matchFiledName(t.name, d) })).find(x => x.m) : undefined;
+    // A filed top that names the mapped surface itself is compared before one that names it by usage or names another member of the cycle.
+    const matched = ownFiled ? ownFiled.tops.map(t => ({ t, m: matchFiledName(t.name, d) })).filter(x => x.m) : [];
+    const filed = matched.find(x => x.m === "exact") ?? matched[0];
     const filedSub = filed && ownFiled!.elevationFt !== null ? ownFiled!.elevationFt - filed.t.tvdFt : null;
+    const differenceFt = filedSub !== null && d.top?.subseaFt != null ? Math.round(d.top.subseaFt - filedSub) : null;
+    const member = filed ? filedMember(filed.t.name, d) : null;
+    const bias = d.measuredError && typeof d.measuredError === "object" ? d.measuredError.byFiledName ?? null : null;
     const v = d.top?.validation;
     return { formation: d.formation, basin: d.basin, mappedTopSubseaFt: d.top?.subseaFt ?? null, status: d.top?.status ?? "—", depthBelowGroundFt: d.depthBelowGroundFt, thicknessFt: d.thickness?.thicknessFt ?? null,
-      dip: d.dip ? `${d.dip.ftPerMile} ft/mi toward ${d.dip.downdipAzimuthDeg}°` : null, filedTvdFt: filed?.t.tvdFt ?? null, filedSubseaFt: filedSub, differenceFt: filedSub !== null && d.top?.subseaFt != null ? Math.round(d.top.subseaFt - filedSub) : null,
-      match: filed?.m ?? null, validated: v ? `${v.rmseFt} ft RMS, bias ${v.biasFt} ft (${v.wells} wells)` : "not validated", published: d.top?.source.publishedOn ?? "—", ref: e.id };
+      dip: d.dip ? `${d.dip.ftPerMile} ft/mi toward ${d.dip.downdipAzimuthDeg}°` : null, filedTvdFt: filed?.t.tvdFt ?? null, filedSubseaFt: filedSub, differenceFt,
+      match: filed?.m ?? null, filedMember: member && filed ? memberDisclosure(member, filed.t.name, bias, differenceFt) : null,
+      validated: v ? `${v.rmseFt} ft RMS, bias ${v.biasFt} ft (${v.wells} wells)` : "not validated", published: d.top?.source.publishedOn ?? "—", ref: e.id };
   }).sort((a, b) => (b.mappedTopSubseaFt ?? -1e9) - (a.mappedTopSubseaFt ?? -1e9));
   const sd = settingEv?.data as { subBasin: string | null; nearestMappedFaultKm: number | null; mappedFaultsWithin5Km: number; mapConsistency?: string[]; controlWellsNearby?: unknown[] } | undefined;
   const regional = regionalRows.length ? { rows: regionalRows, refs: [...new Set([...regionalRows.map(r => r.ref), settingEv?.id ?? ""])].filter(Boolean), checks: sd?.mapConsistency ?? [],
@@ -407,4 +418,24 @@ export function buildReport(inv: InvestigationInput): ReportModel {
     development: { furtherResearch: f?.furtherResearch ?? [] }, dataRequests: dataRequests(entries), stoppedCalculations, sections,
     provenance: `Prepared by the MineralFlow Brain (${inv.model ?? "model not recorded"}) in ${inv.turns} reasoning turns from ${ev.length} evidence items. Every statement is a claim that passed MineralFlow's evidence gates or a direct reading of retrieved evidence; every figure is drawn from that evidence. This is a geological screening report, not a reserves report, an appraisal or a title opinion. Professional review is required before any decision.`,
   };
+}
+
+const MEMBER_LABEL: Record<string, string> = { carbonate: "filed as the carbonate (lime) member", sand: "filed as the sand member", unqualified: "filed under the bare cycle name", shale: "filed as the shale", mixed: "filed naming several members", other: "filed as a qualified part of the cycle" };
+const MEMBER_NAMES: Record<string, string> = { carbonate: "the cycle's carbonate (lime) member", sand: "the cycle's sand member", unqualified: "the cycle by its bare name, which does not say which member", shale: "the cycle's shale", mixed: "several members of the cycle at once", other: "a qualified part of the cycle" };
+const signed = (x: number) => `${x >= 0 ? "+" : ""}${x}`;
+/**
+ * What a comparison of a Bone Spring map with the subject's filed top means, given which member the top names: the
+ * map's top agrees with the cycle's carbonate member, and each class of filed name was measured against the map
+ * (measured-error.ts, carried in the reading). Disclosed beside the difference; neither the map nor the difference is adjusted.
+ */
+export function memberDisclosure(m: FiledMember, filedName: string, bias: FiledNameBias[] | null, differenceFt: number | null): NonNullable<RegionalRow["filedMember"]> {
+  const label = MEMBER_LABEL[m.filedNameClass] ?? "filed member not recognised";
+  const b = bias?.find(x => x.filedNameClass === m.filedNameClass);
+  const measured = b ? `tops filed this way measured a median ${signed(b.medianBiasFt)} ft against this map (map − filed; n ${b.n}, ${b.area}; P90 absolute ${b.p90AbsFt} ft)`
+    : `the reading carries no measured figure for tops filed this way (${m.rule.basis})`;
+  const here = differenceFt !== null ? ` Here the difference is ${signed(differenceFt)} ft.` : "";
+  const note = m.mapped
+    ? `"${filedName}" names the cycle's carbonate (lime) member, the member this map's top agrees with: ${measured}.${here}`
+    : `"${filedName}" names ${MEMBER_NAMES[m.filedNameClass] ?? "a member of the cycle"}, not the surface this map draws: the map's top agrees with the cycle's carbonate (lime) member, and ${measured}.${here} A difference of about that size comes from which member was filed, not from an error in the map. The map value is reported unchanged.`;
+  return { filedName, filedNameClass: m.filedNameClass, mapped: m.mapped, label, note };
 }

@@ -104,7 +104,7 @@ const fldtpe = json<{ district: string; number: string; county: string; multiCou
 const ft = new Map(fldtpe.map(f => [f.number, f]));
 const prodBy = new Map(prod.map(p => [p.fieldNo, p]));
 // The unit a field name gives, read more loosely than fieldFormation: the nomenclature's canonical unit at any match
-// class (fieldFormation rejects interpretive matches such as "CANYON SD."), else the reservoir text without depths.
+// class (fieldFormation rejects interpretive matches such as "UPPER CANYON"), else the reservoir text without depths.
 const namedUnitOf = (name: string) => {
   const r = parseFieldName(name).reservoir?.replace(/[\d,.]+\s*(FT\.?)?/g, " ").replace(/\s+/g, " ").trim() || null;
   if (!r) return null;

@@ -18,6 +18,8 @@ import { loadRegional, valueAt, KM_PER_DEG_LAT, kmPerDegLng, type IndexedLayer }
 import { matchFiledName } from "../lib/geology/regional/sources";
 import { AGREEMENT_TOLERANCE_FT, bestLocation, datumClassOf, type DatumClass } from "../lib/intelligence/formation/picks";
 import { COUNTY_DISTRICTS } from "../lib/trrc/county-districts";
+// Registered run: the filed-name rule as it was when this protocol was registered (no Bone Spring member rule).
+const REGISTERED = { ignoreMember: true };
 
 const args = process.argv.slice(2);
 const flag = (n: string) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : null; };
@@ -80,7 +82,7 @@ for (const c of counties) {
     let loc: ReturnType<typeof bestLocation> | undefined;
     for (const layer of structure) {
       const id = layer.meta.id, pub = layer.meta.publishedOn;
-      const m = rows.map(r => ({ r, k: matchFiledName(r.name, layer.meta) })).filter((x): x is { r: Row; k: "exact" | "interpretive" } => !!x.k);
+      const m = rows.map(r => ({ r, k: matchFiledName(r.name, layer.meta, REGISTERED) })).filter((x): x is { r: Row; k: "exact" | "interpretive" } => !!x.k);
       if (!m.length) continue;
       const usable = m.filter(({ r }) => {
         if (/^\s*BASE\b/i.test(r.name) || normaliseFormation(r.name).boundary === "base") { ex(id, "base pick"); return false; }
@@ -114,8 +116,8 @@ for (const c of counties) {
       for (const r of rows) {
         if (!r.date || r.date <= pub || r.depthFt === null || r.encountered === false || /^\s*BASE\b/i.test(r.name)) continue;
         const key = `${r.dataset}|${r.ref}`, e = byFiling.get(key) ?? { any: r };
-        if (matchFiledName(r.name, p.upper.meta) === "exact" && (!e.up || r.depthFt < e.up.depthFt!)) e.up = r;
-        if (matchFiledName(r.name, p.lower.meta) === "exact" && (!e.lo || r.depthFt < e.lo.depthFt!)) e.lo = r;
+        if (matchFiledName(r.name, p.upper.meta, REGISTERED) === "exact" && (!e.up || r.depthFt < e.up.depthFt!)) e.up = r;
+        if (matchFiledName(r.name, p.lower.meta, REGISTERED) === "exact" && (!e.lo || r.depthFt < e.lo.depthFt!)) e.lo = r;
         byFiling.set(key, e);
       }
       const both = [...byFiling.values()].filter(e => e.up && e.lo).sort((a, b) => order(a.any, b.any));

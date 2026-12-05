@@ -670,3 +670,20 @@ Excluded rows and picks: marked not encountered 61; A: no filed elevation 463; a
 - cycle 3, sand: 3RD BONE SPRING SAND (608); 3RD BONE SPRING SANDSTONE (364); THIRD BONE SPRING SAND (212); THIRD BONE SPRING_SAND (182); 3RD BONE SAND (34); BONE SPRING BS3S (27); THIRD BONE SPRING SANDSTONE (25); BONE SPRING 3 SAND (22); 3RD BONE SPRINGS SANDSTONE (20); 3RD BONE SPRING SD (15)
 - cycle 3, shale: THIRD BONE SPRING_SHALE (99); THIRD BONE SPRING SHALE (64); 3RD BONE SPRING SHALE (50); BONE SPRING 3 SHALE (17); 3RD BONE SHALE (13); THIRD BONE SPRING UPPER(SHALE) (5); 3RD BONE SPRING - SHALE (5); 3RD BONE SPRING_SH (5); BONE SPRING 3 LOWER SHALE (5); 3RD BSPG_SH (4)
 - cycle 3, unqualified: 3RD BONE SPRING (3580); BONE SPRING 3 (1865); THIRD BONE SPRING (845); 3RD BONE SPRINGS (607); BONE SPRING 3RD (223); 3RD BONE  SPRING (156); THIRD BONE SPRINGS (58); BONE SPRINGS 3 (57); BONE SPRING BS3 (47); 3RD BS (43)
+
+## Addendum, 4 December 2026 (after the run; nothing re-scored)
+
+At the coordinator's request, the name rule criticised above was changed after this run (commit 1e21a44):
+
+- `frontend/lib/geology/regional/sources.ts`: for the First, Second and Third Bone Spring maps, only a top named as the
+  cycle's carbonate (lime) member is an exact match. Tops named as the sand, the shale, a qualified part, several
+  members or the bare cycle name are interpretive. The Avalon and every other layer are unchanged.
+- `matchFiledName(name, layer, { ignoreMember: true })` keeps the rule this run used. This script and the 1–2 December
+  validation scripts call it that way, so re-running them reproduces the numbers above.
+- The name classifier moved unchanged from this script to `frontend/lib/geology/regional/bone-spring-names.ts`, so
+  the classes used at run time are the classes measured here.
+- The investigation report compares a carbonate-named top first. Beside the unadjusted difference, it states the
+  class of the filed name and that class's measured median from this document. The maps are not adjusted.
+
+The numbers in this document are unchanged.
+
