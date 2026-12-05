@@ -155,31 +155,46 @@ async function resolveWells(store: BulkStore, subject: Subject, max: number, gap
       const idx = await store.fieldIndex(number);
       const counties = subject.county ? [subject.county] : Object.keys(idx?.counties ?? {});
       if (!counties.length) gaps.push(`Field ${number} has no 2020+ completion packets in the bulk store, so its wells could not be listed from it.`);
-      apis = await fieldWells(store, number, counties);
+      apis = await fieldWells(store, number, counties, gaps);
     }
   }
   apis = [...new Set(apis)].sort();
-  if (apis.length > max) { gaps.push(`The subject has ${apis.length} wells; the first ${max} by API number are profiled (raise maxWells for more).`); apis = apis.slice(0, max); }
+  if (apis.length > max) {
+    // Wells with measured rock (core analyses, then catalogued core) are kept first; the rest by API number.
+    const rank = (a: string) => (coreAnalysesOf(a) ? 0 : coresOf(a).length ? 1 : 2);
+    const ordered = [...apis].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
+    const keptCored = ordered.slice(0, max).filter(a => rank(a) < 2).length;
+    gaps.push(`The subject has ${apis.length} wells; ${max} are profiled: ${keptCored ? `the ${keptCored} with core data first, then ` : ""}the lowest API numbers (raise maxWells for more).`);
+    apis = ordered.slice(0, max).sort();
+  }
   return { apis, centre: subject.kind === "location" ? { lat: subject.lat, lng: subject.lng } : null };
 }
 
 /** Wells with a completion packet or Full Wellbore completion in the field, from the store's county files. */
-async function fieldWells(store: BulkStore, number: string, counties: string[]): Promise<string[]> {
+async function fieldWells(store: BulkStore, number: string, counties: string[], gaps: string[] = []): Promise<string[]> {
   const { readFileSync, existsSync } = await import("node:fs");
   const { gunzipSync } = await import("node:zlib");
   const path = await import("node:path");
   const out = new Set<string>();
+  // Oil leases the field's own filings name. TRRC assigns an oil lease within one field, so every well on such a lease
+  // belongs to the field, including wells completed before the bulk filings carry field numbers (the Full Wellbore
+  // completion segments do not).
+  const oilLeases = new Map<string, { district: string; lease: string }>();
   for (const c of counties) {
     for (const kind of ["completions", "wellbore"]) {
       const p = path.join(store.dir, kind, `${c}.ndjson.gz`);
       if (!existsSync(p)) continue;
       for (const line of gunzipSync(readFileSync(p)).toString("utf8").split("\n")) {
         if (!line || !line.includes(number)) continue;
-        const r = JSON.parse(line) as { api10: string; fieldNo?: string | null; completions?: { fieldNo: string | null }[] };
+        const r = JSON.parse(line) as { api10: string; fieldNo?: string | null; form?: string | null; district?: string | null; leaseNo?: string | null; completions?: { fieldNo: string | null }[] };
         if (r.fieldNo === number || r.completions?.some(x => x.fieldNo === number)) out.add(r.api10);
+        if (r.fieldNo === number && r.form === "W-2" && r.district && r.leaseNo) oilLeases.set(`${r.district}-${r.leaseNo}`, { district: r.district, lease: r.leaseNo });
       }
     }
   }
+  const before = out.size;
+  for (const l of oilLeases.values()) for (const api of await store.leaseWells(l.district, l.lease)) out.add(api);
+  if (out.size > before) gaps.push(`${out.size - before} wells were added because they are on the field's oil leases (${[...oilLeases.keys()].slice(0, 5).join(", ")}${oilLeases.size > 5 ? ", …" : ""}); TRRC assigns an oil lease within one field.`);
   return [...out];
 }
 
@@ -363,12 +378,20 @@ function formationAt(ctx: Context, subject: Subject, f: string, centre: { lat: n
   }
   // Reservoir quality: core analyses of the subject, else published, else null.
   let reservoirQuality: FormationAtSubject["reservoirQuality"] = unknown(`No core analysis, log evaluation or published study of the ${f} at the subject is held. A log evaluation (evaluate_log_interval on an attached LAS) or a core analysis would measure it.`);
-  for (const r of rows) {
-    const ca = coreAnalysesOf(r.w.api10);
-    if (ca && (ca.formation === f || isWithin(ca.formation, f))) {
-      reservoirQuality = known({ porosity: ca.porosityMeanPct / 100, permeabilityMd: ca.horizontalPermMedianMd, summary: `Core plugs of ${r.w.api10}: ${ca.samples.length} samples ${ca.topFt}–${ca.baseFt} ft, mean porosity ${ca.porosityMeanPct}%, median horizontal permeability ${ca.horizontalPermMedianMd ?? "n/a"} mD.` }, ca.provenance);
-      break;
-    }
+  // Every subject well with core analyses of the unit counts: one well is reported as before; several are pooled
+  // (mean porosity and median permeability over all plugs) with each well's own figures in the summary.
+  const cored = rows.map(r => ({ api10: r.w.api10, ca: coreAnalysesOf(r.w.api10) })).filter((x): x is { api10: string; ca: NonNullable<ReturnType<typeof coreAnalysesOf>> } => !!x.ca && (x.ca.formation === f || isWithin(x.ca.formation, f)));
+  const perWellCore = (x: (typeof cored)[number]) => `${x.api10}: ${x.ca.samples.length} samples ${x.ca.topFt}–${x.ca.baseFt} ft, mean porosity ${x.ca.porosityMeanPct}%, median horizontal permeability ${x.ca.horizontalPermMedianMd ?? "n/a"} mD`;
+  if (cored.length === 1) {
+    const { api10, ca } = cored[0];
+    reservoirQuality = known({ porosity: ca.porosityMeanPct / 100, permeabilityMd: ca.horizontalPermMedianMd, summary: `Core plugs of ${perWellCore({ api10, ca })}.` }, ca.provenance);
+  } else if (cored.length > 1) {
+    const plugs = cored.flatMap(x => x.ca.samples);
+    const phi = Math.round((plugs.reduce((a, b) => a + b.porosityPct, 0) / plugs.length) * 10) / 10;
+    const k = plugs.map(x => x.horizontalPermMd).filter((v): v is number => v !== null).sort((a, b) => a - b);
+    const kMed = k.length ? k[Math.floor((k.length - 1) / 2)] : null;
+    reservoirQuality = known({ porosity: phi / 100, permeabilityMd: kMed, summary: `Core plugs of ${cored.length} subject wells, ${plugs.length} samples pooled: mean porosity ${phi}%, median horizontal permeability ${kMed ?? "n/a"} mD. Per well — ${cored.map(perWellCore).join("; ")}.` },
+      { ...cored[0].ca.provenance, note: `Core analyses of ${cored.length} wells (${cored.map(x => x.api10).join(", ")}), pooled without depth or facies weighting; the per-well figures show the spread.` });
   }
   const cores = rows.flatMap(r => coresOf(r.w.api10).filter(c => c.canonical === f || (c.canonical && isWithin(c.canonical, f))));
   // Structure (single well).
