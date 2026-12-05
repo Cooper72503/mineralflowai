@@ -15,7 +15,7 @@ produce them are under [Reproduce](#reproduce). Estimates for the droplet are la
   the worker fired at most TBD_ONECPU_PROC_MAX ms late during a Fisher screen, against TBD_ONECPU_INLINE_MAX ms with
   screening in the worker process and TBD_ONECPU_BEFORE_MAX ms with the engine before this work. This is the fix for
   the Brain investigation that froze behind campaign b475dbf8.
-- **Resumable.** A screen saves stage 0 and every batch of 20 subjects (migration `051`, written, not applied); a
+- **Resumable.** A screen saves stage 0 and every batch of 20 subjects (migration `060`, written, not applied); a
   worker restart resumes after the last saved batch and stores the same candidates.
 - **Droplet.** Recommendation: Vultr High Performance 4 vCPU / 8 GB / 180 GB NVMe at $48/month (now: Regular
   Performance 1 vCPU / 2 GB at $10/month, identified from the machine's specs). The minimum that runs a dense-Permian
@@ -86,7 +86,7 @@ Every change keeps the computation the same; the caches are pure functions of th
 | `lib/intelligence/formation/surface.ts` | `localSurface`: a triple's residuals stop once it cannot beat the best median, and only a better triple is sorted (same plane chosen; 101 → 27 µs per 16-well fit; checked bit for bit against the old search in `surface-exact.test.ts`); `surfaceEstimate` accepts an `estimate` function | `localSurface`, `surfaceEstimate` |
 | `lib/intelligence/discovery/stage0.ts`, `geo.ts` | `Grid` keyed by numbers; related producer grids per formation key computed once; infill nearest-neighbour and gap distances from a `PlaneIndex` (exactly the scan's minimum) instead of all pairs; yields | `runStage0` (evidenceNear, infill), `Grid`, `PlaneIndex` |
 | `lib/intelligence/discovery/stage1.ts` | split into `stage1Subjects` / `screenSubjects` / `finishStage1` (`runStage1` composes them); subjects profiled in Z order of 0.25° cells (work order only) | `runStage1`, `spatialOrder` |
-| `lib/intelligence/discovery/campaign.ts`, `job.ts` | batched, resumable screen (`CampaignDb.screen`, migration 051); screening through a `ScreenRunner` (child process in the worker) | `stepCampaign`, `supabaseCampaignDb`, `runCampaignStep` |
+| `lib/intelligence/discovery/campaign.ts`, `job.ts` | batched, resumable screen (`CampaignDb.screen`, migration 060); screening through a `ScreenRunner` (child process in the worker) | `stepCampaign`, `supabaseCampaignDb`, `runCampaignStep` |
 | `worker/src/campaign-jobs.ts` | lease renewed for `DISCOVERY_LEASE_MINUTES` (default 5, was 15) so a restarted worker reclaims sooner | `leaseMinutes` |
 
 The geology agent's `surface.ts` work (uncertainty bias) is merged in; only `localSurface` and `surfaceEstimate`
@@ -213,7 +213,7 @@ A smaller limit makes a campaign slower, never less thorough. Documented in `lib
 
 ## Deployment notes
 
-- Migration `supabase/migrations/051_discovery_campaign_progress.sql` is written, not applied. Until it is, the job
+- Migration `supabase/migrations/060_discovery_campaign_progress.sql` is written, not applied. Until it is, the job
   detects the missing column and table and screens in one step as before (tested).
 - The worker build now also emits `dist/discovery-screen-child.mjs` beside `dist/discovery-engine.mjs`.
 - Saving progress resets the campaign's `attempts`, so the three-attempt limit counts interruptions without progress.

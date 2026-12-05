@@ -6,7 +6,7 @@
  * evaluation, $1.50). Stage 1's profiles come from a golden file of scripts/discovery-bench.ts (--golden), so the
  * screen is the real one without re-profiling; without it, profiles are built on the store.
  *
- * Screening progress (CampaignDb.screen, migration 051) is kept in memory as Postgres jsonb would return it: a JSON
+ * Screening progress (CampaignDb.screen, migration 060) is kept in memory as Postgres jsonb would return it: a JSON
  * round trip with object keys in jsonb's order (shorter first, then bytewise), so a resumed screen sees what the
  * database would give it. --interrupt-after N makes the screen step fail right after saving its Nth batch, as a worker
  * restart would, and the next step resumes. --rows writes the campaign's outcome in canonical JSON (stored candidates
@@ -79,7 +79,7 @@ class CountingDb implements CampaignDb {
   extra: Record<string, unknown> = {};
   progress: { stage0: unknown; batches: any[] } = { stage0: null, batches: [] };
   saves = 0; interrupts = 0;
-  /** Screening progress as job.ts stores it (migration 051); ignored by an engine without it. */
+  /** Screening progress as job.ts stores it (migration 060); ignored by an engine without it. */
   screen = {
     load: async () => { const out = jsonb(this.progress); tick("screen.load (campaign + batches)", 2, size(out)); return out; },
     saveStage0: async (s0: unknown) => { tick("screen.saveStage0 (fenced)", 1, 0, size(s0)); this.progress.stage0 = jsonb(s0); this.campaign.attempts = 0; },

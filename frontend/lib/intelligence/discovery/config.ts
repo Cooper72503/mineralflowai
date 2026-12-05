@@ -9,7 +9,7 @@
  *  DISCOVERY_PROFILE_CONCURRENCY  formation profiles in flight at once (default 1). They run on one thread, so more
  *                                 than one only overlaps file reads; each holds its own working set.
  *  DISCOVERY_SCREEN_BATCH         subjects per stage-1 batch saved to the database (default 20). A restarted worker
- *                                 resumes after the last saved batch (migration 051).
+ *                                 resumes after the last saved batch (migration 060).
  *  DISCOVERY_HEAP_BUDGET_MB       heap in use above which the shared profile caches are emptied between batches
  *                                 (default: 60% of the process's heap limit). Emptying costs rebuild time only.
  *  DISCOVERY_YIELD_MS             longest stretch a campaign holds the event loop (default 25; lib/intelligence/cooperative.ts)

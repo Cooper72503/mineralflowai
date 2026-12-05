@@ -5,7 +5,7 @@
  * Every write is fenced by the claim token of the campaign the worker holds. Deep investigations are queued only
  * through enqueue_campaign_investigation (migration 049), which applies the Brain's rules for the campaign's owner.
  * Screening progress (stage 0's candidates, stage 1's batches) is saved in discovery_campaigns.screen_json and
- * discovery_screen_batches (migration 051) so an interrupted screen resumes; saving progress sets attempts back to 0.
+ * discovery_screen_batches (migration 060) so an interrupted screen resumes; saving progress sets attempts back to 0.
  * No model is called here.
  */
 import { existsSync, readFileSync } from "node:fs";
@@ -32,7 +32,7 @@ export function supabaseCampaignDb(db: SupabaseClient, job: CampaignJob): Campai
     if (error) throw Error(`Campaign update failed: ${error.message}`);
     if (!data?.length) throw Error("Campaign claim lost");
   };
-  // Until migration 051 is applied the progress column and table are missing: the screen then runs in one step, as
+  // Until migration 060 is applied the progress column and table are missing: the screen then runs in one step, as
   // before, and an interrupted screen starts again.
   let saving = true;
   const missing = (e: { code?: string; message?: string }) => ["42703", "42P01", "PGRST204", "PGRST205"].includes(e.code ?? "") || /screen_json|discovery_screen_batches/.test(e.message ?? "");

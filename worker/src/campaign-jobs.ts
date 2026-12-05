@@ -14,7 +14,7 @@ const defaultEngine: Engine = async o => (await import(url)).runCampaignStep(o);
 /**
  * The claim's lease, renewed every minute while a step runs (DISCOVERY_LEASE_MINUTES, default 5, at least 2). When the
  * worker restarts mid-step, the campaign can be claimed again once the lease runs out, and the screen resumes from its
- * saved progress (migration 051). The claim itself sets 15 minutes (049); the first renewal shortens it.
+ * saved progress (migration 060). The claim itself sets 15 minutes (049); the first renewal shortens it.
  */
 export function leaseMinutes(): number {
   const v = Number(process.env.DISCOVERY_LEASE_MINUTES);

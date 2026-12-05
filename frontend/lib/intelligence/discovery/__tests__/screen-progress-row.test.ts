@@ -7,9 +7,9 @@ import { supabaseCampaignDb, type CampaignJob } from "../job";
 import { buildFixtureStore } from "./fixture-store";
 
 /**
- * What the job writes while it screens (stage progress, migration 051) must fit the tables as the migrations define
+ * What the job writes while it screens (stage progress, migration 060) must fit the tables as the migrations define
  * them, as the stored candidate rows must (candidate-row.test.ts): through the job's own Supabase adapter, every
- * column it writes exists, every required column of a progress batch is filled, and the checks hold. Without 051
+ * column it writes exists, every required column of a progress batch is filled, and the checks hold. Without 060
  * applied, the screen runs in one step and writes nothing to it.
  */
 const mig = (f: string) => readFileSync(path.join(__dirname, "../../../../../supabase/migrations", f), "utf8");
@@ -19,8 +19,8 @@ const columnsOf = (sql: string, table: string) => {
   return [...body.matchAll(/^\s+(\w+) (text|integer|uuid|jsonb|timestamptz|numeric|boolean)([^\n]*),?$/gm)].map(m => ({ name: m[1], type: m[2], rest: m[3] }));
 };
 const added = (sql: string, table: string) => [...sql.matchAll(new RegExp(`alter table public\\.${table} add column if not exists (\\w+) (\\w+)`, "g"))].map(m => m[1]);
-const campaignColumns = new Set([...columnsOf(mig("049_discovery_campaigns.sql"), "discovery_campaigns").map(c => c.name), ...["049_discovery_campaigns.sql", "050_discovery_campaign_access.sql", "051_discovery_campaign_progress.sql"].flatMap(f => added(mig(f), "discovery_campaigns"))]);
-const batchColumns = columnsOf(mig("051_discovery_campaign_progress.sql"), "discovery_screen_batches");
+const campaignColumns = new Set([...columnsOf(mig("049_discovery_campaigns.sql"), "discovery_campaigns").map(c => c.name), ...["049_discovery_campaigns.sql", "050_discovery_campaign_access.sql", "060_discovery_campaign_progress.sql"].flatMap(f => added(mig(f), "discovery_campaigns"))]);
+const batchColumns = columnsOf(mig("060_discovery_campaign_progress.sql"), "discovery_screen_batches");
 
 const store = buildFixtureStore();
 afterAll(() => rmSync(store.dir, { recursive: true, force: true }));
@@ -88,7 +88,7 @@ describe("screening progress as the job stores it", () => {
     expect(c.batches).toHaveLength(0);
   });
 
-  it("without migration 051 the screen runs in one step and writes no progress", async () => {
+  it("without migration 060 the screen runs in one step and writes no progress", async () => {
     const c = client(true);
     const r = await stepCampaign(job(), { db: supabaseCampaignDb(c.db, job()), store, profile: null, cost: null, deepEnabled: false, config: { profileConcurrency: 1, screenBatch: 1, heapBudgetBytes: Infinity } });
     expect(r.status).toBe("complete");

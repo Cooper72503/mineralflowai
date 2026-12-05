@@ -3,7 +3,7 @@
  *
  *  screen  stage 0 (candidates) and stage 1 (profiles, rock-first assessment, ranking); the top candidates are stored.
  *          Stage 0's candidates and each batch of stage-1 subjects are saved as they finish (CampaignDb.screen,
- *          migration 051), so a step that is interrupted (a worker restart, a lost lease) resumes after the last
+ *          migration 060), so a step that is interrupted (a worker restart, a lost lease) resumes after the last
  *          saved batch. Subjects are independent and the ranking is a total order, so a resumed screen ranks the
  *          same candidates exactly as an uninterrupted one
  *  deep    stage 2: deep investigations of the best-ranked candidates that are not rejected, one at a time, as
@@ -48,7 +48,7 @@ export type EnqueueOutcome = { outcome: "queued"; investigationId: string } | { 
 export interface SavedStage0 { candidates: Stage0Candidate[]; radiusMiles: number; total: number }
 /** One batch of stage-1 subjects: their assessed candidates (profiles are not kept, as in the stored rows). */
 export interface ScreenBatch { batch: number; subjects: string[]; candidates: ScreenedCandidate[]; built: number; failed: number; runtimeMs: number }
-/** Screening progress of the claimed campaign (migration 051). Every write is fenced by the claim. */
+/** Screening progress of the claimed campaign (migration 060). Every write is fenced by the claim. */
 export interface ScreenStore {
   load(): Promise<{ stage0: SavedStage0 | null; batches: ScreenBatch[] }>;
   saveStage0(s: SavedStage0): Promise<void>;
