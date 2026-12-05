@@ -10,11 +10,11 @@ produce them are under [Reproduce](#reproduce). Estimates for the droplet are la
   request), both before and after merging the integration branch ([Golden comparison](#golden-comparison)).
 - **Faster.** On the Mac (Apple M5), one campaign screen (stages 0–1, 200 profiles): Fisher 345 s → 6 s, Scurry
   1,422 s → 39–61 s, Midland circle 3,549 CPU-seconds → 142 s. The production Fisher campaign that took 3,210 s on
-  the droplet is estimated at about TBD_DROPLET_FISHER after the change ([Droplet](#the-droplet-before-and-after)).
+  the droplet is estimated at under a minute after the change ([Droplet](#the-droplet-before-and-after)).
 - **Isolated.** Stages 0 and 1 now run in a child process at lower CPU priority. On one Linux CPU, a 20 ms timer in
-  the worker fired at most TBD_ONECPU_PROC_MAX ms late during a Fisher screen, against TBD_ONECPU_INLINE_MAX ms with
-  screening in the worker process and TBD_ONECPU_BEFORE_MAX ms with the engine before this work. This is the fix for
-  the Brain investigation that froze behind campaign b475dbf8.
+  the worker fired at most 3 ms late during a Fisher screen (45 ms in the Midland circle), against 601 ms with
+  screening in the worker process and not at all for 664 s with the engine before this work. This is the fix for the
+  Brain investigation that froze behind campaign b475dbf8.
 - **Resumable.** A screen saves stage 0 and every batch of 20 subjects (migration `060`, written, not applied); a
   worker restart resumes after the last saved batch and stores the same candidates.
 - **Droplet.** Recommendation: Vultr High Performance 4 vCPU / 8 GB / 180 GB NVMe at $48/month (now: Regular
@@ -51,7 +51,20 @@ step through the worker's own bundle (`worker/dist/discovery-engine.mjs`, `runCa
 database, while a 20 ms timer stands in for the worker's other work and records how late it fires. Linux, one CPU
 (Docker on the Mac's Colima VM, `--cpuset-cpus=0 --memory=1600m`, Node 24.22):
 
-TBD_ONECPU_TABLE
+| Area | Engine | Wall s | Timer fired | Late p99 ms | Late max ms | Late > 100 ms | Late > 1 s | Screening RSS MB / CPU s | Stored candidates sha256 |
+|---|---|---|---|---|---|---|---|---|---|
+| Fisher | before (8295766, screening in the worker, no yields) | 664.3 | **0 times in 664 s** | – | ≥ 664,000 | – | – | 449 / 652.6 (worker) | a814e69f… |
+| Fisher | after, `inline` | 8.8 | 162 | 484 | 601 | 10 | 0 | 395 / 8.7 (worker) | a814e69f… |
+| Fisher | after, `process` (default) | 9.0 | 444 | **3** | **3** | 0 | 0 | 401 / 8.8 (child) | a814e69f… |
+| Scurry | after, `inline` | 38.7 | 894 | 194 | 597 | 26 | 0 | 630 / 38.3 (worker) | 9d8816d4… |
+| Scurry | after, `process` | 44.3 | 2,199 | **3** | **6** | 0 | 0 | 611 / 43.5 (child) | 9d8816d4… |
+| Midland circle | after, `inline` | 220.7 | 2,056 | 819 | 2,233 | 504 | 14 | 951 / 216.2 (worker) | a9a6e667… |
+| Midland circle | after, `process` | 209.5 | 10,388 | **3** | **45** | 0 | 0 | 966 / 204.6 (child) | a9a6e667… |
+
+In the "before" run the timer never fired: the event loop was held for the whole step, which is what the Brain
+investigation saw. With the child process the worker's own process stayed under 63 MB RSS and used under 1 s of CPU;
+the event-loop delay histogram's p99 was 12–13 ms (its 10 ms resolution included). Screening in the child costs
+little or nothing in wall time on one CPU (Fisher +0.2 s, Scurry +5.6 s, Midland −11 s).
 
 On the Mac (Node 24.14, scripts/discovery-bench-db.ts, Fisher, same 20 ms timer): inline p99 345 ms / max 365 ms;
 child process p99 2 ms / max 2 ms. Stored candidates identical in every pair (sha256 printed by each run).
@@ -130,7 +143,7 @@ excluded).
 | Comparison | Fisher | Scurry | Midland circle |
 |---|---|---|---|
 | beed1cb vs ws/perf before the merge | IDENTICAL | IDENTICAL | IDENTICAL |
-| feat/master-integration 8295766 vs ws/perf merged | IDENTICAL | TBD | TBD |
+| feat/master-integration 8295766 vs ws/perf merged | IDENTICAL | IDENTICAL | TBD |
 
 Campaign rows (what the job stores, canonical JSON) are identical between the old engine, the batched screen, a
 screen interrupted after 3 batches and resumed, a screen interrupted after 5 batches with real profiles, the 843 MB
@@ -158,7 +171,23 @@ summary gave 517 MB and 957 MB; the figures here are from the file.)
 **The machine** (read-only): 1 vCPU, Intel Xeon Processor (Skylake, IBRS) at 2.6 GHz, 1,637 MB RAM, 52 GB root
 filesystem, Node 22.23.1, V8 heap limit 843 MB, pm2 starts the worker with `--env-file=.env` only.
 
-**Estimate after.** TBD_DROPLET_ESTIMATE
+**Estimate after.** The same engine (8295766, before this work) took 664.3 s for the Fisher step on one pinned CPU of
+the Mac's Linux VM and 3,210 s on the droplet: the droplet is about **4.8 times** slower for this workload (one
+measured pair; the droplet also ran its other jobs, and runs Node 22 against Node 24 here). Applying that factor to
+the one-CPU runs with the child process (stage 0, stage 1, ranking and storage; deep investigations excluded):
+
+| Area | One CPU (measured) | Droplet (estimate, ×4.8) | Screening child peak RSS (measured) |
+|---|---|---|---|
+| Fisher County | 9.0 s | about 45 s (was 3,210 s measured) | 401 MB |
+| Scurry County | 44.3 s | about 3.5 min | 611 MB |
+| Midland circle, 8 mi, Spraberry and Dean | 209.5 s | about 17 min | 966 MB |
+
+The new code spends its time in different functions than the old (surface fits rather than name matching and file
+parsing), so the factor is an assumption, not a measurement, for the "after" column. Memory: the droplet has 1,637 MB
+and about 1,306 MB available at idle (read-only `free -m`); a dense-area child near 1 GB beside the worker fits only
+while Chromium and OCR are quiet. If memory runs out, the kernel ends the child first (`oom_score_adj` 500) and the
+step fails; the worker and its Brain investigation continue. `MINERALFLOW_BULK_COUNTIES=2` or
+`DISCOVERY_SCREEN_HEAP_MB` lower the child's memory at the cost of time.
 
 ## Vultr recommendation
 
