@@ -9,7 +9,7 @@ produce them are under [Reproduce](#reproduce). Estimates for the droplet are la
   the unmodified engine for Fisher County, Scurry County and an 8-mile circle in the Midland Basin (Spraberry and Dean
   request), both before and after merging the integration branch ([Golden comparison](#golden-comparison)).
 - **Faster.** On the Mac (Apple M5), one campaign screen (stages 0–1, 200 profiles): Fisher 345 s → 6 s, Scurry
-  1,422 s → 40 s, Midland circle 3,549 CPU-seconds → 221 CPU-seconds (142–183 s wall). The production Fisher campaign that took 3,210 s on
+  1,422 s → 40 s, Midland circle 2,637 s → 142–183 s (3,755 → 221 CPU-seconds). The production Fisher campaign that took 3,210 s on
   the droplet is estimated at under a minute after the change ([Droplet](#the-droplet-before-and-after)).
 - **Isolated.** Stages 0 and 1 now run in a child process at lower CPU priority. On one Linux CPU, a 20 ms timer in
   the worker fired at most 3 ms late during a Fisher screen (45 ms in the Midland circle), against 601 ms with
@@ -117,15 +117,16 @@ peak RSS from `/usr/bin/time -l`. "Before" is `main` at beed1cb; "after" is `ws/
 |---|---|---|---|---|---|
 | Fisher County (1,777 candidates, 194 subjects) | 345.1 / 479.2 / 698 | **6.1 / 8.4** / 974 | 15,178 → 128 | 12.9 → 0.3 | all of stage 1 (338 s) → 0.4 s |
 | Scurry County (9,224 candidates, 195 subjects) | 1,422.3 / 1,332.7 / 1,148 | **40.1 / 42.4** / 927 | 588 → 56 | 21.7 → 1.2 | 1,408.7 s → 0.6 s |
-| Midland circle, 8 mi (2,407 candidates, 192 subjects) | not measured awake / 3,549.4 / 1,433 | **183.0 / 220.5** / 1,477 | 5,862 → 157 | 97.1 → 8.4 | 19,430 s elapsed → 4.3 s |
+| Midland circle, 8 mi (2,407 candidates, 192 subjects) | 2,637.1 / 3,755.3 / 1,901 (8295766, see note) | **183.0 / 220.5** / 1,477 | 5,862 → 157 | 93.3 → 8.4 | all of stage 1 (2,556 s) → 4.3 s |
 
 The "after" runs were made with one other benchmark process running on the machine; an earlier quieter run of the
 Midland circle took 142 s (185.5 CPU s), so its figure varies by about ±20% with load. In this harness screening runs
 in-process; in the worker it runs in the child process, where the worker's own event loop is not blocked (above).
 
 Notes. Peak RSS in this harness is not the campaign's: the harness holds all 200 profiles to compare them, at
-concurrency 4. The campaign path holds one batch (below). The Midland-circle "before" wall time was not measured awake
-(the run's elapsed time, 20,218 s, includes the Mac sleeping); its CPU time is.
+concurrency 4. The campaign path holds one batch (below). The Midland-circle "before" at beed1cb used 3,549.4 CPU s,
+but the Mac slept during it, so its wall time is not usable; the row shows the unmodified engine at 8295766 (the same
+algorithms plus the integration's uncertainty notes), run awake but beside other benchmarks.
 
 ### Campaign path under the droplet's memory limit
 
@@ -153,7 +154,7 @@ excluded).
 | Comparison | Fisher | Scurry | Midland circle |
 |---|---|---|---|
 | beed1cb vs ws/perf before the merge | IDENTICAL | IDENTICAL | IDENTICAL |
-| feat/master-integration 8295766 vs ws/perf merged | IDENTICAL | IDENTICAL | TBD |
+| feat/master-integration 8295766 vs ws/perf merged | IDENTICAL | IDENTICAL | IDENTICAL |
 
 Campaign rows (what the job stores, canonical JSON) are identical between the old engine, the batched screen, a
 screen interrupted after 3 batches and resumed, a screen interrupted after 5 batches with real profiles, the 843 MB
