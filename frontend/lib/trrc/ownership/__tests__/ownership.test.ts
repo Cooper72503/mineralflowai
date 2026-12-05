@@ -96,6 +96,13 @@ describe("loadLeaseOwnership", () => {
     expect((await loadLeaseOwnership(db({}) as never, { leaseNumber: "38991", leaseName: null })).status).toBe("no_roll");
     expect((await loadLeaseOwnership(db({ mineral_roll_imports: [IMPORT] }) as never, { leaseNumber: "38991", leaseName: null })).status).toBe("no_match");
     expect((await loadLeaseOwnership(db({}) as never, { leaseNumber: null, leaseName: null })).status).toBe("unavailable");
+    // An account without the owner-data grant reads no owner rows; it is told the rows are restricted, not that the lease is absent.
+    const restricted = await loadLeaseOwnership({ ...db({ mineral_roll_imports: [IMPORT], mineral_roll_interests: [] }), rpc: async () => ({ data: false, error: null }) } as never, { leaseNumber: "38991", leaseName: null });
+    expect(restricted.status).toBe("unavailable");
+    expect(restricted.reason).toMatch(/restricted to authorised accounts/);
+    expect(restricted.owners).toEqual([]);
+    const granted = await loadLeaseOwnership({ ...db({ mineral_roll_imports: [IMPORT] }), rpc: async () => ({ data: true, error: null }) } as never, { leaseNumber: "38991", leaseName: null });
+    expect(granted.status).toBe("no_match");
     const otherCounty = await loadLeaseOwnership(db({ mineral_roll_imports: [IMPORT] }) as never, { leaseNumber: "59990", leaseName: null, county: "MIDLAND" });
     expect(otherCounty.status).toBe("no_roll");
     expect(otherCounty.reason).toBe("No effective appraisal-district mineral roll is imported for Midland County.");

@@ -120,6 +120,13 @@ export async function loadLeaseOwnership(supabase: SupabaseClient, lease: { leas
   const allSources: RollSource[] = imports.map(i => ({ county: String(i.county), taxYear: Number(i.tax_year), fileName: String(i.source_file_name), sha256: String(i.source_sha256), interestTypeBasis: (i.interest_type_basis as string | null) ?? null }));
   const rollNames = allSources.map(s => `${s.county} ${s.taxYear}`).join(", ");
   if (!rows.length) {
+    // Owner rows are readable only by accounts granted owner data (migration 061); an empty read for an account
+    // without the grant says so rather than implying the lease is not on the roll.
+    if (typeof (supabase as { rpc?: unknown }).rpc === "function") {
+      const access = await supabase.rpc("mineral_roll_access");
+      if (!access.error && access.data === false)
+        return empty("unavailable", rrc, "Owner records from the appraisal-district mineral roll are restricted to authorised accounts while owner-data access controls are completed.");
+    }
     // Say the real reason when the lease's own county has no roll, and cite no other county's roll.
     const county = (lease.county ?? "").trim().toUpperCase();
     if (county && !allSources.some(src => src.county.toUpperCase() === county)) {
