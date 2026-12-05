@@ -1,0 +1,30 @@
+{
+ "query": "Find overlooked opportunities in the Spraberry and Dean in this area",
+ "area": {
+  "kind": "circle",
+  "lat": 31.99,
+  "lng": -102.08,
+  "radiusMiles": 8
+ },
+ "formations": [
+  "Spraberry"
+ ],
+ "opportunityTypes": [
+  "bypassed_pay",
+  "untested_formation",
+  "residual_oil_zone",
+  "secondary_tertiary_recovery",
+  "plugged_redevelopment",
+  "marginal_optimization",
+  "reservoir_extension",
+  "infill"
+ ],
+ "wellStatuses": [],
+ "hydrocarbon": "either",
+ "notUnderstood": [],
+ "limits": {
+  "candidates": 25,
+  "deepInvestigations": 3,
+  "budgetUsd": 15
+ }
+}

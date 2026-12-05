@@ -14,9 +14,14 @@
  * another run (an engine without screening progress ignores the in-memory store).
  *
  *   npx tsx scripts/discovery-bench-db.ts --store <dir> [--golden <file.json.gz>] ["<request>"] [--circle lat,lng,mi] [--polls 10]
- *     [--interrupt-after N] [--rows out.json] [--report out.json]
+ *     [--interrupt-after N] [--rows out.json] [--report out.json] [--isolate]
+ *
+ * --isolate screens in a child process at lower priority, as the worker does (screen-process.ts); without it the
+ * screen runs in this process. Either way a 20 ms timer runs throughout and its lateness is reported (timer), with the
+ * event-loop delay histogram (memory.eventLoop): how long other work in the worker would wait while a campaign screens.
  */
 import { finalMemory } from "./perf/instrument";
+import { processRunner } from "../lib/intelligence/discovery/screen-process";
 import { getHeapStatistics } from "node:v8";
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -33,6 +38,7 @@ const flag = (k: string) => { const i = args.indexOf(k); if (i < 0) return null;
 const dir = flag("--store"), golden = flag("--golden"), circle = flag("--circle"), reportOut = flag("--report"), rowsOut = flag("--rows");
 const polls = Number(flag("--polls") ?? 10);
 const interruptAfter = Number(flag("--interrupt-after") ?? 0);
+const isolateAt = args.indexOf("--isolate"), isolate = isolateAt >= 0; if (isolate) args.splice(isolateAt, 1);
 const query = args[0] ?? "Find overlooked conventional oil opportunities in Fisher County.";
 if (!dir) { console.error("--store is required"); process.exit(2); }
 const c = circle?.split(",").map(Number);
@@ -122,13 +128,18 @@ async function main() {
     profile = async s => { const p = m.get(subjectKey(s)); if (!p) throw Error(`no golden profile for ${subjectKey(s)}`); return { ...p, builtAt: "golden" }; };
   }
   const db = new CountingDb();
+  // A timer like the worker's heartbeat and poll loops: how late does it fire while the campaign runs?
+  const late: number[] = [];
+  let due = performance.now() + 20;
+  const tick20 = setInterval(() => { const t = performance.now(); late.push(t - due); due = t + 20; }, 20);
+  const runner = isolate ? processRunner() : undefined;
   const steps: { phase: string; status: string; stage: string }[] = [];
   for (let i = 0; i < 500; i++) {
     phase = db.campaign.phase === "screen" ? "screen" : db.campaign.phase === "deep" ? "deep (per poll)" : "rank";
     tick("claim + finish (worker rpc)", 2);
     let r;
     const progress = async (stage: string) => { if (phase === "screen") console.error(`${(performance.now() / 1000).toFixed(1)} s, heap ${Math.round(process.memoryUsage().heapUsed / 2 ** 20)} MB: ${stage}`); };
-    try { r = await stepCampaign(db.campaign, { db, store: storeRef, profile, cost: developmentCost, basinOf, deepEnabled: true, progress }); }
+    try { r = await stepCampaign(db.campaign, { db, store: storeRef, profile, cost: developmentCost, basinOf, deepEnabled: true, progress, runner: phase === "screen" ? runner : undefined }); }
     catch (e) {
       if (!(e instanceof Interrupted)) throw e;
       steps.push({ phase, status: "interrupted", stage: e.message });
@@ -138,9 +149,12 @@ async function main() {
     if (r.status !== "waiting") break;
     db.advance();
   }
+  clearInterval(tick20); runner?.close();
+  const sorted = late.sort((a, b) => a - b), pct = (q: number) => Math.round(sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))] ?? 0);
+  const timer = { everyMs: 20, fired: sorted.length, lateP50Ms: pct(0.5), lateP99Ms: pct(0.99), lateMaxMs: Math.round(sorted.at(-1) ?? 0), lateOver100Ms: sorted.filter(x => x > 100).length };
   const sum = (o: Record<string, Count>) => Object.values(o).reduce((s, x) => ({ calls: s.calls + x.calls, roundTrips: s.roundTrips + x.roundTrips, readKB: s.readKB + x.readBytes / 1024, writeKB: s.writeKB + x.writeBytes / 1024 }), { calls: 0, roundTrips: 0, readKB: 0, writeKB: 0 });
   const report = {
-    query, polls, steps: steps.length, deepPolls: steps.filter(s => s.phase.startsWith("deep")).length, final: steps.at(-1),
+    query, isolate, timer, polls, steps: steps.length, deepPolls: steps.filter(s => s.phase.startsWith("deep")).length, final: steps.at(-1),
     perPhase: Object.fromEntries(Object.entries(phases).map(([k, v]) => [k, { total: sum(v), methods: Object.fromEntries(Object.entries(v).map(([m, x]) => [m, { ...x, readBytes: undefined, writeBytes: undefined, readKB: Math.round(x.readBytes / 1024), writeKB: Math.round(x.writeBytes / 1024) }])) }])),
     rows: db.rows.length, interrupts: db.interrupts, progressLeft: db.progress.stage0 !== null || db.progress.batches.length > 0,
     heapLimitMB: Math.round(getHeapStatistics().heap_size_limit / 2 ** 20), memory: finalMemory(),

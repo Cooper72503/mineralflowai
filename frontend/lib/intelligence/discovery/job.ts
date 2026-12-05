@@ -14,6 +14,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { StoreManifest } from "../../geology/bulk/store";
 import type { StoreRef } from "./area";
 import { stepCampaign, type CampaignDb, type CampaignRow, type CandidateRow, type InvestigationRow, type ScreenBatch, type ScreenStore, type StepResult } from "./campaign";
+import { processRunner, processRunnerOptions, screenIsolation } from "./screen-process";
 import { discoveryWiring } from "./wiring";
 
 export interface CampaignJob extends CampaignRow { claim_token: string }
@@ -105,8 +106,14 @@ export function supabaseCampaignDb(db: SupabaseClient, job: CampaignJob): Campai
 export async function runCampaignStep(o: { db: SupabaseClient; job: CampaignJob; deepEnabled: boolean; log?: (line: string) => void }): Promise<StepResult> {
   const cdb = supabaseCampaignDb(o.db, o.job);
   const { profile, cost, basinOf } = discoveryWiring();
-  return stepCampaign(o.job, {
-    db: cdb, store: storeFromEnv(), profile, cost, basinOf, deepEnabled: o.deepEnabled,
-    progress: async stage => { o.log?.(stage); await cdb.update({ stage }); },
-  });
+  // Screening runs in a child process at lower priority unless DISCOVERY_SCREEN_ISOLATION=inline (screen-process.ts).
+  const runner = o.job.phase === "screen" && screenIsolation() === "process" ? processRunner({ ...processRunnerOptions(), log: o.log }) : undefined;
+  try {
+    return await stepCampaign(o.job, {
+      db: cdb, store: storeFromEnv(), profile, cost, basinOf, deepEnabled: o.deepEnabled, runner,
+      progress: async stage => { o.log?.(stage); await cdb.update({ stage }); },
+    });
+  } finally {
+    runner?.close();
+  }
 }

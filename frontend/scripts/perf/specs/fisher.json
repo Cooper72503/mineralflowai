@@ -1,0 +1,29 @@
+{
+ "query": "Find overlooked conventional oil opportunities in Fisher County.",
+ "area": {
+  "kind": "county",
+  "counties": [
+   "FISHER"
+  ]
+ },
+ "formations": [],
+ "opportunityTypes": [
+  "bypassed_pay",
+  "untested_formation",
+  "residual_oil_zone",
+  "secondary_tertiary_recovery",
+  "plugged_redevelopment",
+  "marginal_optimization",
+  "reservoir_extension",
+  "infill"
+ ],
+ "wellStatuses": [],
+ "hydrocarbon": "oil",
+ "notUnderstood": [],
+ "limits": {
+  "candidates": 25,
+  "deepInvestigations": 3,
+  "budgetUsd": 15
+ },
+ "conventional": true
+}

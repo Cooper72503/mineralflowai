@@ -20,10 +20,10 @@ import { ROCK_ORDER } from "../contracts";
 import { fmtApi, OBJECTIVE_MAX, titleFor, type InvestigationRequest } from "../../brain/requests";
 import type { StoreRef } from "./area";
 import { runStage0, type Stage0Result } from "./stage0";
-import { classify, compareCandidates, finishStage1, screenSubjects, spatialOrder, stage1Subjects, subjectKey, type BasinOf, type CostModel, type ProfileSubject, type ScreenedCandidate } from "./stage1";
+import { classify, compareCandidates, finishStage1, spatialOrder, stage1Subjects, subjectKey, type BasinOf, type CostModel, type ProfileSubject, type ScreenedCandidate } from "./stage1";
 import type { Stage0Candidate } from "./stage0";
 import { campaignConfig, type CampaignConfig } from "./config";
-import { clearProfileCaches } from "../formation/profile";
+import { inlineRunner, type ScreenRunner } from "./screen-runner";
 import { OPPORTUNITY_LABEL } from "./vocab";
 
 export const HARD_CAP_USD = 5;
@@ -82,6 +82,8 @@ export interface StepDeps {
   progress?: (stage: string) => Promise<void>;
   /** Resource limits (default: campaignConfig(), from the environment). */
   config?: CampaignConfig;
+  /** Where stages 0 and 1 run (default: in this process with profile, cost and basinOf; the worker uses a child process). */
+  runner?: ScreenRunner;
 }
 export type StepResult =
   | { status: "waiting"; stage: string; nextCheck: Date }
@@ -102,11 +104,12 @@ export async function stepCampaign(c: CampaignRow, d: StepDeps): Promise<StepRes
   if (phase === "screen") {
     if (!d.store) return { status: "failed", stage: "Screening could not start", error: "The TRRC bulk store is not installed on this worker (MINERALFLOW_BULK_DIR)." };
     const cfg = d.config ?? campaignConfig();
+    const runner = d.runner ?? inlineRunner({ profile: d.profile, cost: d.cost, basinOf: d.basinOf, stage0: d.stage0, heapBudgetBytes: cfg.heapBudgetBytes });
     const saved = d.db.screen ? await d.db.screen.load() : { stage0: null, batches: [] };
     let s0 = saved.stage0;
     if (!s0) {
       await say("Stage 0: screening the TRRC bulk store for candidates");
-      const full = await (d.stage0 ?? runStage0)(c.spec_json, { store: d.store });
+      const full = await runner.stage0(c.spec_json, d.store);
       s0 = { candidates: full.candidates, radiusMiles: full.radiusMiles, total: full.candidates.length + full.beyondCeiling };
       await d.db.update({ stage0_json: stage0Summary(full), stage: `Stage 1: profiling ${full.candidates.length} candidates rock first` });
       await d.db.screen?.saveStage0(s0);
@@ -124,16 +127,14 @@ export async function stepCampaign(c: CampaignRow, d: StepDeps): Promise<StepRes
     const todo = spatialOrder([...bySubject.keys()].filter(k => !assessed.has(k)), bySubject);
     const of = `${s0.candidates.length} of ${s0.total} candidates (${bySubject.size} subjects)`;
     await say(assessed.size ? `Stage 1: resuming after ${assessed.size} of ${bySubject.size} subjects profiled; profiling ${of} rock first` : `Stage 1: profiling ${of} rock first`);
-    const opts = { profile: d.profile, cost: d.cost, basinOf: d.basinOf, concurrency: cfg.profileConcurrency };
     for (let i = 0; i < todo.length; i += cfg.screenBatch) {
       const t0 = Date.now(), keys = todo.slice(i, i + cfg.screenBatch);
-      const r = await screenSubjects(keys, bySubject, opts, s0.radiusMiles);
+      const r = await runner.screen(d.store, keys, keys.map(k => [k, bySubject.get(k)!]), s0.radiusMiles, cfg.profileConcurrency);
       // Profiles are not stored with the candidates (row() drops them); dropping them here frees them batch by batch.
       const batch: ScreenBatch = { batch: nextBatch++, subjects: keys, candidates: keys.flatMap(k => r.assessed.get(k)!.map(x => ({ ...x, profile: null }))), built: r.built, failed: r.failed, runtimeMs: Date.now() - t0 };
       await d.db.screen?.saveBatch(batch);
       for (const k of keys) assessed.set(k, batch.candidates.filter(x => subjectKey(x.subject) === k));
       totals.built += r.built; totals.failed += r.failed; runtimeMs += batch.runtimeMs;
-      if (process.memoryUsage().heapUsed > cfg.heapBudgetBytes) clearProfileCaches();
       if (i + cfg.screenBatch < todo.length) await say(`Stage 1: profiled ${assessed.size} of ${bySubject.size} subjects rock first`);
     }
     const s1 = finishStage1(bySubject, assessed, totals, { profile: d.profile, cost: d.cost }, runtimeMs);
