@@ -34,7 +34,8 @@ process.on("message", (m: Request) => {
     try {
       const r = runnerFor(m.store);
       const value = m.op === "stage0" ? await r.stage0(m.spec, m.store) : await r.screen(m.store, m.keys, m.subjects, m.radiusMiles, m.concurrency);
-      process.send!({ id: m.id, value });
+      const u = process.resourceUsage();
+      process.send!({ id: m.id, value, usage: { maxRssMB: Math.round(u.maxRSS / 1024), cpuS: Math.round((u.userCPUTime + u.systemCPUTime) / 1e5) / 10 } });
     } catch (e) {
       process.send!({ id: m.id, error: e instanceof Error ? e.message : String(e) });
     }

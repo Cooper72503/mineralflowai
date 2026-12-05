@@ -54,7 +54,8 @@ const eld = monitorEventLoopDelay({ resolution: 10 }); eld.enable();
 const c = client();
 const job = { id: "bench", user_id: "u", query: spec.query, spec_json: spec, phase: "screen", deep_planned: 0, budget_usd: 0, spent_usd: 0, notes_json: [], claim_token: "t" };
 const t0 = performance.now();
-const r = await runCampaignStep({ db: c.db, job, deepEnabled: false });
+const log = [];
+const r = await runCampaignStep({ db: c.db, job, deepEnabled: false, log: line => log.push(line) });
 const wallS = (performance.now() - t0) / 1000;
 clearInterval(tick); eld.disable();
 const s = late.sort((a, b) => a - b), pct = q => Math.round(s[Math.min(s.length - 1, Math.floor(q * s.length))] ?? 0);
@@ -65,6 +66,7 @@ console.log(JSON.stringify({
   wallS: Math.round(wallS * 10) / 10, workerCpuS: Math.round((process.cpuUsage().user + process.cpuUsage().system) / 1e5) / 10, workerMaxRssMB: Math.round(process.resourceUsage().maxRSS / 1024),
   timer: { everyMs: 20, fired: s.length, lateP50Ms: pct(0.5), lateP99Ms: pct(0.99), lateMaxMs: Math.round(s.at(-1) ?? 0), over100Ms: s.filter(x => x > 100).length, over1s: s.filter(x => x > 1000).length },
   eventLoopDelay: { p50Ms: Math.round(eld.percentile(50) / 1e6), p99Ms: Math.round(eld.percentile(99) / 1e6), maxMs: Math.round(eld.max / 1e6) },
+  child: log.find(l => l.startsWith("Screening process:")) ?? null,
   stage1: c.campaign.stage1_json ? { counts: c.campaign.stage1_json.counts, profiles: c.campaign.stage1_json.profiles } : null,
   candidates: stored.length, candidatesSha256: createHash("sha256").update(JSON.stringify(canonical(stored))).digest("hex"),
 }));

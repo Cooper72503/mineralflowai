@@ -34,7 +34,7 @@ function childEntry(): { file: string; execArgv: string[] } {
 }
 
 export function processRunner(o: ProcessRunnerOptions = processRunnerOptions()): ScreenRunner {
-  let child: ChildProcess | null = null, seq = 0;
+  let child: ChildProcess | null = null, seq = 0, usage: { maxRssMB: number; cpuS: number } | null = null;
   const pending = new Map<number, { resolve: (v: never) => void; reject: (e: Error) => void }>();
   const start = (): ChildProcess => {
     const { file, execArgv } = childEntry();
@@ -43,7 +43,8 @@ export function processRunner(o: ProcessRunnerOptions = processRunnerOptions()):
       try { os.setPriority(c.pid, o.nice ?? 10); } catch (e) { o.log?.(`Screening process priority not lowered: ${e instanceof Error ? e.message : e}`); }
       if (process.platform === "linux") try { writeFileSync(`/proc/${c.pid}/oom_score_adj`, "500"); } catch { /* best effort */ }
     }
-    c.on("message", (m: { id?: number; value?: unknown; error?: string }) => {
+    c.on("message", (m: { id?: number; value?: unknown; error?: string; usage?: { maxRssMB: number; cpuS: number } }) => {
+      if (m.usage) usage = m.usage;
       if (m.id === undefined) return;
       const p = pending.get(m.id); if (!p) return;
       pending.delete(m.id);
@@ -67,6 +68,11 @@ export function processRunner(o: ProcessRunnerOptions = processRunnerOptions()):
   return {
     stage0: (spec, store) => call({ op: "stage0", spec, store }),
     screen: (store, keys, subjects, radiusMiles, concurrency) => call({ op: "screen", store, keys, subjects, radiusMiles, concurrency }),
-    close() { const c = child; child = null; if (c && c.exitCode === null && !c.killed) { c.disconnect?.(); c.kill(); } },
+    close() {
+      const c = child; child = null;
+      if (c && c.exitCode === null && !c.killed) { c.disconnect?.(); c.kill(); }
+      if (usage) o.log?.(`Screening process: peak RSS ${usage.maxRssMB} MB, CPU ${usage.cpuS} s`);
+      usage = null;
+    },
   };
 }
