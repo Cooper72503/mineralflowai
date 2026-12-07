@@ -256,7 +256,8 @@ export async function countyBulkRows(
   const records: { api: string; association: Association }[] = [];
   let buffer = "",
     physicalLines = 0;
-  const prefix = new RegExp(`^"[^"\\r\\n]+","${COUNTIES[county]}",`);
+  // The district (first column) may be blank: RRC publishes such rows, and requiring it dropped ~16% of them.
+  const prefix = new RegExp(`^"[^"\\r\\n]*","${COUNTIES[county]}",`);
   const line = async (text: string) => {
     physicalLines++;
     if (!prefix.test(text)) return;

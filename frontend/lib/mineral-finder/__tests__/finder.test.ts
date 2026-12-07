@@ -101,6 +101,22 @@ describe("county ingestion integrity", () => {
       countyBulkRows(chunks(bad.replace('"127"', '"165"')), "GAINES"),
     ).rejects.toThrow();
   });
+  it("keeps selected-county rows whose district column is blank", async () => {
+    // RRC's Wellbore Query file has rows with an empty first column; a prefix requiring it skipped them silently.
+    const row = Array(59).fill("");
+    row[1] = "165";
+    row[2] = "16599001";
+    row[8] = "12345";
+    row[20] = "19950301";
+    const line = row.map(v => `"${v}"`).join(",") + "\n";
+    const r = await countyBulkRows(chunks(line), "GAINES");
+    expect(r.records).toHaveLength(1);
+    expect(r.records[0].api).toBe("4216599001");
+    expect(r.records[0].association.district).toBeNull();
+    expect(r.records[0].association.plugDate).toBe("1995-03-01");
+    // The district column still never decides the county: another county's blank-district row stays out.
+    expect((await countyBulkRows(chunks(line.replace('"165"', '"151"').replace("16599001", "15199001")), "GAINES")).records).toEqual([]);
+  });
   it("validates dates and refuses zero-filled or calendar-invalid dates", () => {
     expect(ymd("19700229")).toBeNull();
     expect(ymd("00000000")).toBeNull();
