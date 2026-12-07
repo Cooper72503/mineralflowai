@@ -62,6 +62,8 @@ export interface ReportModel {
   dataRequests: RequestRow[];
   /** Calculations that stopped, with what they lacked. */
   stoppedCalculations: { title: string; missing: string; ref: string }[];
+  /** Said in place of the request table when there are no requests; null when there are. Never claims "no request" while calculations stopped or next steps exist. */
+  requestsNote: string | null;
   /** The report's sections, numbered once for both the website and the PDF. */
   sections: { key: SectionKey; n: string; title: string }[];
   sources: { id: string; kind: string; label: string; url?: string; sha256?: string; locator?: string }[];
@@ -322,6 +324,12 @@ export function buildReport(inv: InvestigationInput): ReportModel {
     ...petro.filter(p => p.netPay.startsWith("Not computed")).map(p => ({ title: `Net pay · ${p.title}`, missing: p.netPay.replace(/^Not computed:\s*/, ""), ref: p.ref })),
   ];
 
+  const requestRows = dataRequests(entries);
+  const requestsNote = requestRows.length ? null
+    : stoppedCalculations.length || (f?.nextSteps ?? []).length
+      ? "No targeted data request was recorded for this investigation. The stopped calculations and next steps above name the missing inputs; each is a data request to make."
+      : "The investigation recorded no targeted data request.";
+
   // ── Assessment components: what the evidence completed ──
   const records = byTool("get_completion_records").filter(e => e.kind === "record");
   const subjCol = subjectApi ? cols.get(subjectApi) : undefined;
@@ -415,7 +423,7 @@ export function buildReport(inv: InvestigationInput): ReportModel {
     risks: { uncertainty: f?.uncertainty ?? "", limitations: f?.limitations ?? [], gaps: entries.filter(x => x.type === "gap").map(g => `${g.missing}. ${g.effect}`), contradictions: entries.filter(x => x.type === "contradiction").map(c => `${c.description} Resolution: ${c.resolution}`), openHypotheses },
     panels, regional, sources, assessment, petro, hcIntervals, digitized: digRows, engineering, volumesNote,
     production: { leases: leaseRows, declines: declineRows, fields: fieldRows, failures: [...new Set(failed)] },
-    development: { furtherResearch: f?.furtherResearch ?? [] }, dataRequests: dataRequests(entries), stoppedCalculations, sections,
+    development: { furtherResearch: f?.furtherResearch ?? [] }, dataRequests: requestRows, requestsNote, stoppedCalculations, sections,
     provenance: `Prepared by the MineralFlow Brain (${inv.model ?? "model not recorded"}) in ${inv.turns} reasoning turns from ${ev.length} evidence items. Every statement is a claim that passed MineralFlow's evidence gates or a direct reading of retrieved evidence; every figure is drawn from that evidence. This is a geological screening report, not a reserves report, an appraisal or a title opinion. Professional review is required before any decision.`,
   };
 }

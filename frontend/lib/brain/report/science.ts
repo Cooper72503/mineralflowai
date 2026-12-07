@@ -172,7 +172,9 @@ export const isFieldProduction = (d: unknown): d is FieldProductionSummary => !!
 // ─── data requests ────────────────────────────────────────────────────────
 export interface RequestRow { item: string; from: string; why: string; wouldChange: string; gap: string; seq: number }
 export function dataRequests(entries: EntryLike[]): RequestRow[] {
-  return entries.filter(x => x.type === "gap" && x.dataRequest && typeof x.dataRequest === "object").map(x => { const r = x.dataRequest as DataRequest; return { item: r.item, from: r.from, why: r.why, wouldChange: r.wouldChange, gap: String(x.missing ?? ""), seq: x.seq }; });
+  // The ledger stores a gap's request under `request` (ledger.ts); `dataRequest` is read too for older stored ledgers.
+  const reqOf = (x: EntryLike) => { const r = (x as { request?: unknown }).request ?? x.dataRequest; return r && typeof r === "object" ? r as DataRequest : null; };
+  return entries.filter(x => x.type === "gap" && reqOf(x)).map(x => { const r = reqOf(x)!; return { item: r.item, from: r.from, why: r.why, wouldChange: r.wouldChange, gap: String(x.missing ?? ""), seq: x.seq }; });
 }
 
 // ─── assessment components ────────────────────────────────────────────────

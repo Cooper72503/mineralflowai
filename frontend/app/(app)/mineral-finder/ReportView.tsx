@@ -184,7 +184,7 @@ export function ReportSections({ m }: { m: ReportModel }) {
         <p className={r.caption}>Candidate intervals are in section {sectionNumber(m, "formations")}; data that would change this recommendation are in section {sectionNumber(m, "requests")}.</p>
       </S>
       <S k="requests">
-        {m.dataRequests.length ? <Table head={["Item", "From", "Why", "Would change"]} rows={m.dataRequests.map(x => [<strong key="i">{x.item}</strong>, x.from, x.why, x.wouldChange])} /> : <p>The investigation recorded no targeted data request.</p>}
+        {m.dataRequests.length ? <Table head={["Item", "From", "Why", "Would change"]} rows={m.dataRequests.map(x => [<strong key="i">{x.item}</strong>, x.from, x.why, x.wouldChange])} /> : <p>{m.requestsNote}</p>}
         {m.stoppedCalculations.length > 0 && <><h3>Calculations stopped for missing inputs</h3><Table head={["Calculation", "Missing or invalid", "Source"]} rows={m.stoppedCalculations.map(x => [x.title, x.missing, x.ref])} /></>}
       </S>
       <S k="uncertainty">

@@ -176,7 +176,7 @@ function Report({ m, front }: { m: ReportModel; front?: ReportFrontMatter }) {
       h3("Next steps"), ...(m.recommendation?.nextSteps.length ? bullets(m.recommendation.nextSteps, "n") : [e(Text, { style: s.p }, "None stated.")]),
       ...(m.development.furtherResearch.length ? [h3("Further research"), ...bullets(m.development.furtherResearch, "r")] : []),
       e(Text, { style: s.small }, `Candidate intervals are in section ${N("formations")}; data that would change this recommendation are in section ${N("requests")}.`)),
-    sec("requests", ...(m.dataRequests.length ? [table([{ label: "Item", w: "24%" }, { label: "From", w: "18%" }, { label: "Why", w: "27%" }, { label: "Would change", w: "31%" }], m.dataRequests.map(r => [r.item, r.from, r.why, r.wouldChange]))] : [e(Text, { style: s.p }, "The investigation recorded no targeted data request.")]),
+    sec("requests", ...(m.dataRequests.length ? [table([{ label: "Item", w: "24%" }, { label: "From", w: "18%" }, { label: "Why", w: "27%" }, { label: "Would change", w: "31%" }], m.dataRequests.map(r => [r.item, r.from, r.why, r.wouldChange]))] : [e(Text, { style: s.p }, m.requestsNote ?? "")]),
       ...(m.stoppedCalculations.length ? [h3("Calculations stopped for missing inputs"), table([{ label: "Calculation", w: "35%" }, { label: "Missing or invalid", w: "55%" }, { label: "Source", w: "10%" }], m.stoppedCalculations.map(x => [x.title, x.missing, x.ref]))] : [])),
     sec("uncertainty", e(Text, { style: s.p }, m.risks.uncertainty || "No statement of uncertainty was accepted."), h3("Limitations"), ...bullets(m.risks.limitations, "l"),
       ...(m.risks.gaps.length ? [h3("Evidence that could not be obtained"), ...bullets(m.risks.gaps, "g")] : []),
