@@ -10,13 +10,12 @@
 --     delete for anon or authenticated on either table or the id sequence, every read policy dropped, 061's policy
 --     and mineral_roll_access() dropped. Owner names and mailing addresses are read only by the service role, in
 --     server code (frontend/lib/trrc/ownership/roll-access.ts), and leave the server through one redaction boundary.
---  3. Rows that hang off a run or a title research job can only be written under the caller's own run and job, and
---     can only point at rows the caller can see. Before this, the 028 policies checked user_id alone, and the widened
---     027 policies accepted "my run OR my job", so a signed-in account could add rows to another account's title job.
+--  3. Rows that hang off a run or a title research job (019/023/027/028 child tables) are written only under the
+--     caller's own run and job, and may only reference rows the caller can see. Every owner reference that is set
+--     must be the caller's (027's widened policies required only one of run or job; 028's checked user_id alone).
 --  4. The legacy "documents" storage bucket (003) is limited to the caller's own folder; anon access is removed.
---  5. The 001 tables (owners, tracts, ownership_history, drilling_permits, leads) had RLS off and Supabase's default
---     grants, so anyone holding the anon key could read and write them; owners carries names and emails. No current
---     app or worker code uses them. They become service-role only.
+--  5. The 001 tables (owners, tracts, ownership_history, drilling_permits, leads) get RLS and lose anon/authenticated
+--     grants. No current app or worker code uses them. They become service-role only.
 --
 -- Security-definer functions: every one a customer can call already takes identity from auth.uid(); none is changed
 -- here (proven by supabase/tests/tenant-isolation.mjs). Shared-by-design tables (operator_directory,
