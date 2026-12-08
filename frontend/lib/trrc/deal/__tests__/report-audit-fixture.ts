@@ -1,5 +1,6 @@
 // Synthetic render fixture only. No live title or production assertion.
-import type { Deal, DealLease } from "../build";
+import { deckLabelFor, type Deal, type DealLease } from "../build";
+import type { PriceDeck } from "../../eia-pricing";
 import type { TitleChainAnalysis } from "../../title/chain-types";
 import { buildGraphInput, TRACT_A, TRACT_B } from "../../title/__tests__/fixtures/instruments";
 import { buildOwnershipGraph } from "../../title/ownership-graph";
@@ -31,7 +32,11 @@ function lease(over: Partial<DealLease> = {}): DealLease {
   };
 }
 
-export function auditFixture() {
+/**
+ * `deck`, when given, replaces the fixture's EIA-shaped deck the way loadDeal
+ * builds one: the deck, its label (deckLabelFor) and the price-deck source.
+ */
+export function auditFixture(opts: { deck?: PriceDeck } = {}) {
   const graphInput = buildGraphInput([
     { number: "1990-0001", executed: "1990-01-01", recorded: "1990-01-05", from: ["ALICE EXAMPLE"], to: ["BOB EXAMPLE"], claims: [{ interest: "mineral", tract: TRACT_A.id, fraction: "1/2" }, { interest: "mineral", tract: TRACT_B.id, fraction: "1/2" }] },
     { number: "2020-0002", executed: "2020-01-01", recorded: "2020-01-05", from: ["UNSUPPORTED EXAMPLE"], to: ["CAROL EXAMPLE"], claims: [{ interest: "mineral", tract: TRACT_A.id }] },
@@ -43,11 +48,13 @@ export function auditFixture() {
   const l = lease({ leaseName: "SYNTHETIC REPORT AUDIT — NOT LIVE DATA", title: { status: "published", reason: null, analysis, ...titleRecordingCounts(chronology) } });
   l.members = l.apis.map((api, i) => ({ api, input: api, runId: `r${i}` }));
   const deal: Deal = { packageId: "fixture-only", generatedAt: "2026-10-01T12:00:00Z", submitted: 2, distinctApis: 2, leases: [l], excluded: [],
+    // Default deck: shaped like one stored before pricing method v2 (no version), so it renders the v1 disclosure.
     deck: { source: "eia_live", asOf: "fixture", wtiSpotUsdBbl: 83.9, henryHubUsdMcf: 2.78, scenarios: Object.fromEntries(["stress", "base", "strip", "upside"].map(k => [k, { oilUsdBbl: 83.9, gasUsdMcf: 2.78 }])) } as never,
     deckLabel: "Synthetic EIA-shaped fixture: gas $2.78/MMBtu, not a live price",
     overrides: { oilUsdBbl: null, gasUsdMcf: null, loeUsdPerBoe: null }, totals: { royaltyAndOverridePv10: null, workingInterestPv10: null }, decision: { verdict: "REVIEW", reasons: [] },
     completeness: { status: "partial", blockers: ["SYNTHETIC REPORT AUDIT: Not valued: No effective appraisal roll"], valuedLeases: 0, totalLeases: 1 },
     sources: [{ id: "1", label: "Price deck", detail: "Synthetic fixture", retrievedAt: null, url: null }, { id: "2", label: "MineralFlow standard assumptions", detail: "Synthetic fixture", retrievedAt: null, url: null }, ...["3","4","7"].map(id => ({ id, label: "Synthetic test evidence", detail: "Not live records", retrievedAt: null, url: null }))] };
+  if (opts.deck) { deal.deck = opts.deck; deal.deckLabel = deckLabelFor(opts.deck); deal.sources[0] = { ...deal.sources[0], detail: deal.deckLabel, retrievedAt: opts.deck.retrievedAt ?? null }; }
   const start = applyAssumptionEdits(deal, {});
   return { deal, record: assembleDecision(deal, Object.fromEntries(Object.entries(start.byLease).map(([k,v]) => [k,v.assumptions]))), basisByLease: Object.fromEntries(Object.entries(start.byLease).map(([k,v]) => [k,v.basis])), editedByLease: {} };
 }

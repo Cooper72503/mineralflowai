@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { getPriceDeck } from "../eia-pricing";
+import { getPriceDeck, usdPerMmbtuToUsdPerMcf, EIA_AVG_HEAT_CONTENT_MMBTU_PER_MCF, PRICING_METHOD_VERSION } from "../eia-pricing";
 
 // The live EIA HTTP call itself is verified live only, once a real
 // EIA_API_KEY exists — consistent with this codebase's established
@@ -41,6 +41,14 @@ describe("getPriceDeck — static fallback (no EIA_API_KEY)", () => {
     const deck = await getPriceDeck();
     expect(deck.scenarios.base.oilUsdBbl).toBe(deck.wtiSpotUsdBbl);
     expect(deck.scenarios.base.gasUsdMcf).toBe(deck.henryHubUsdMcf);
+  });
+
+  it("labels the placeholder: static_fallback as of 2026-08-04, a $/Mcf placeholder never converted, pricing method v2", async () => {
+    const deck = await getPriceDeck();
+    expect(deck).toMatchObject({ source: "static_fallback", asOf: "2026-08-04", gasUnitBasis: "static_placeholder_usd_per_mcf", pricingMethodVersion: PRICING_METHOD_VERSION, henryHubUsdMcf: 3 });
+    expect(deck.heatContentMmbtuPerMcf).toBeUndefined();
+    expect(deck.heatContentSource).toBeUndefined();
+    expect(deck.retrievedAt).toBeUndefined();
   });
 });
 
@@ -94,8 +102,29 @@ describe("getPriceDeck — live fetch success is trusted and labeled correctly",
     const deck = await getPriceDeck();
     expect(deck.source).toBe("eia_live");
     expect(deck.wtiSpotUsdBbl).toBe(75);
-    expect(deck.henryHubUsdMcf).toBe(3.5);
+    // EIA's Henry Hub is $/MMBtu; the deck carries $/Mcf at the cited heat content.
+    expect(deck.henryHubUsdMcf).toBeCloseTo(3.5 * EIA_AVG_HEAT_CONTENT_MMBTU_PER_MCF, 12);
     expect(deck.scenarios.strip.oilUsdBbl).toBeCloseTo(70, 5); // avg(75, 65)
-    expect(deck.scenarios.strip.gasUsdMcf).toBeCloseTo(3, 5);  // avg(3.5, 2.5)
+    expect(deck.scenarios.strip.gasUsdMcf).toBeCloseTo(3 * EIA_AVG_HEAT_CONTENT_MMBTU_PER_MCF, 12);  // avg(3.5, 2.5) $/MMBtu, converted
+  });
+
+  it("labels the live deck: eia_live with retrievedAt, the converted unit basis, the cited heat content and pricing method v2", async () => {
+    const before = Date.now();
+    const deck = await getPriceDeck();
+    expect(deck).toMatchObject({ source: "eia_live", asOf: "2026-07", gasUnitBasis: "converted_from_usd_per_mmbtu",
+      heatContentMmbtuPerMcf: EIA_AVG_HEAT_CONTENT_MMBTU_PER_MCF, heatContentSource: "eia_us_average", pricingMethodVersion: PRICING_METHOD_VERSION });
+    expect(deck.fromSnapshot).toBeUndefined();
+    expect(Date.parse(deck.retrievedAt!)).toBeGreaterThanOrEqual(before - 1000);
+  });
+
+  it("applies the stress and upside multipliers after conversion", async () => {
+    const deck = await getPriceDeck();
+    const F = EIA_AVG_HEAT_CONTENT_MMBTU_PER_MCF;
+    expect(deck.scenarios.base.gasUsdMcf).toBe(usdPerMmbtuToUsdPerMcf(3.5, F));
+    expect(deck.scenarios.stress.gasUsdMcf).toBe(usdPerMmbtuToUsdPerMcf(3.5, F) * 0.75);
+    expect(deck.scenarios.upside.gasUsdMcf).toBe(usdPerMmbtuToUsdPerMcf(3.5, F) * 1.25);
+    // Oil is never touched by the gas conversion.
+    expect(deck.scenarios.stress.oilUsdBbl).toBe(75 * 0.75);
+    expect(deck.scenarios.upside.oilUsdBbl).toBe(75 * 1.25);
   });
 });

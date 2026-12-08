@@ -146,6 +146,8 @@ describe("decision summaries (live Buttercup REVIEW reasons)", () => {
 
 
 describe("report audit regressions", () => {
+  // Shaped like a deck stored before pricing method v2 (no version, no unit basis): it keeps the v1 disclosure.
+  // The v2 disclosure (1.037 MMBtu/Mcf, cited) is pinned in price-assumption-line.test.ts.
   const deck = { source: "eia_live", asOf: "2026-08", wtiSpotUsdBbl: 83.9, henryHubUsdMcf: 2.78,
     scenarios: Object.fromEntries(["stress", "base", "strip", "upside"].map(k => [k, { oilUsdBbl: 83.9, gasUsdMcf: 2.78 }])) } as never;
   it("discloses the assumed energy/volume conversion and never calls it measured heat content", () => {
