@@ -11,6 +11,7 @@
  */
 import { reportedProductionSeries } from "../production-series";
 import { monthlyDiscountRate } from "../economics";
+import { isEiaDeck } from "../price-deck-label";
 import { CONFLICT_FINDING_TYPES, GAP_FINDING_TYPES } from "../title/chain-types";
 import { evaluatePrototype, defaultAssumptions, validateAssumptions, type EconomicsAssumptions, type AssumptionBasis, type EconomicsAsset, type EconomicsResult } from "../economics-provider";
 import type { Deal, DealLease } from "./build";
@@ -77,8 +78,12 @@ export function defaultsForLease(l: DealLease, deal: Pick<Deal, "deck" | "deckLa
     operatorNri: v.leaseNri && v.leaseNriBasis && !/No working-interest/.test(v.leaseNriBasis) ? round4(v.leaseNri) : null,
     operatorNriBasis: v.leaseNri && v.leaseNriBasis && !/No working-interest/.test(v.leaseNriBasis) ? `Appraisal roll working-interest decimal (${round4(v.leaseNri)})` : null,
   });
-  if (deal.deck.source === "eia_live") {
-    start.basis.gasPriceUsdMcf = `${deal.deckLabel}. Conversion assumption: 1.000 MMBtu/Mcf, so $/MMBtu × 1.000 = $/Mcf. Lease heating value is unavailable; enter a realized $/Mcf price when known.`;
+  if (isEiaDeck(deal.deck)) {
+    const heat = deal.deck.gasUnitBasis === "converted_from_usd_per_mmbtu" ? deal.deck.heatContentMmbtuPerMcf : undefined;
+    start.basis.gasPriceUsdMcf = heat !== undefined
+      ? `${deal.deckLabel}. Conversion: $/MMBtu × ${heat} MMBtu/Mcf (EIA U.S. average heat content) = $/Mcf. Lease heating value is unavailable; casinghead and rich gas can run above the U.S. average, so this can understate the lease's gas value; enter a realized $/Mcf price when known.`
+      // A deck stored before pricing method v2: EIA's $/MMBtu was used as $/Mcf.
+      : `${deal.deckLabel}. Conversion assumption: 1.000 MMBtu/Mcf, so $/MMBtu × 1.000 = $/Mcf. Lease heating value is unavailable; enter a realized $/Mcf price when known.`;
   }
   const location = `${l.operator ?? "Operator unavailable"} / ${l.county ?? "County unavailable"}`;
   for (const key of ["loeUsdPerBoe", "fixedOpexUsdPerWellMonth", "workoverUsdPerBoe"] as const)

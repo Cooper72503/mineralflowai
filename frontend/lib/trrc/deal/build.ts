@@ -13,7 +13,8 @@ import { computeProductionAnalytics, extractIdentity, generateFlags, getAttempt,
 import { currentProduction, reportedProductionSeries } from "../production-series";
 import { fitArpsDeclineWindowed, type DeclineCurveFit } from "../decline-curve";
 import { classifyBasin, loeMidpoint } from "../basin-benchmarks";
-import { getPriceDeck, type PriceDeck } from "../eia-pricing";
+import { getPriceDeck, USER_INPUT_DECK_BASIS, type PriceDeck } from "../eia-pricing";
+import { describePriceDeck, isEiaDeck } from "../price-deck-label";
 import { loadLeaseOwnership, type LeaseOwnership } from "../ownership/mineral-roll";
 import { valueLeaseInterests, producingWellCount, type InterestValuation, type ByScenario } from "../ownership/interest-value";
 import { loadTitleForApi } from "../gold2/title-link";
@@ -94,9 +95,23 @@ const zeroes = (): ByScenario => ({ stress: 0, base: 0, upside: 0 });
 
 function deckWithOverrides(live: PriceDeck, o: DealOverrides): PriceDeck {
   if (!o.oilUsdBbl && !o.gasUsdMcf) return live;
+  // A supplied gas price is $/Mcf; an unsupplied one keeps the live deck's $/Mcf (already converted on an EIA deck).
   const oil = o.oilUsdBbl ?? live.wtiSpotUsdBbl, gas = o.gasUsdMcf ?? live.henryHubUsdMcf;
-  return { source: "user_input", asOf: `supplied ${new Date().toISOString().slice(0, 10)}`, wtiSpotUsdBbl: oil, henryHubUsdMcf: gas,
+  return { source: "user_input", asOf: `supplied ${new Date().toISOString().slice(0, 10)}`, ...USER_INPUT_DECK_BASIS, wtiSpotUsdBbl: oil, henryHubUsdMcf: gas,
     scenarios: { stress: { oilUsdBbl: oil * 0.75, gasUsdMcf: gas * 0.75 }, base: { oilUsdBbl: oil, gasUsdMcf: gas }, strip: { oilUsdBbl: oil, gasUsdMcf: gas }, upside: { oilUsdBbl: oil * 1.25, gasUsdMcf: gas * 1.25 } } };
+}
+
+/**
+ * The deal's price line, printed in the Decision Record, the acquisition
+ * report, the deal JSON and every price assumption's basis: the prices, then
+ * the price-assumption line (source, as-of, retrieval, gas unit basis, heat
+ * content, pricing method).
+ */
+export function deckLabelFor(deck: PriceDeck): string {
+  const prices = isEiaDeck(deck) ? `WTI Cushing $${deck.wtiSpotUsdBbl.toFixed(2)}/bbl, Henry Hub $${deck.henryHubUsdMcf.toFixed(2)}/Mcf${deck.source === "eia_snapshot" || deck.fromSnapshot ? " (live EIA unavailable at report time)" : ""}`
+    : deck.source === "user_input" ? `Supplied prices: oil $${deck.wtiSpotUsdBbl.toFixed(2)}/bbl, gas $${deck.henryHubUsdMcf.toFixed(2)}/Mcf`
+    : `Placeholder prices as of ${deck.asOf} (live EIA prices unavailable)`;
+  return `${prices}. Price basis: ${describePriceDeck(deck)}`;
 }
 
 /**
@@ -190,9 +205,8 @@ export async function loadDeal(db: SupabaseClient, userId: string, packageId: st
     if (found) return found.id;
     const id = String(sources.length + 1); sources.push({ id, ...s }); return id;
   };
-  const deckLabel = deck.source === "eia_live" ? `EIA spot prices, ${deck.asOf}: WTI Cushing $${deck.wtiSpotUsdBbl.toFixed(2)}/bbl, Henry Hub $${deck.henryHubUsdMcf.toFixed(2)}/MMBtu${deck.fromSnapshot ? ` (live EIA unavailable at report time; EIA values as retrieved ${String(deck.retrievedAt).slice(0, 16).replace("T", " ")} UTC)` : ""}`
-    : deck.source === "user_input" ? `Supplied prices: oil $${deck.wtiSpotUsdBbl.toFixed(2)}/bbl, gas $${deck.henryHubUsdMcf.toFixed(2)}/mcf` : `Placeholder prices as of ${deck.asOf} (live EIA prices unavailable)`;
-  cite({ label: "Price deck", detail: deckLabel, retrievedAt: deck.retrievedAt ?? generatedAt, url: deck.source === "eia_live" ? "https://www.eia.gov/opendata/" : null });
+  const deckLabel = deckLabelFor(deck);
+  cite({ label: "Price deck", detail: deckLabel, retrievedAt: deck.retrievedAt ?? generatedAt, url: isEiaDeck(deck) ? "https://www.eia.gov/opendata/" : null });
   // Purchaser run statements the user uploaded. A read failure leaves the deal on TRRC alone, and says so.
   const statementLoad = await db.from("trrc_package_sales_statements").select("id, file_name, file_sha256, page_count, pages_without_text, purchasers, rows_json, warnings_json, created_at").eq("package_id", packageId).order("created_at");
   if (statementLoad.error) console.error("[deal] run statements unavailable", packageId, statementLoad.error.message);

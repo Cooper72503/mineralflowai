@@ -28,7 +28,8 @@ import { reportedProductionSeries, currentProduction } from "@/lib/trrc/producti
 import { NextRequest, NextResponse } from "next/server";
 import { createSupabaseFromRouteRequest } from "@/lib/supabase/from-route-request";
 import type { TrrcDDProductionRow } from "@/lib/trrc/types";
-import type { PriceDeck } from "@/lib/trrc/eia-pricing";
+import { USER_INPUT_DECK_BASIS, type PriceDeck } from "@/lib/trrc/eia-pricing";
+import { describePriceDeck } from "@/lib/trrc/price-deck-label";
 import { computeProductionAnalytics, } from "@/lib/trrc/report-builder";
 import { computeEconomics, type NglAndBasisAssumptions } from "@/lib/trrc/economics";
 import { computeFlipAnalysis, DEFAULT_FLIP_ASSUMPTIONS } from "@/lib/trrc/flip";
@@ -180,6 +181,8 @@ export async function POST(
     priceDeck = {
       source: "user_input",
       asOf: "user-adjusted",
+      // Gas is the caller's $/Mcf, never converted; a recalculation is pricing method v2.
+      ...USER_INPUT_DECK_BASIS,
       wtiSpotUsdBbl: oil,
       henryHubUsdMcf: gas,
       scenarios: {
@@ -220,7 +223,7 @@ export async function POST(
     reported.oil,
     reported.gas,
     {
-      source: "user_input", asOf: "user-adjusted",
+      source: "user_input", asOf: "user-adjusted", ...USER_INPUT_DECK_BASIS,
       wtiSpotUsdBbl: oil, henryHubUsdMcf: gas,
       scenarios: {
         stress: { oilUsdBbl: oil, gasUsdMcf: gas }, base: { oilUsdBbl: oil, gasUsdMcf: gas },
@@ -296,6 +299,11 @@ export async function POST(
         nglYieldBblPerMcf: nglAndBasis?.nglYieldBblPerMcf ?? 0,
         nglPriceUsdBbl: nglAndBasis?.nglPriceUsdBbl ?? 0,
         wahaDifferentialUsdMcf: nglAndBasis?.wahaDifferentialUsdMcf ?? 0,
+      },
+      // The deck these numbers were computed on: user-supplied $/Mcf, pricing method v2.
+      priceDeck: {
+        source: priceDeck.source, asOf: priceDeck.asOf, gasUnitBasis: priceDeck.gasUnitBasis, pricingMethodVersion: priceDeck.pricingMethodVersion,
+        priceAssumption: describePriceDeck(priceDeck),
       },
       pv10: result?.pv10 ?? null,
       pv15: result?.pv15 ?? null,

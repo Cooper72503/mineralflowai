@@ -83,7 +83,7 @@ async function main() {
   };
   const same = again.ready && strip(again.deal) === strip(deal);
   check("determinism", same, same ? "two builds from the same evidence are identical (apart from build time)" : `builds differ at ${again.ready ? firstDiff(JSON.parse(strip(deal)), JSON.parse(strip(again.deal))) : "second build not ready"}`);
-  check("prices", deal.deck.source === "eia_live", `${deal.deckLabel}`);
+  check("prices", deal.deck.source === "eia_live" || deal.deck.source === "eia_snapshot", `${deal.deckLabel}`);
 
   for (const [lease, n] of expectedLeases) {
     const l = deal.leases.find(x => x.leaseNumber === lease);
@@ -166,7 +166,7 @@ async function main() {
       check("report", flat(parsed.text).includes("Tract/interestbranches"), "title report displays branch context as well as chronology");
     }
   }
-  if (deal.deck.source === "eia_live") check("report", flat(parsed.text).includes("1.000MMBtu/Mcf"), "unmeasured gas heat-content conversion is disclosed");
+  if (deal.deck.source === "eia_live" || deal.deck.source === "eia_snapshot") check("report", flat(parsed.text).includes(`${deal.deck.heatContentMmbtuPerMcf}MMBtu/Mcf`) && flat(parsed.text).includes("Pricingmethodv2"), "gas heat-content conversion and pricing method are disclosed");
   return finish(outDir, { deal, pdf });
 }
 

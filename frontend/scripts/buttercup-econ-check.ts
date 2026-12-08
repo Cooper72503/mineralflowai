@@ -6,13 +6,13 @@ import { computeProductionAnalytics } from "../lib/trrc/report-builder";
 import { reportedProductionSeries } from "../lib/trrc/production-series";
 import { computeEconomics } from "../lib/trrc/economics";
 import { computeFlipAnalysis } from "../lib/trrc/flip";
-import type { PriceDeck } from "../lib/trrc/eia-pricing";
+import { USER_INPUT_DECK_BASIS, type PriceDeck } from "../lib/trrc/eia-pricing";
 
 const USER_ID = "f015f547-5b7a-4b78-ac29-6572aa9b3d54";
 const RUN_ID = process.argv[2] ?? "c0a6fc7e-7473-4530-8b39-982205ece57f";
 
 const deck: PriceDeck = {
-  source: "user_input", asOf: "2026-09-22", wtiSpotUsdBbl: 70, henryHubUsdMcf: 3.0,
+  source: "user_input", asOf: "2026-09-22", ...USER_INPUT_DECK_BASIS, wtiSpotUsdBbl: 70, henryHubUsdMcf: 3.0,
   scenarios: {
     stress: { oilUsdBbl: 52.5, gasUsdMcf: 2.25 },
     base:   { oilUsdBbl: 70,   gasUsdMcf: 3.0 },

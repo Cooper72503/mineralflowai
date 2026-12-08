@@ -58,6 +58,7 @@ import { buildAcquisitionScorecard } from "./scorecard-builder";
 import { fitArpsDecline, fitArpsDeclineWindowed, estimateEur } from "./decline-curve";
 import { compareToAnalogs, type AnalogWell } from "./type-curve-comparison";
 import { getPriceDeck } from "./eia-pricing";
+import { describePriceDeck, isEiaDeck } from "./price-deck-label";
 import { computeEconomics, WORKOVER_RESERVE_USD_PER_BOE, SWD_DISPOSAL_USD_PER_BBL_WATER, type EconomicEvaluation } from "./economics";
 import { computeFlipAnalysis, type FlipAnalysis } from "./flip";
 import { runOffsetAnalytics, type OffsetAnalyticsPayload, type LegalDescription } from "./offset-analytics";
@@ -1219,8 +1220,8 @@ function EconomicEvaluationPage({ run, id: identity, econ, generatedAt, reportin
       ),
 
       React.createElement(Text, { style: S.noteText },
-        `Price basis: ${econ.priceDeck.source === "eia_live" ? (econ.priceDeck.fromSnapshot ? `EIA data as retrieved ${String(econ.priceDeck.retrievedAt).slice(0, 10)} (live EIA unavailable at report time)` : "live EIA data") : "static placeholder — not a live quote"}, as of ${econ.priceDeck.asOf}. ` +
-        `WTI spot $${econ.priceDeck.wtiSpotUsdBbl.toFixed(2)}/BBL, Henry Hub spot $${econ.priceDeck.henryHubUsdMcf.toFixed(2)}/MCF. ` +
+        `Price basis: ${describePriceDeck(econ.priceDeck)}.${econ.priceDeck.source === "eia_snapshot" || econ.priceDeck.fromSnapshot ? " Live EIA was unavailable at report time." : ""} ` +
+        `WTI spot $${econ.priceDeck.wtiSpotUsdBbl.toFixed(2)}/BBL, ${isEiaDeck(econ.priceDeck) ? "Henry Hub spot" : "gas"} $${econ.priceDeck.henryHubUsdMcf.toFixed(2)}/MCF. ` +
         `Breakeven price holds the base scenario's gas price and all cost assumptions fixed and solves for the flat oil price at which cumulative (undiscounted) net cash flow is zero.`,
       ),
 

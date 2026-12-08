@@ -14,6 +14,7 @@
  */
 import { forecastNetCashFlowSeries, monthlyDiscountRate, FIXED_OPERATING_FLOOR_USD_PER_WELL_MONTH } from "../economics";
 import type { PriceDeck } from "../eia-pricing";
+import { describePriceDeck } from "../price-deck-label";
 import type { LeaseOwnership, InterestType } from "./mineral-roll";
 
 export const TX_OIL_SEVERANCE = 0.046;
@@ -67,7 +68,8 @@ export function valueLeaseInterests(
   /** A supplied operating cost per BOE; the basin midpoint otherwise. */
   loeOverrideUsdPerBoe: number | null = null,
 ): InterestValuation {
-  const priceBasis = `${deck.source === "eia_live" ? (deck.fromSnapshot ? `EIA (retrieved ${String(deck.retrievedAt).slice(0, 10)})` : "Live EIA") : deck.source === "user_input" ? "Supplied" : "Placeholder"} price deck as of ${deck.asOf}`;
+  // Source, as-of, retrieval, gas unit basis and pricing method, as printed on every surface.
+  const priceBasis = `price deck: ${describePriceDeck(deck)}`;
   const wells = Math.max(1, Math.round(producingWells));
   const none = (reason: string): InterestValuation => ({ status: "unavailable", reason, priceBasis, loeUsdPerBoe: null, producingWells: wells, leaseNri: null, leaseNriBasis: null,
     economicLimitMonths: null, economicLimitAtHorizonCap: false, royaltyUnitPv10: null, royaltyUnitPv15: null, workingInterestPv10: null, workingInterestPv15: null, baseForecast: null, remainingOilBbl: null, remainingGasMcf: null,
