@@ -518,6 +518,13 @@ if (through === Infinity) {
   record("R2", "after the re-run the roll is permission-denied", denied(lateRoll), describe(lateRoll));
   const lateFn = (await lite.admin(`select to_regprocedure('public.mineral_roll_access()') as f`)).rows[0].f;
   record("R2", "after the re-run 061's function is gone", lateFn === null, String(lateFn));
+  // Production had drifted: the documents bucket was public (found 2026-12-08). 067 must make it private again,
+  // because a public bucket serves objects by URL with no policy check.
+  await lite.admin(`insert into storage.buckets (id, name, public) values ('documents', 'documents', true) on conflict (id) do update set public = true`);
+  const rerun = await outcome(lite.db.exec(`set role postgres;\n${readFileSync(new URL("067_tenant_isolation.sql", MIGRATIONS_DIR), "utf8")}\n;reset role;`));
+  await lite.db.exec("reset role");
+  const pub = (await lite.admin(`select public from storage.buckets where id = 'documents'`)).rows[0]?.public;
+  record("AC1", "067 turns a drifted public documents bucket private", rerun.ok && pub === false, rerun.ok ? `public=${pub}` : rerun.message);
   await lite.close();
 }
 

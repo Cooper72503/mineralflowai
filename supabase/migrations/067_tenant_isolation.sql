@@ -182,6 +182,11 @@ begin
     create policy "documents authenticated select" on storage.objects for select to authenticated
       using (bucket_id = 'documents' and (storage.foldername(name))[1] = auth.uid()::text);
   end if;
+  -- 003 created the bucket private, but production had drifted to public = true (found 2026-12-08, 112 objects).
+  -- A public bucket serves objects by URL with no policy check at all, so the policies above would not apply.
+  if to_regclass('storage.buckets') is not null then
+    update storage.buckets set public = false where id = 'documents' and public;
+  end if;
 end $$;
 
 -- ── 5. 001 legacy tables: service-role only ──────────────────────────────────────────────────────────────────
