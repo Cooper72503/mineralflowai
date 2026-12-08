@@ -1,0 +1,17 @@
+# Secret scanning for this public repository (gitleaks).
+# Used by .github/workflows/secret-scan.yml and the pre-commit hook in
+# .pre-commit-config.yaml. See docs/ops/secret-scan.md.
+#
+# Rules: gitleaks' built-in default rule set, unchanged.
+#
+# Allowlist policy:
+# - Only exact, documented synthetic strings (an obviously fake test value)
+#   may be added, each with a comment naming the test that uses it.
+# - No path or directory allowlists. Never allowlist .env* files.
+# - A real credential is never allowlisted: rotate it, then remove it
+#   (docs/ops/secret-scan.md).
+
+title = "MineralFlow AI secret scan"
+
+[extend]
+useDefault = true
