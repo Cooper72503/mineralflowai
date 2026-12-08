@@ -18,6 +18,7 @@ import { createClient } from "@supabase/supabase-js";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { loadDeal } from "../lib/trrc/deal/build";
+import { mineralRollReader } from "../lib/trrc/ownership/roll-access";
 import { applyAssumptionEdits, assembleDecision } from "../lib/trrc/deal/decision-layer";
 import { renderDecisionRecordPdf } from "../lib/trrc/deal/decision-record-pdf";
 
@@ -68,11 +69,11 @@ async function main() {
 
   // 4-8 Deal: grouping, ownership, forecast, economics, decision
   const t0 = Date.now();
-  const load = await loadDeal(db, userId, packageId);
+  const load = await loadDeal(db, userId, packageId, {}, mineralRollReader(userId, db));
   check("deal", load.ready, load.ready ? `built in ${Date.now() - t0} ms` : load.reason);
   if (!load.ready) return finish(outDir, null);
   const deal = load.deal;
-  const again = await loadDeal(db, userId, packageId);
+  const again = await loadDeal(db, userId, packageId, {}, mineralRollReader(userId, db));
   const strip = (d: typeof deal) => JSON.stringify({ ...d, generatedAt: null, deck: { ...d.deck, retrievedAt: null }, sources: d.sources.map(s => ({ ...s, retrievedAt: s.label === "Price deck" ? null : s.retrievedAt })) });
   const firstDiff = (a: unknown, b: unknown, path = ""): string | null => {
     if (JSON.stringify(a) === JSON.stringify(b)) return null;

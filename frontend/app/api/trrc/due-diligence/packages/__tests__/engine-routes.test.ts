@@ -129,3 +129,38 @@ describe("engine report", () => {
     expect(loadDeal).not.toHaveBeenCalled();
   });
 });
+
+describe("county roll access (Phase 0 P0-A)", () => {
+  it("loads the deal with the server-only roll reader for the signed-in user, never the user's own client", async () => {
+    const saved = { url: process.env.NEXT_PUBLIC_SUPABASE_URL, key: process.env.SUPABASE_SERVICE_ROLE_KEY };
+    process.env.NEXT_PUBLIC_SUPABASE_URL = "http://127.0.0.1:54321";
+    process.env.SUPABASE_SERVICE_ROLE_KEY = "test-only-placeholder-not-a-key";
+    try {
+      db();
+      const userClient = await vi.mocked(createSupabaseFromRouteRequest).mock.results[0]?.value;
+      vi.mocked(loadDeal).mockResolvedValue({ ready: true, deal: { packageId: pkg } as never });
+      vi.mocked(summarizeDeal).mockReturnValue({ verdict: "REVIEW" } as never);
+      await REPORT(get(`/api/x?format=summary`), params);
+      const [dbArg, userArg, , , roll] = vi.mocked(loadDeal).mock.calls[0] as unknown as [unknown, string, string, unknown, { client: unknown; viewer: { userId: string; internal: boolean } } | null];
+      expect(userArg).toBe("owner");
+      expect(roll).not.toBeNull();
+      expect(roll!.viewer).toEqual({ userId: "owner", internal: false });
+      expect(roll!.client).not.toBe(dbArg);
+      expect(roll!.client).not.toBe(userClient);
+    } finally {
+      if (saved.url === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_URL; else process.env.NEXT_PUBLIC_SUPABASE_URL = saved.url;
+      if (saved.key === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY; else process.env.SUPABASE_SERVICE_ROLE_KEY = saved.key;
+    }
+  });
+  it("without service-role credentials the reader is absent, so ownership is reported unavailable", async () => {
+    const saved = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+    try {
+      db();
+      vi.mocked(loadDeal).mockResolvedValue({ ready: true, deal: { packageId: pkg } as never });
+      vi.mocked(summarizeDeal).mockReturnValue({ verdict: "REVIEW" } as never);
+      await REPORT(get(`/api/x?format=summary`), params);
+      expect((vi.mocked(loadDeal).mock.calls[0] as unknown[])[4]).toBeNull();
+    } finally { if (saved !== undefined) process.env.SUPABASE_SERVICE_ROLE_KEY = saved; }
+  });
+});

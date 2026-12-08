@@ -65,6 +65,7 @@ import { runOffsetAnalytics, type OffsetAnalyticsPayload, type LegalDescription 
 import { runGeologicalDueDiligence, persistGeologicalAssessment } from "./geology";
 import { loadTitleForReport, type TitleReportInput } from "./title/report-input";
 import { loadLeaseOwnership, type LeaseOwnership } from "./ownership/mineral-roll";
+import type { MineralRollReader } from "./ownership/roll-access";
 import { valueLeaseInterests, producingWellCount, type InterestValuation, TX_OIL_SEVERANCE, AD_VALOREM } from "./ownership/interest-value";
 import type { GeologicalAssessmentResult } from "./geology/types";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -2772,7 +2773,9 @@ export async function buildTrrcPdfReport(
   // back without re-running a live TRRC GIS search on every 3s poll. A
   // persistence failure is logged and never fails report generation — the
   // PDF the user is downloading right now already has the real result.
-  persistGeologyTo?: { supabase: SupabaseClient; runId: string },
+  // `roll` is the server-only mineral-roll reader for the report's viewer (ownership/roll-access.ts); without it
+  // the ownership section says the roll is unavailable.
+  persistGeologyTo?: { supabase: SupabaseClient; runId: string; roll?: MineralRollReader | null },
   // Optional — the run's linked title research scope (migration 033's
   // title_research_job_id, plus the create-run warning explaining why the
   // link is absent when it is). Passing it renders the two title pages from
@@ -2948,7 +2951,7 @@ export async function buildTrrcPdfReport(
   // matched on the RRC lease number, valued against this report's forecast.
   let ownership: LeaseOwnership = { status: "unavailable", rrcLeaseNumber: run.resolved_lease_number, sources: [], tracts: [], rejectedTracts: [], nameVerified: false, productionShareBasis: null, owners: [], reason: "Mineral roll ownership was not loaded for this report." };
   if (persistGeologyTo?.supabase && !isSampleReport) {
-    try { ownership = await loadLeaseOwnership(persistGeologyTo.supabase, { leaseNumber: run.resolved_lease_number, leaseName: identity.wellName || null }); }
+    try { ownership = await loadLeaseOwnership(persistGeologyTo.roll ?? null, { leaseNumber: run.resolved_lease_number, leaseName: identity.wellName || null }); }
     catch (error) { console.error("Mineral roll ownership failed", error); }
   }
   // Producing wells for the economic limit: TRRC's oil proration schedule for the lease.

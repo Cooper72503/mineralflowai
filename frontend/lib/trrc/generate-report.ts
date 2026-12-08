@@ -18,6 +18,7 @@ import type {
 import type { TrrcManifest } from "./manifest-builder";
 import { findUniqueLiveTitleJob } from "./title/ensure-job";
 import { deriveCoverageFromAttempts, type LiteSourceAttempt } from "./coverage";
+import { mineralRollReader, type MineralRollReader } from "./ownership/roll-access";
 
 export type GenerateReportResult =
   | { ok: true; pdfBuffer: Buffer; filename: string; run: TrrcDueDiligenceRun }
@@ -200,7 +201,7 @@ export async function generatePdfReportForRun(
     sourceAttempts: LiteSourceAttempt[],
     analogWells?: never[],
     isSampleReport?: boolean,
-    persistGeologyTo?: { supabase: SupabaseClient; runId: string },
+    persistGeologyTo?: { supabase: SupabaseClient; runId: string; roll?: MineralRollReader | null },
     titleScope?: { jobId: string | null; setupWarning: string | null },
   ) => Promise<Buffer>;
 
@@ -238,7 +239,9 @@ export async function generatePdfReportForRun(
   try {
     pdfBuffer = await buildTrrcPdfReport(
       run, manifest, findings, scorecard ?? {} as AcquisitionScorecard, production, coverage, sourceAttemptRows,
-      undefined, false, { supabase, runId },
+      // The county mineral roll is read with the server's service-role reader for this user (owner names are
+      // redacted unless the user is internal staff); every other read stays on the user's own client.
+      undefined, false, { supabase, runId, roll: mineralRollReader(userId) },
       // The explicit run -> title-job link, healed above only when exactly
       // one live scope for this account and API exists. An ambiguous scope
       // still reads as "no reviewed title", never as a guessed chain.

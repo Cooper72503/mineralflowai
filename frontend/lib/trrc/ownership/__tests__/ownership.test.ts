@@ -21,6 +21,9 @@ function db(tables: Rows) {
   };
 }
 
+/** The existing matching tests read the roll as internal staff, so owner names stay visible to their assertions. */
+const staff = (client: unknown) => ({ client: client as never, viewer: { userId: null, internal: true } });
+
 const IMPORT = { id: "imp", county: "MARTIN", tax_year: 2025, source_file_name: "4. MINERAL DATA CSV FILE 23.xlsx", source_sha256: "a".repeat(64), interest_type_basis: "inferred", status: "complete" };
 const row = (name: string, type: string, dec: number, o: { lease?: string; cad?: string; leaseName?: string; value?: number } = {}) => ({
   import_id: "imp", owner_name: name, in_care_of: null, interest_type: type, interest_type_code: null, decimal_interest: String(dec), acres: null,
@@ -39,7 +42,7 @@ describe("leaseNamesAgree", () => {
 describe("loadLeaseOwnership", () => {
   it("matches on the RRC lease number, cites the roll and verifies the lease name", async () => {
     const d = db({ mineral_roll_imports: [IMPORT], mineral_roll_interests: [row("A", "royalty", 0.2), row("B", "working_interest", 0.8), row("C", "royalty", 0.5, { lease: "99999" })] });
-    const r = await loadLeaseOwnership(d as never, { leaseNumber: "038991", leaseName: 'SHOCKLEY "3"' });
+    const r = await loadLeaseOwnership(staff(d), { leaseNumber: "038991", leaseName: 'SHOCKLEY "3"' });
     expect(r.status).toBe("matched");
     expect(r.rrcLeaseNumber).toBe("38991");
     expect(r.owners.map(o => o.ownerName)).toEqual(["B", "A"]);
@@ -56,7 +59,7 @@ describe("loadLeaseOwnership", () => {
       row("A", "royalty", 0.125, { lease: "60465", cad: "J1", leaseName: "JO MILL UNIT TR 1" }), row("B", "working_interest", 0.875, { lease: "60465", cad: "J1", leaseName: "JO MILL UNIT TR 1" }),
       row("X", "royalty", 0.25, { lease: "60465", cad: "AF", leaseName: "ANGEL-FRAZIER 9G" }), row("Y", "working_interest", 0.75, { lease: "60465", cad: "AF", leaseName: "ANGEL-FRAZIER 9G" }),
     ] });
-    const r = await loadLeaseOwnership(d as never, { leaseNumber: "60465", leaseName: "JO MILL UNIT" });
+    const r = await loadLeaseOwnership(staff(d), { leaseNumber: "60465", leaseName: "JO MILL UNIT" });
     expect(r.status).toBe("matched");
     expect(r.tracts.map(t => t.cadLeaseNumber)).toEqual(["J1"]);
     expect(r.owners.map(o => o.ownerName).sort()).toEqual(["A", "B"]);
@@ -66,7 +69,7 @@ describe("loadLeaseOwnership", () => {
 
   it("reports no match when every tract under the number belongs to another lease", async () => {
     const d = db({ mineral_roll_imports: [IMPORT], mineral_roll_interests: [row("X", "royalty", 1, { lease: "60465", cad: "AF", leaseName: "ANGEL-FRAZIER 9G" })] });
-    const r = await loadLeaseOwnership(d as never, { leaseNumber: "60465", leaseName: "JO MILL UNIT" });
+    const r = await loadLeaseOwnership(staff(d), { leaseNumber: "60465", leaseName: "JO MILL UNIT" });
     expect(r.status).toBe("no_match");
     expect(r.rejectedTracts).toHaveLength(1);
   });
@@ -76,7 +79,7 @@ describe("loadLeaseOwnership", () => {
       row("R1", "royalty", 0.25, { cad: "T1", value: 300 }), row("W1", "working_interest", 0.75, { cad: "T1", value: 900 }),
       row("R2", "royalty", 0.25, { cad: "T2", value: 100 }), row("W2", "working_interest", 0.75, { cad: "T2", value: 300 }),
     ] });
-    const r = await loadLeaseOwnership(d as never, { leaseNumber: "38991", leaseName: 'SHOCKLEY "3"' });
+    const r = await loadLeaseOwnership(staff(d), { leaseNumber: "38991", leaseName: 'SHOCKLEY "3"' });
     expect(r.tracts).toHaveLength(2);
     expect(r.tracts.every(t => !t.irregular && Math.abs(t.totals.all - 1) < 1e-9)).toBe(true);
     expect(r.tracts[0]).toMatchObject({ cadLeaseNumber: "T1", productionShare: 0.75 });
@@ -86,24 +89,29 @@ describe("loadLeaseOwnership", () => {
 
   it("flags a tract whose decimals do not reconcile instead of hiding it", async () => {
     const d = db({ mineral_roll_imports: [IMPORT], mineral_roll_interests: [row("A", "royalty", 0.6), row("B", "working_interest", 1.0)] });
-    const r = await loadLeaseOwnership(d as never, { leaseNumber: "38991", leaseName: null });
+    const r = await loadLeaseOwnership(staff(d), { leaseNumber: "38991", leaseName: null });
     expect(r.tracts[0].irregular).toBe(true);
     expect(r.owners).toHaveLength(2);
     expect(r.nameVerified).toBe(false);
   });
 
   it("states why when there is no roll, no match, or no lease number", async () => {
-    expect((await loadLeaseOwnership(db({}) as never, { leaseNumber: "38991", leaseName: null })).status).toBe("no_roll");
-    expect((await loadLeaseOwnership(db({ mineral_roll_imports: [IMPORT] }) as never, { leaseNumber: "38991", leaseName: null })).status).toBe("no_match");
-    expect((await loadLeaseOwnership(db({}) as never, { leaseNumber: null, leaseName: null })).status).toBe("unavailable");
-    // An account without the owner-data grant reads no owner rows; it is told the rows are restricted, not that the lease is absent.
-    const restricted = await loadLeaseOwnership({ ...db({ mineral_roll_imports: [IMPORT], mineral_roll_interests: [] }), rpc: async () => ({ data: false, error: null }) } as never, { leaseNumber: "38991", leaseName: null });
-    expect(restricted.status).toBe("unavailable");
-    expect(restricted.reason).toMatch(/restricted to authorised accounts/);
-    expect(restricted.owners).toEqual([]);
-    const granted = await loadLeaseOwnership({ ...db({ mineral_roll_imports: [IMPORT] }), rpc: async () => ({ data: true, error: null }) } as never, { leaseNumber: "38991", leaseName: null });
-    expect(granted.status).toBe("no_match");
-    const otherCounty = await loadLeaseOwnership(db({ mineral_roll_imports: [IMPORT] }) as never, { leaseNumber: "59990", leaseName: null, county: "MIDLAND" });
+    expect((await loadLeaseOwnership(staff(db({})), { leaseNumber: "38991", leaseName: null })).status).toBe("no_roll");
+    expect((await loadLeaseOwnership(staff(db({ mineral_roll_imports: [IMPORT] })), { leaseNumber: "38991", leaseName: null })).status).toBe("no_match");
+    expect((await loadLeaseOwnership(staff(db({})), { leaseNumber: null, leaseName: null })).status).toBe("unavailable");
+    // No server-only reader (no service-role credentials): unavailable, never "no owners".
+    const noReader = await loadLeaseOwnership(null, { leaseNumber: "38991", leaseName: null });
+    expect(noReader.status).toBe("unavailable");
+    expect(noReader.reason).toMatch(/read only on the server/);
+    expect(noReader.owners).toEqual([]);
+    // A client the database refuses (a user-scoped client after migration 067: permission denied) is reported as
+    // unavailable, not as a lease with no owners.
+    const refused = { from: () => { const q: Record<string, unknown> = { select: () => q, eq: () => q, in: () => q, order: () => q, range: () => q,
+      then: (res: (x: unknown) => unknown) => Promise.resolve(res({ data: null, error: { message: "permission denied for table mineral_roll_imports" } })) }; return q; } };
+    const denied = await loadLeaseOwnership(staff(refused), { leaseNumber: "38991", leaseName: null });
+    expect(denied.status).toBe("unavailable");
+    expect(denied.owners).toEqual([]);
+    const otherCounty = await loadLeaseOwnership(staff(db({ mineral_roll_imports: [IMPORT] })), { leaseNumber: "59990", leaseName: null, county: "MIDLAND" });
     expect(otherCounty.status).toBe("no_roll");
     expect(otherCounty.reason).toBe("No effective appraisal-district mineral roll is imported for Midland County.");
     expect(otherCounty.sources).toEqual([]);
@@ -189,16 +197,16 @@ describe("ownership identity and effective snapshot guards", () => {
     expect(leaseNamesAgree("SMITH A", "SMITH B")).toBe(false);
   });
   it("does not combine former owners with the latest tax-year owners", async () => {
-    const r = await loadLeaseOwnership(db({ mineral_roll_imports: [{ ...IMPORT, id: "old", tax_year: 2024 }, IMPORT], mineral_roll_interests: [{ ...row("FORMER", "royalty", 1), import_id: "old" }, row("CURRENT", "royalty", 1)] }) as never, { leaseNumber: "38991", leaseName: "SHOCKLEY 3", county: "MARTIN" });
+    const r = await loadLeaseOwnership(staff(db({ mineral_roll_imports: [{ ...IMPORT, id: "old", tax_year: 2024 }, IMPORT], mineral_roll_interests: [{ ...row("FORMER", "royalty", 1), import_id: "old" }, row("CURRENT", "royalty", 1)] })), { leaseNumber: "38991", leaseName: "SHOCKLEY 3", county: "MARTIN" });
     expect(r.owners.map(o => o.ownerName)).toEqual(["CURRENT"]);
     expect(r.sources.map(s => s.taxYear)).toEqual([2025]);
   });
   it("withholds conflicting snapshots in the same year", async () => {
-    const r = await loadLeaseOwnership(db({ mineral_roll_imports: [IMPORT, { ...IMPORT, id: "other" }], mineral_roll_interests: [row("A", "royalty", 1)] }) as never, { leaseNumber: "38991", leaseName: "SHOCKLEY 3" });
+    const r = await loadLeaseOwnership(staff(db({ mineral_roll_imports: [IMPORT, { ...IMPORT, id: "other" }], mineral_roll_interests: [row("A", "royalty", 1)] })), { leaseNumber: "38991", leaseName: "SHOCKLEY 3" });
     expect(r.status).toBe("unavailable"); expect(r.reason).toContain("Multiple completed roll versions");
   });
   it("never attaches another county's owners even for the same lease number and name", async () => {
-    const r = await loadLeaseOwnership(db({ mineral_roll_imports: [IMPORT], mineral_roll_interests: [row("A", "royalty", 1)] }) as never, { leaseNumber: "38991", leaseName: "SHOCKLEY 3", county: "MIDLAND" });
+    const r = await loadLeaseOwnership(staff(db({ mineral_roll_imports: [IMPORT], mineral_roll_interests: [row("A", "royalty", 1)] })), { leaseNumber: "38991", leaseName: "SHOCKLEY 3", county: "MIDLAND" });
     expect(r.status).toBe("no_roll"); expect(r.owners).toEqual([]);
   });
 });

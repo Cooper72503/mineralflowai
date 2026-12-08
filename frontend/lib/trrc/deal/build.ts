@@ -16,6 +16,7 @@ import { classifyBasin, loeMidpoint } from "../basin-benchmarks";
 import { getPriceDeck, USER_INPUT_DECK_BASIS, type PriceDeck } from "../eia-pricing";
 import { describePriceDeck, isEiaDeck } from "../price-deck-label";
 import { loadLeaseOwnership, type LeaseOwnership } from "../ownership/mineral-roll";
+import type { MineralRollReader } from "../ownership/roll-access";
 import { valueLeaseInterests, producingWellCount, type InterestValuation, type ByScenario } from "../ownership/interest-value";
 import { loadTitleForApi } from "../gold2/title-link";
 import type { TitleChainAnalysis } from "../title/chain-types";
@@ -165,7 +166,11 @@ export function scopeTitleToLease(analysis: TitleChainAnalysis, leaseApis: strin
   } };
 }
 
-export async function loadDeal(db: SupabaseClient, userId: string, packageId: string, overrides: DealOverrides = {}): Promise<DealLoad> {
+/**
+ * `roll` is the server-only mineral-roll reader (ownership/roll-access.ts) for the package owner: the county roll is
+ * never read with `db`, which is the signed-in user's own client in the web routes.
+ */
+export async function loadDeal(db: SupabaseClient, userId: string, packageId: string, overrides: DealOverrides, roll: MineralRollReader | null): Promise<DealLoad> {
   const pkg = await db.from("trrc_packages").select("id, members_json").eq("id", packageId).eq("user_id", userId).maybeSingle();
   if (pkg.error) throw Error("Package lookup failed.");
   if (!pkg.data) throw Error("Package not found.");
@@ -282,7 +287,7 @@ export async function loadDeal(db: SupabaseClient, userId: string, packageId: st
     const window = fitPhase ? fitArpsDeclineWindowed(fitPhase === "oil" ? reported.oil : reported.gas) : null;
     const basin = classifyBasin(identity.field || null, identity.county || null);
 
-    const ownership = await loadLeaseOwnership(db, { leaseNumber: stream.leaseNumber, leaseName: identity.wellName || null, county: identity.county || null });
+    const ownership = await loadLeaseOwnership(roll, { leaseNumber: stream.leaseNumber, leaseName: identity.wellName || null, county: identity.county || null });
     const valuation = valueLeaseInterests(ownership, { monthlyOilBbl: reported.oil, monthlyGasMcf: reported.gas, fieldName: identity.field || null, county: identity.county || null }, deck, producing.count, loeOverride);
 
     // Regulatory flags across every well on the lease, each stated once.

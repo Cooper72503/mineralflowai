@@ -22,8 +22,9 @@
  * A unit crossing a county line is carried by each county it enters, so every
  * complete import is searched, not only the well's own county.
  */
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { selectAll } from "../title/select-all";
+import type { MineralRollReader } from "./roll-access";
+import { redactLeaseOwnership } from "./redact";
 
 export type InterestType = "royalty" | "overriding_royalty" | "working_interest" | "unknown";
 type Totals = Record<InterestType, number> & { all: number };
@@ -76,6 +77,8 @@ export interface LeaseOwnership {
   /** Every attached owner, largest decimal first. */
   owners: RollOwner[];
   reason: string | null;
+  /** True when owner names were replaced by ordinal labels for a viewer who is not internal staff (redact.ts). */
+  ownerNamesWithheld?: boolean;
 }
 
 const num = (v: unknown) => (v === null || v === undefined || v === "" ? null : Number(v));
@@ -96,7 +99,18 @@ function empty(status: LeaseOwnership["status"], rrcLeaseNumber: string | null, 
   return { status, rrcLeaseNumber, sources, tracts: [], rejectedTracts, nameVerified: false, productionShareBasis: null, owners: [], reason };
 }
 
-export async function loadLeaseOwnership(supabase: SupabaseClient, lease: { leaseNumber: string | null; leaseName: string | null; county?: string | null }): Promise<LeaseOwnership> {
+/**
+ * Owners of record for one lease, read with the server-only roll reader (roll-access.ts) and returned through the
+ * redaction boundary (redact.ts) for the reader's viewer. Without a reader (no service-role credentials on this
+ * server) ownership is "unavailable", never "no owners".
+ */
+export async function loadLeaseOwnership(roll: MineralRollReader | null, lease: { leaseNumber: string | null; leaseName: string | null; county?: string | null }): Promise<LeaseOwnership> {
+  if (!roll) return empty("unavailable", lease.leaseNumber?.replace(/\D/g, "").replace(/^0+(?=\d)/, "") || null,
+    "Owner records from the appraisal-district mineral roll are read only on the server, and this server has no service-role access configured.");
+  return redactLeaseOwnership(await readLeaseOwnership(roll.client, lease), roll.viewer);
+}
+
+async function readLeaseOwnership(supabase: MineralRollReader["client"], lease: { leaseNumber: string | null; leaseName: string | null; county?: string | null }): Promise<LeaseOwnership> {
   const rrc = lease.leaseNumber?.replace(/\D/g, "").replace(/^0+(?=\d)/, "") || null;
   if (!rrc) return empty("unavailable", null, "The API did not resolve to an RRC lease number, so the mineral roll cannot be matched.");
 
@@ -120,13 +134,8 @@ export async function loadLeaseOwnership(supabase: SupabaseClient, lease: { leas
   const allSources: RollSource[] = imports.map(i => ({ county: String(i.county), taxYear: Number(i.tax_year), fileName: String(i.source_file_name), sha256: String(i.source_sha256), interestTypeBasis: (i.interest_type_basis as string | null) ?? null }));
   const rollNames = allSources.map(s => `${s.county} ${s.taxYear}`).join(", ");
   if (!rows.length) {
-    // Owner rows are readable only by accounts granted owner data (migration 061); an empty read for an account
-    // without the grant says so rather than implying the lease is not on the roll.
-    if (typeof (supabase as { rpc?: unknown }).rpc === "function") {
-      const access = await supabase.rpc("mineral_roll_access");
-      if (!access.error && access.data === false)
-        return empty("unavailable", rrc, "Owner records from the appraisal-district mineral roll are restricted to authorised accounts while owner-data access controls are completed.");
-    }
+    // The reader is the service role, so an empty read means no row carries this lease. (A client without roll
+    // privileges is refused with an error above, never handed an empty result: migration 067.)
     // Say the real reason when the lease's own county has no roll, and cite no other county's roll.
     const county = (lease.county ?? "").trim().toUpperCase();
     if (county && !allSources.some(src => src.county.toUpperCase() === county)) {

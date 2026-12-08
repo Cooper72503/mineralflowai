@@ -15,6 +15,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { createSupabaseFromRouteRequest } from "@/lib/supabase/from-route-request";
 import { loadDeal, summarizeDeal } from "@/lib/trrc/deal/build";
+import { mineralRollReader } from "@/lib/trrc/ownership/roll-access";
 import { renderDealPdf } from "@/lib/trrc/deal/pdf";
 import { applyAssumptionEdits, assembleDecision } from "@/lib/trrc/deal/decision-layer";
 import { renderDecisionRecordPdf } from "@/lib/trrc/deal/decision-record-pdf";
@@ -42,7 +43,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   if (Object.values(overrides).some(v => v === undefined)) return NextResponse.json({ ok: false, error: "Overrides must be positive numbers." }, { status: 400 });
 
   try {
-    const load = await loadDeal(db, user.id, packageId, overrides as { oilUsdBbl: number | null; gasUsdMcf: number | null; loeUsdPerBoe: number | null });
+    const load = await loadDeal(db, user.id, packageId, overrides as { oilUsdBbl: number | null; gasUsdMcf: number | null; loeUsdPerBoe: number | null }, mineralRollReader(user.id));
     if (!load.ready) return NextResponse.json({ ok: false, ready: false, error: load.reason, progress: load.progress }, { status: 409, headers: { "Cache-Control": "private, no-store" } });
     if (q.get("format") === "json") return NextResponse.json({ ok: true, deal: load.deal }, { headers: { "Cache-Control": "private, no-store" } });
     if (q.get("format") === "summary") return NextResponse.json({ ok: true, summary: summarizeDeal(load.deal) }, { headers: { "Cache-Control": "private, no-store" } });
@@ -72,7 +73,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const body = Body.safeParse(await request.json().catch(() => null));
   if (!body.success) return NextResponse.json({ ok: false, error: "Send { assumptions: { [leaseKey]: { field: value } } }." }, { status: 400 });
   try {
-    const load = await loadDeal(db, user.id, packageId);
+    const load = await loadDeal(db, user.id, packageId, {}, mineralRollReader(user.id));
     if (!load.ready) return NextResponse.json({ ok: false, ready: false, error: load.reason, progress: load.progress }, { status: 409, headers: { "Cache-Control": "private, no-store" } });
     return decisionRecord(load.deal, body.data.assumptions);
   } catch (e) {
