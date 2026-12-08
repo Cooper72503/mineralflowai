@@ -29,6 +29,23 @@ jobs:
         working-directory: worker
       - run: npm run build
         working-directory: worker
+      # Phase 0 P0-A: tenant-isolation matrix on real PostgreSQL roles (pglite, pinned by version and tarball
+      # SHA-512), the same matrix failing on the pre-067 schema, the existing PostgreSQL policy tests, and the
+      # database-backed owner-PII test. Runs before gold2 because gold2 is expected to fail.
+      - name: RLS tenant-isolation matrix and owner-PII tests (pglite)
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/pglite"; mkdir -p "$dir"
+          npm pack @electric-sql/pglite@0.2.17 --pack-destination "$dir" --silent
+          echo "a84a4a453da851a5831fab634712c78ddccca915066039c66652ab9cbe1d27bec954c70fd87a68dcd6273923ca75975e79ce7b07a40fa6b094160d2989cc793f  $dir/electric-sql-pglite-0.2.17.tgz" | sha512sum -c -
+          npm install --prefix "$dir" --no-save --no-package-lock --ignore-scripts "$dir/electric-sql-pglite-0.2.17.tgz"
+          export PGLITE_PATH="$dir/node_modules/@electric-sql/pglite/dist/index.js"
+          node supabase/tests/tenant-isolation.mjs "$PGLITE_PATH"
+          node supabase/tests/tenant-isolation.mjs "$PGLITE_PATH" --through=62 --expect-failures
+          for t in atomic-dd-intake durable-packages mineral-finder portfolio-records reviewed-mineral-positions run-title-link; do
+            node "supabase/tests/$t.mjs" "$PGLITE_PATH"
+          done
+          (cd frontend && npx vitest run lib/trrc/ownership/__tests__/pii-sentinel.db.test.ts)
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
