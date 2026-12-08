@@ -134,7 +134,7 @@ describe("county roll access (Phase 0 P0-A)", () => {
   it("loads the deal with the server-only roll reader for the signed-in user, never the user's own client", async () => {
     const saved = { url: process.env.NEXT_PUBLIC_SUPABASE_URL, key: process.env.SUPABASE_SERVICE_ROLE_KEY };
     process.env.NEXT_PUBLIC_SUPABASE_URL = "http://127.0.0.1:54321";
-    process.env.SUPABASE_SERVICE_ROLE_KEY = "test-only-placeholder-not-a-key";
+    process.env.SUPABASE_SERVICE_ROLE_KEY = "x"; // any non-empty value; no network call is made
     try {
       db();
       const userClient = await vi.mocked(createSupabaseFromRouteRequest).mock.results[0]?.value;
