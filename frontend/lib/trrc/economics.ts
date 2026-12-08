@@ -504,6 +504,7 @@ export function computeEconomics(
   const oilWindow = fitArpsDeclineWindowed(monthlyOilBbl);
   const oilFit = oilWindow.fit;
   const gasFit = fitArpsDeclineWindowed(monthlyGasMcf).fit;
+  // Live EIA, recorded EIA (eia_snapshot) and supplied decks are valued, all in $/Mcf; the placeholder never is.
   const validPrices = priceDeck.source !== "static_fallback" && Object.values(priceDeck.scenarios).every(p => Number.isFinite(p.oilUsdBbl) && p.oilUsdBbl >= 0 && Number.isFinite(p.gasUsdMcf) && p.gasUsdMcf >= 0);
   const sufficientData = (oilFit !== null || gasFit !== null) && validPrices;
   const unavailableReason = !validPrices ? "Unavailable: a sourced or explicitly supplied price deck is required; placeholder fallback prices are not valued."
