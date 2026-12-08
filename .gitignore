@@ -14,3 +14,17 @@ worker/dist/
 
 # Reproducible local audit logs and raw diagnostic HTML.
 audit-work/
+
+# Public repository: environment files, private keys and service-account
+# credentials are never committed (docs/ops/secret-scan.md).
+.env*
+*.pem
+*.key
+*service-account*.json
+*service_account*.json
+
+# Local bulk-data downloads and database dumps stay outside git (the TRRC
+# bulk store lives at MINERALFLOW_BULK_DIR, outside the repository).
+*.dump
+/dumps/
+/bulk-data/
