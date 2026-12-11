@@ -1,7 +1,9 @@
 -- Phase 0 P0-A: signed-in users can no longer write their own profiles or subscriptions rows.
 --
--- APPLY ONLY AFTER P0-B IS LIVE. Until P0-B ships, /api/activate-trial writes public.profiles with the signed-in
--- user's own client; applying this first stops new sign-ups from starting a trial.
+-- DO NOT APPLY THIS FILE UNTIL P0-B'S CODE IS DEPLOYED AND LIVE IN PRODUCTION. Apply 067 first; apply 068 only
+-- after the P0-B frontend (trial activation with the service role) is serving traffic. Before that,
+-- /api/activate-trial writes public.profiles with the signed-in user's own client, and applying 068 early stops new
+-- sign-ups from starting a trial. Phase 0's migrations end here: 067, then 068.
 --
 -- No repo migration creates public.profiles or public.subscriptions (they were made in the Supabase dashboard), so
 -- this file assumes nothing about their columns and only touches them when they exist. Afterwards:

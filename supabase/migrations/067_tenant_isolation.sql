@@ -22,6 +22,7 @@
 -- basin_operators, eia_price_snapshots, trrc_well_log_lists, trrc_well_logs, log_library_files) are not touched.
 --
 -- Deploy order: deploy the frontend that reads the rolls with the service role first, then apply this file.
+-- 068 (profiles/subscriptions write lockdown) is separate and goes live only after P0-B's code is live.
 -- If 044-050 or 060-062 are applied after this file, re-run this file: every section is guarded and idempotent.
 -- Rollback sketch (not applied; it re-opens the exposure): supabase/migrations/rollback/067_rollback.sql.
 
