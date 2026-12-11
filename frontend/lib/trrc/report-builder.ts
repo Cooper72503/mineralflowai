@@ -66,6 +66,7 @@ import { runGeologicalDueDiligence, persistGeologicalAssessment } from "./geolog
 import { loadTitleForReport, type TitleReportInput } from "./title/report-input";
 import { loadLeaseOwnership, type LeaseOwnership } from "./ownership/mineral-roll";
 import type { MineralRollReader } from "./ownership/roll-access";
+import { OWNER_LABEL_NOTE } from "./ownership/redact";
 import { valueLeaseInterests, producingWellCount, type InterestValuation, TX_OIL_SEVERANCE, AD_VALOREM } from "./ownership/interest-value";
 import type { GeologicalAssessmentResult } from "./geology/types";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -2093,6 +2094,7 @@ export function OwnershipSection({ ownership, valuation, trrcLeaseName, repeatHe
           cell(w.dec, fmtDec(o.decimal), false, "right"), cell(w.base, v ? fmtUsd(v.base) : "—", false, "right"), cell(w.stress, v ? fmtUsd(v.stress) : "—", false, "right"), cell(w.upside, v ? fmtUsd(v.upside) : "—", false, "right"));
       }),
     ]),
+    ownership.ownerNamesWithheld ? React.createElement(Text, { style: [S.noteText, { marginTop: 6 }] }, OWNER_LABEL_NOTE) : null,
     React.createElement(Text, { style: [S.noteText, { marginTop: 6 }] }, `Interest labels: ${ownership.sources[0]?.interestTypeBasis ?? "as coded on the roll."} Owner mailing addresses are held in the dataset and are not printed in this report.`),
   );
 }

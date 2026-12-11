@@ -14,6 +14,7 @@ import { C, S as baseStyles, fmtUsd, fmtDec, TYPE_LABEL, ProductionChart } from 
 import type { Deal, DealLease } from "./build";
 import type { DealDecisionRecord, LeaseDecisionRecord, Finding } from "./decision-layer";
 import { ownerValuesUnder, summarizeReasons } from "./decision-layer";
+import { OWNER_LABEL_NOTE } from "../ownership/redact";
 import type { AssumptionBasis, EconomicsAssumptions } from "../economics-provider";
 import type { Verdict } from "./underwriting";
 
@@ -352,7 +353,8 @@ function Title({ inp, only }: { inp: DecisionRecordInput; only: number }) {
           ...l.ownership.tracts.flatMap(tr => tr.owners).map((o, j) => {
             const v = values.get(`${o.tractKey ?? o.cadLeaseNumber ?? ""}|${o.sourceRow}`);
             return e(Tr, { key: j, i: j, cols: [[o.ownerName, 220], [TYPE_LABEL[o.interestType], 90], [fmtDec(o.decimal), 80, "right"], [v === null || v === undefined ? "—" : fmtUsd(v), 90, "right"]] });
-          }))
+          }),
+          l.ownership.ownerNamesWithheld ? Note(OWNER_LABEL_NOTE) : null)
       : Bullet(`Appraisal-roll cross-check unavailable: ${(l.ownership.reason ?? "no roll matched").replace(/\.+$/, "")}. This is separate from the clerk-document ownership analysis above. The economics use the stated assumption; no seller interest is established by that assumption.`, "no", C.yellow));
 }
 

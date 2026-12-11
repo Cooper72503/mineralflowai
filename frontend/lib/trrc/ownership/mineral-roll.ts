@@ -56,8 +56,8 @@ export interface RollTract {
   totals: Totals;
   /** True when this tract's decimals do not sum to about 1 (0.95-1.05). */
   irregular: boolean;
-  /** The appraisal district's market value of all interests in the tract. */
-  marketValue: number;
+  /** The appraisal district's market value of all interests in the tract; null when withheld (redact.ts). */
+  marketValue: number | null;
   /** Share of lease production attributed to this tract (sums to 1 over attached tracts). */
   productionShare: number;
 }
@@ -77,7 +77,7 @@ export interface LeaseOwnership {
   /** Every attached owner, largest decimal first. */
   owners: RollOwner[];
   reason: string | null;
-  /** True when owner names were replaced by ordinal labels for a viewer who is not internal staff (redact.ts). */
+  /** True when owner names were replaced by ordinal labels, and acres and market values removed, for a viewer who is not internal staff (redact.ts). */
   ownerNamesWithheld?: boolean;
 }
 
@@ -192,11 +192,11 @@ async function readLeaseOwnership(supabase: MineralRollReader["client"], lease: 
 
   // Share lease production across tracts by the appraisal district's own
   // valuation of each; equal shares only when the roll carries no values.
-  const totalValue = tracts.reduce((s, t) => s + t.marketValue, 0);
+  const totalValue = tracts.reduce((s, t) => s + (t.marketValue ?? 0), 0);
   let productionShareBasis: string | null = null;
   if (tracts.length === 1) tracts[0].productionShare = 1;
   else if (totalValue > 0) {
-    for (const t of tracts) t.productionShare = t.marketValue / totalValue;
+    for (const t of tracts) t.productionShare = (t.marketValue ?? 0) / totalValue;
     productionShareBasis = `Lease production is shared across the ${tracts.length} appraisal tracts in proportion to the appraisal district's market value of each tract.`;
   } else {
     for (const t of tracts) t.productionShare = 1 / tracts.length;

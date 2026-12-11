@@ -29,6 +29,25 @@ export const sentinelPii = (n: number) => ({
   privacy_code: `SENTINEL-PRIV-${n}-7F3A`,
 });
 
+/** Sentinel acres and market values: distinctive numbers that appear in no other figure. Customers must never see them. */
+export const SENTINEL_ACRES = [7310.731, 7320.732, 7330.733];
+export const SENTINEL_MARKET = [7317317.31, 7327327.32, 7337337.33];
+/** The tract's market value: the sum of its owners' values, computed the way mineral-roll.ts does. */
+export const SENTINEL_TRACT_MARKET = SENTINEL_MARKET.reduce((s, v) => s + v, 0);
+
+/** Every way a sentinel number could be printed: raw, with thousands separators, and rounded. */
+function numberForms(v: number): string[] {
+  return [...new Set([String(v), v.toLocaleString("en-US", { maximumFractionDigits: 6 }), Math.round(v).toLocaleString("en-US"), String(Math.round(v))])];
+}
+const escape = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/** Sentinel acres / market values found in the text (each form bounded so it cannot match inside a longer number). */
+export function numericLeaks(text: string): string[] {
+  const found: string[] = [];
+  for (const v of [...SENTINEL_ACRES, ...SENTINEL_MARKET, SENTINEL_TRACT_MARKET])
+    for (const f of numberForms(v)) if (new RegExp(`(?<![\\d.,])${escape(f)}(?![\\d])`).test(text)) found.push(f);
+  return found;
+}
+
 export const ROLL_LEASE = { leaseNumber: "054321", leaseName: "TEST SENTINEL UNIT", county: "TESTCOUNTY" };
 export const ROLL_IMPORT_ID = "11111111-2222-4333-8444-555555555555";
 export const ROLL_IMPORT = { id: ROLL_IMPORT_ID, county: "TESTCOUNTY", tax_year: 2025, source_file_name: "TEST-ROLL.csv", source_sha256: "d".repeat(64),
@@ -41,7 +60,7 @@ export const ROLL_ROWS = [
 ].map(({ interest_type, decimal_interest, n }) => ({
   import_id: ROLL_IMPORT_ID, county: "TESTCOUNTY", tax_year: 2025, rrc_lease_number: "54321", cad_lease_number: "TST1", lease_name: "TEST SENTINEL UNIT",
   operator_name: "TEST OPERATOR LLC", legal_description: "SEC 1 BLK 1 TEST SURVEY", interest_type_code: null, interest_type, decimal_interest,
-  acres: 640, market_value: 1000 * (n + 1), source_row: n + 2, ...sentinelPii(n),
+  acres: SENTINEL_ACRES[n], market_value: SENTINEL_MARKET[n], source_row: n + 2, ...sentinelPii(n),
 }));
 
 export const DECK: PriceDeck = { source: "eia_live", asOf: "2026-08", wtiSpotUsdBbl: 80, henryHubUsdMcf: 3,
@@ -77,7 +96,8 @@ async function pdfText(pdf: Buffer): Promise<string> {
  * JSON), the deal model (?format=json / ?format=engine), the on-screen summary (?format=summary), the Decision
  * Record model and PDF, the acquisition PDF, and the run report's ownership page (PDF).
  */
-export async function customerOutputs(ownership: LeaseOwnership, valuation: InterestValuation): Promise<{ name: string; text: string }[]> {
+export interface Output { name: string; text: string; /** The output carries the owner table (decimal and interest type per owner). */ owners: "json" | "pdf" | null; pdf: boolean }
+export async function customerOutputs(ownership: LeaseOwnership, valuation: InterestValuation): Promise<{ outputs: Output[]; record: unknown }> {
   const fx = auditFixture({ deck: DECK });
   const lease = fx.deal.leases[0];
   lease.ownership = ownership; lease.valuation = valuation; lease.offers = offersFor(valuation);
@@ -94,18 +114,21 @@ export async function customerOutputs(ownership: LeaseOwnership, valuation: Inte
   const run = { id: "00000000-0000-4000-8000-0000000000ff", original_input: "4200000001", resolved_lease_number: ROLL_LEASE.leaseNumber } as never;
   const runPdf = await renderToBuffer(React.createElement(Document, {}, React.createElement(OwnershipPage,
     { run, id: { apiNumber: "42-000-00001", wellName: ROLL_LEASE.leaseName, county: "TESTCOUNTY" } as never, ownership, valuation, generatedAt: "2026-12-07T00:00:00Z" })) as never);
-  return [
-    { name: "ownership load (JSON)", text: JSON.stringify(ownership) },
-    { name: "interest valuation (JSON)", text: JSON.stringify(valuation) },
-    { name: "deal model (?format=json)", text: JSON.stringify({ ok: true, deal: fx.deal }) },
-    { name: "deal engine model (?format=engine)", text: JSON.stringify({ ok: true, deal: fx.deal, starting: start.byLease }) },
-    { name: "on-screen summary (?format=summary)", text: JSON.stringify(summarizeDeal(fx.deal)) },
-    { name: "Decision Record model (JSON)", text: JSON.stringify(record) },
-    { name: "Decision Record PDF (text)", text: await pdfText(decisionPdf) },
-    { name: "acquisition report PDF (text)", text: await pdfText(acquisitionPdf) },
-    { name: "run report ownership page PDF (text)", text: await pdfText(runPdf) },
+  const outputs: Output[] = [
+    { name: "ownership load (JSON)", text: JSON.stringify(ownership), owners: "json", pdf: false },
+    { name: "interest valuation (JSON)", text: JSON.stringify(valuation), owners: "json", pdf: false },
+    { name: "deal model (?format=json)", text: JSON.stringify({ ok: true, deal: fx.deal }), owners: "json", pdf: false },
+    { name: "deal engine model (?format=engine)", text: JSON.stringify({ ok: true, deal: fx.deal, starting: start.byLease }), owners: "json", pdf: false },
+    { name: "on-screen summary (?format=summary)", text: JSON.stringify(summarizeDeal(fx.deal)), owners: null, pdf: false },
+    { name: "Decision Record model (JSON)", text: JSON.stringify(record), owners: null, pdf: false },
+    { name: "Decision Record PDF (text)", text: await pdfText(decisionPdf), owners: "pdf", pdf: true },
+    { name: "acquisition report PDF (text)", text: await pdfText(acquisitionPdf), owners: "pdf", pdf: true },
+    { name: "run report ownership page PDF (text)", text: await pdfText(runPdf), owners: "pdf", pdf: true },
   ];
+  return { outputs, record };
 }
 
 /** Whitespace is removed before matching so a sentinel wrapped across lines or text runs is still found. */
 export const leaks = (text: string) => text.replace(/\s+/g, "").includes(SENTINEL_MARK);
+/** Whitespace-insensitive containment, for PDF text that wraps across lines. */
+export const containsLoose = (text: string, phrase: string) => text.replace(/\s+/g, "").includes(phrase.replace(/\s+/g, ""));
