@@ -20,5 +20,10 @@ export default async function OnboardingPage() {
     redirect("/dashboard");
   }
 
+  // A paid plan whose payment failed or that ended: update payment or resubscribe, never a new MFAI trial.
+  if (trialStatus.state === "past_due" || trialStatus.state === "lapsed") {
+    redirect("/billing");
+  }
+
   return <OnboardingClient email={user.email ?? ""} />;
 }

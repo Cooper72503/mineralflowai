@@ -2,13 +2,11 @@ import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { fetchTrialStatus } from "@/lib/trial/trial-status";
+import { isProductionRuntime, trialGateRedirect } from "@/lib/trial/trial-gate";
 import { Sidebar } from "../components/Sidebar";
 import { TrialBanner } from "../components/TrialBanner";
 
 export const dynamic = "force-dynamic";
-
-// Routes accessible even when trial is expired
-const ALWAYS_ALLOWED = ["/billing", "/trial-expired", "/settings"];
 
 export default async function AppLayout({
   children,
@@ -33,21 +31,12 @@ export default async function AppLayout({
   // Middleware handles unauthenticated → /login, but guard here too
   if (!user) redirect("/login");
 
-  const alwaysAllowed = ALWAYS_ALLOWED.some(
-    (p) => pathname === p || pathname.startsWith(`${p}/`)
-  );
-
   const trialStatus = await fetchTrialStatus(supabase, user.id);
 
-  if (!alwaysAllowed) {
-    if (trialStatus.state === "no_trial") {
-      redirect("/onboarding");
-    }
-    if (trialStatus.state === "expired") {
-      redirect("/trial-expired");
-    }
-    // "error" = table not set up yet — fail open so setup isn't blocked
-  }
+  // no_trial → /onboarding, expired → /trial-expired, past_due/lapsed → /billing, and in production an
+  // unverifiable account ("error") → /account-check. ALWAYS_ALLOWED paths are never redirected.
+  const target = trialGateRedirect(trialStatus, pathname, isProductionRuntime());
+  if (target) redirect(target);
 
   const daysLeft =
     trialStatus.state === "active" ? trialStatus.daysLeft : null;

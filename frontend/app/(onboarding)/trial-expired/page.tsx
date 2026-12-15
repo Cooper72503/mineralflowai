@@ -19,6 +19,11 @@ export default async function TrialExpiredPage() {
     redirect("/dashboard");
   }
 
+  // A paid plan whose payment failed or that ended: /billing (update payment or resubscribe), not the trial page.
+  if (trialStatus.state === "past_due" || trialStatus.state === "lapsed") {
+    redirect("/billing");
+  }
+
   return (
     <div style={{
       width: "100%",
