@@ -42,32 +42,24 @@ export async function POST(req: NextRequest) {
         const session = event.data.object as Stripe.Checkout.Session;
         if (session.mode !== "subscription") break;
 
-        const userId = session.metadata?.supabase_user_id;
-        if (!userId) break;
-
         const subId = session.subscription as string;
         const sub = await getStripe().subscriptions.retrieve(subId);
-        await upsertSubscription(supabase, userId, session.customer as string, sub);
+
+        // Checkout puts supabase_user_id on the subscription (subscription_data.metadata), not on the
+        // session, so reading session.metadata alone dropped every completed checkout.
+        const userId =
+          session.metadata?.supabase_user_id ||
+          (await userIdForSubscription(supabase, sub, session.customer as string));
+        if (userId) await upsertSubscription(supabase, userId, session.customer as string, sub);
         break;
       }
 
       case "customer.subscription.updated":
       case "customer.subscription.deleted": {
         const sub = event.data.object as Stripe.Subscription;
-        const userId = sub.metadata?.supabase_user_id;
-        if (!userId) {
-          // Look up by customer id
-          const { data } = await supabase
-            .from("subscriptions")
-            .select("user_id")
-            .eq("stripe_customer_id", sub.customer as string)
-            .maybeSingle();
-          if (data?.user_id) {
-            await upsertSubscription(supabase, data.user_id, sub.customer as string, sub);
-          }
-        } else {
-          await upsertSubscription(supabase, userId, sub.customer as string, sub);
-        }
+        const customerId = sub.customer as string;
+        const userId = await userIdForSubscription(supabase, sub, customerId);
+        if (userId) await upsertSubscription(supabase, userId, customerId, sub);
         break;
       }
 
@@ -80,6 +72,22 @@ export async function POST(req: NextRequest) {
   }
 
   return respond(200, { received: true });
+}
+
+/** The user a Stripe subscription belongs to: its own metadata, else the row checkout stored for the customer. */
+async function userIdForSubscription(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  supabase: any,
+  sub: Stripe.Subscription,
+  customerId: string
+): Promise<string | null> {
+  if (sub.metadata?.supabase_user_id) return sub.metadata.supabase_user_id;
+  const { data } = await supabase
+    .from("subscriptions")
+    .select("user_id")
+    .eq("stripe_customer_id", customerId)
+    .maybeSingle();
+  return data?.user_id ?? null;
 }
 
 async function upsertSubscription(
