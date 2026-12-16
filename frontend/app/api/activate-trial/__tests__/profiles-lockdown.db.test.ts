@@ -9,6 +9,7 @@ import { NextRequest } from "next/server";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { openRlsDatabase } from "../../../../../supabase/tests/rls-harness.mjs";
 import { pgliteClient } from "../../../../../supabase/tests/pglite-client.mjs";
+import { connectPg } from "../../../../../supabase/tests/pg-wire.mjs";
 import { fetchTrialStatus } from "@/lib/trial/trial-status";
 import { trialGateRedirect } from "@/lib/trial/trial-gate";
 
@@ -16,9 +17,9 @@ type Session = { query: (sql: string, params?: unknown[]) => Promise<{ rows: Rec
 type Harness = { admin: Session["query"]; asUser: <T>(uid: string, fn: (db: Session) => Promise<T>) => Promise<T>;
   asService: <T>(fn: (db: Session) => Promise<T>) => Promise<T>; close: () => Promise<void> };
 
-const mocks = vi.hoisted(() => ({ uid: "", service: null as unknown, event: null as unknown, retrieve: vi.fn() }));
+const mocks = vi.hoisted(() => ({ uid: "", service: null as unknown, queue: [] as unknown[], event: null as unknown, retrieve: vi.fn() }));
 vi.mock("@/lib/supabase/from-route-request", () => ({ createSupabaseFromRouteRequest: async () => ({ auth: { getUser: async () => ({ data: { user: { id: mocks.uid } }, error: null }) } }) }));
-vi.mock("@/lib/supabase/admin", () => ({ createServiceRoleClient: () => mocks.service }));
+vi.mock("@/lib/supabase/admin", () => ({ createServiceRoleClient: () => mocks.queue.shift() ?? mocks.service }));
 vi.mock("@supabase/supabase-js", () => ({ createClient: () => mocks.service }));
 vi.mock("@/lib/stripe", () => ({ STRIPE_CONFIGURED: true, getStripe: () => ({ webhooks: { constructEvent: () => mocks.event }, subscriptions: { retrieve: mocks.retrieve } }) }));
 
@@ -74,6 +75,32 @@ describe.skipIf(!enabled).each([["before 068 (P0-B just shipped)", 67], ["after 
     const results = await activate(id, 5);
     expect(results.filter(r => !r.already)).toHaveLength(1);
     expect(new Set(results.map(r => r.at))).toEqual(new Set([(await profileOf(id))!.trial_started_at]));
+  });
+
+  // pglite has one connection, so this part needs a PostgreSQL server: the second call really waits on the first.
+  it.runIf(!!process.env.RLS_PG_URL).each([["no profile row yet", false], ["an existing fresh profile", true]])("two connections at once, %s: the waiting call returns the first call's timestamp", async (_case, exists) => {
+    const id = await user(exists ? { trial_started_at: null, subscription_status: "none" } : undefined);
+    const url = new URL(process.env.RLS_PG_URL!);
+    url.pathname = `/${(await h.admin(`select current_database() as d`)).rows[0].d}`;
+    const conns = await Promise.all([connectPg(url.toString()), connectPg(url.toString())]);
+    try {
+      for (const c of conns) await c.exec("set role service_role");
+      const call = (c: unknown) => { mocks.uid = id; mocks.queue.push(pgliteClient(c as never)); return activateRoute(new Request("https://app.example/api/activate-trial", { method: "POST" })).then(r => r.json()); };
+      await conns[0].exec("begin");
+      const first = await call(conns[0]);
+      let secondDone = false;
+      const pending = call(conns[1]).then(b => { secondDone = true; return b; });
+      await new Promise(r => setTimeout(r, 300));
+      expect(secondDone).toBe(false); // blocked on the uncommitted row
+      await conns[0].exec("commit");
+      const second = await pending;
+      expect([first.already_active, second.already_active]).toEqual([false, true]);
+      expect(iso(second.trial_started_at)).toBe(iso(first.trial_started_at));
+      expect((await profileOf(id))!.trial_started_at).toBe(iso(first.trial_started_at));
+    } finally {
+      mocks.queue.length = 0;
+      for (const c of conns) await c.close();
+    }
   });
 
   it.each(["active", "past_due", "cancelled", "expired", "trialing"])("an existing %s profile keeps its status and timestamp", async (subscription_status) => {

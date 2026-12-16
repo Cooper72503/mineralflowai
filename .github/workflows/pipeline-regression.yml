@@ -46,6 +46,8 @@ jobs:
             node "supabase/tests/$t.mjs" "$PGLITE_PATH"
           done
           (cd frontend && npx vitest run lib/trrc/ownership/__tests__/pii-sentinel.db.test.ts)
+          # Phase 0 P0-B: trial activation, the Stripe webhook and the trial gate, before and after 068.
+          (cd frontend && npx vitest run app/api/activate-trial/__tests__/profiles-lockdown.db.test.ts)
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
