@@ -13,6 +13,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { searchNewDrillPermits } from "@/lib/trrc/permit-tracker/fetch-permits";
 import { sendPermitAlertSms } from "@/lib/notifications/sms";
+import { subscriptionGrantsAccess } from "@/lib/trial/trial-status";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -68,19 +69,20 @@ export async function GET(request: NextRequest) {
 
   // 2. Paid-plan gate — enforced here too, not just in the UI, since a
   // subscription row surviving a lapsed plan (e.g. a downgrade) must never
-  // still cost real SMS spend.
+  // still cost real SMS spend. Same rule as the app's gate: the Stripe-backed
+  // `subscriptions` row is "active" or "trialing" (lib/trial/trial-status.ts).
   const userIds = Array.from(new Set(allSubs.map((s) => s.user_id)));
-  const { data: profiles, error: profilesError } = await supabase
-    .from("profiles")
-    .select("id, subscription_status")
-    .in("id", userIds);
+  const { data: billing, error: billingError } = await supabase
+    .from("subscriptions")
+    .select("user_id, status")
+    .in("user_id", userIds);
 
-  if (profilesError) {
-    return NextResponse.json({ ok: false, error: profilesError.message }, { status: 500 });
+  if (billingError) {
+    return NextResponse.json({ ok: false, error: billingError.message }, { status: 500 });
   }
 
   const paidUserIds = new Set(
-    (profiles ?? []).filter((p) => p.subscription_status === "active").map((p) => p.id)
+    (billing ?? []).filter((b) => subscriptionGrantsAccess(b.status)).map((b) => b.user_id)
   );
   const subs = allSubs.filter((s) => paidUserIds.has(s.user_id) && s.counties.length > 0);
   if (subs.length === 0) {
