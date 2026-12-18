@@ -1,8 +1,9 @@
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
-import { fetchTrialStatus } from "@/lib/trial/trial-status";
+import { fetchTrialStatus, type TrialStatus } from "@/lib/trial/trial-status";
 import { isProductionRuntime, trialGateRedirect } from "@/lib/trial/trial-gate";
+import { isInternalStaff } from "@/lib/auth/internal-staff";
 import { Sidebar } from "../components/Sidebar";
 import { TrialBanner } from "../components/TrialBanner";
 
@@ -31,11 +32,14 @@ export default async function AppLayout({
   // Middleware handles unauthenticated → /login, but guard here too
   if (!user) redirect("/login");
 
-  const trialStatus = await fetchTrialStatus(supabase, user.id);
+  // Internal staff (MFAI_INTERNAL_USER_IDS; unset or empty means nobody) skip the trial and billing gate entirely,
+  // so their account is not even read here.
+  const staff = isInternalStaff(user.id);
+  const trialStatus: TrialStatus = staff ? { state: "paid" } : await fetchTrialStatus(supabase, user.id);
 
   // no_trial → /onboarding, expired → /trial-expired, past_due/lapsed → /billing, and in production an
   // unverifiable account ("error") → /account-check. ALWAYS_ALLOWED paths are never redirected.
-  const target = trialGateRedirect(trialStatus, pathname, isProductionRuntime());
+  const target = trialGateRedirect(trialStatus, pathname, isProductionRuntime(), staff);
   if (target) redirect(target);
 
   const daysLeft =

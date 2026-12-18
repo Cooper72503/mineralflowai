@@ -6,7 +6,8 @@
  *  - status "active" or "trialing" (Stripe's own checkout trial)           → paid;
  *  - status "past_due" or "unpaid"                                         → past_due (sent to /billing);
  *  - any other non-empty status (canceled, incomplete, paused, ...)        → lapsed (sent to /billing);
- *  - no row, or a row with no status yet (checkout clicked, not completed) → the MFAI trial clock below.
+ *  - no row, a row with no status yet (checkout clicked, not completed), or a row whose status is "free"
+ *    (not a Stripe status: production's rows that never had a paid plan carry it)  → the MFAI trial clock below.
  * A lapsed or failed paid plan never falls back to the MFAI trial clock. There is no grace period (TBD-Cooper).
  * cancel_at_period_end does not end access early: Stripe keeps "active"/"trialing" until the period ends, then the
  * webhook stores the new status.
@@ -22,6 +23,11 @@ export const TRIAL_DAYS = 7;
 
 /** Stripe statuses that grant paid access (the webhook's plan mapping uses the same two). */
 export const PAID_SUBSCRIPTION_STATUSES: readonly string[] = ["active", "trialing"];
+/**
+ * Stored values that mean "no Stripe subscription yet": empty, and "free". Stripe never reports "free"; no code in
+ * this repo writes it, but production's subscriptions rows for accounts that never paid carry it (2026-12-17).
+ */
+export const NO_SUBSCRIPTION_STATUSES: readonly string[] = ["", "free"];
 /** Stripe statuses for a paid plan whose payment is failing. */
 export const PAST_DUE_SUBSCRIPTION_STATUSES: readonly string[] = ["past_due", "unpaid"];
 
@@ -59,13 +65,13 @@ export function computeTrialStatus(
   now: Date = new Date(),
 ): TrialStatus {
   const subStatus = storedStatus(subscription?.status);
-  if (subStatus) {
+  if (!NO_SUBSCRIPTION_STATUSES.includes(subStatus)) {
     if (subscriptionGrantsAccess(subStatus)) return { state: "paid" };
     if (PAST_DUE_SUBSCRIPTION_STATUSES.includes(subStatus)) return { state: "past_due", subscriptionStatus: subStatus };
     return { state: "lapsed", subscriptionStatus: subStatus };
   }
 
-  // No Stripe subscription with a status: the MFAI trial clock.
+  // No Stripe subscription: the MFAI trial clock.
   if (!profile?.trial_started_at) return { state: "no_trial" };
 
   const startedAt = new Date(profile.trial_started_at);

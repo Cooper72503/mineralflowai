@@ -100,6 +100,46 @@ describe("(app) layout", () => {
   });
 });
 
+describe("(app) layout: internal staff", () => {
+  const states: [string, Record<string, { data: unknown; error: { message: string } | null }>][] = [
+    ["no profile row", { profiles: ok(null), subscriptions: ok(null) }],
+    ["trial over", { profiles: ok({ trial_started_at: daysAgo(30) }), subscriptions: ok(null) }],
+    ["past_due", { profiles: ok({ trial_started_at: daysAgo(30) }), subscriptions: ok({ status: "past_due" }) }],
+    ["canceled", { profiles: ok(null), subscriptions: ok({ status: "canceled" }) }],
+    ["unreadable account (no profiles table)", { profiles: failed, subscriptions: failed }],
+  ];
+
+  it.each(states)("a staff account is never redirected: %s", async (_label, tables) => {
+    vi.stubEnv("MFAI_INTERNAL_USER_IDS", `11111111-2222-4333-8444-555555555555, ${USER.id}`);
+    state.tables = tables;
+    for (const p of ["/dashboard", "/mineral-finder", "/billing"]) {
+      state.pathname = p;
+      const html = await layout();
+      expect(html, p).toContain("PAGE");
+      expect(html).not.toContain("BANNER");
+    }
+  });
+
+  it.each(["", "   ", "not-a-uuid", "11111111-2222-4333-8444-555555555555"])("MFAI_INTERNAL_USER_IDS=%j gives this account no bypass", async (value) => {
+    vi.stubEnv("MFAI_INTERNAL_USER_IDS", value);
+    state.tables = { profiles: failed, subscriptions: failed };
+    expect(await layout()).toBe("-> /account-check");
+    state.tables = { profiles: ok(null), subscriptions: ok(null) };
+    expect(await layout()).toBe("-> /onboarding");
+  });
+
+  it("unset MFAI_INTERNAL_USER_IDS gives no bypass", async () => {
+    const saved = process.env.MFAI_INTERNAL_USER_IDS;
+    delete process.env.MFAI_INTERNAL_USER_IDS;
+    try {
+      state.tables = { profiles: ok({ trial_started_at: daysAgo(30) }), subscriptions: ok({ status: "free" }) };
+      expect(await layout()).toBe("-> /trial-expired");
+    } finally {
+      if (saved !== undefined) process.env.MFAI_INTERNAL_USER_IDS = saved;
+    }
+  });
+});
+
 describe("pages outside the trial gate", () => {
   it("/account-check renders while the account cannot be read: it never redirects to itself", async () => {
     state.tables = { profiles: failed, subscriptions: failed };

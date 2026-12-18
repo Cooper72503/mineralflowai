@@ -30,6 +30,11 @@ const TABLE: [string, SubscriptionRow | null, UserProfile | null, string, string
   ["row with an empty status, MFAI trial over", { status: "" }, trialOver, "expired", "/trial-expired"],
   ["row with a blank status, MFAI trial running", { status: "  " }, inTrial, "active", null],
   ["row without a status, no MFAI trial", { status: null }, fresh, "no_trial", "/onboarding"],
+  // Production's rows for accounts that never paid say "free" (not a Stripe status): the MFAI trial clock decides.
+  ["status free, backfilled trial running", { status: "free" }, inTrial, "active", null],
+  ["status free, trial over", { status: "free" }, trialOver, "expired", "/trial-expired"],
+  ["status free, no profile row", { status: "free" }, null, "no_trial", "/onboarding"],
+  ["status free, profiles says active", { status: "free" }, claimsPaid, "expired", "/trial-expired"],
   // Payment failing: /billing, no grace period, no fallback to a running MFAI trial.
   ["past_due, MFAI trial over", { status: "past_due" }, trialOver, "past_due", "/billing"],
   ["past_due, period end in the future", { status: "past_due", current_period_end: daysAhead(20) }, trialOver, "past_due", "/billing"],
@@ -85,7 +90,7 @@ describe("computeTrialStatus and the layout redirect", () => {
 
   it("only active and trialing grant paid access", () => {
     expect(["active", "trialing"].every(subscriptionGrantsAccess)).toBe(true);
-    for (const s of ["past_due", "unpaid", "canceled", "incomplete", "incomplete_expired", "paused", "none", "pro", "ACTIVE", "", " ", null, undefined]) {
+    for (const s of ["past_due", "unpaid", "canceled", "incomplete", "incomplete_expired", "paused", "none", "free", "pro", "ACTIVE", "", " ", null, undefined]) {
       expect(subscriptionGrantsAccess(s), String(s)).toBe(false);
     }
   });
@@ -95,6 +100,13 @@ describe("trialGateRedirect", () => {
   it("an unverifiable account fails closed in production only", () => {
     expect(trialGateRedirect({ state: "error" }, "/dashboard", true)).toBe("/account-check");
     expect(trialGateRedirect({ state: "error" }, "/dashboard", false)).toBeNull();
+  });
+
+  it("staff are never redirected, in any state, on any path", () => {
+    for (const state of ["no_trial", "expired", "past_due", "lapsed", "error", "active", "paid"]) {
+      for (const production of [true, false]) expect(trialGateRedirect({ state } as never, "/dashboard", production, true), state).toBeNull();
+    }
+    expect(trialGateRedirect({ state: "error" }, "/dashboard", true, false)).toBe("/account-check");
   });
 
   it("production is NODE_ENV === production and nothing else", () => {

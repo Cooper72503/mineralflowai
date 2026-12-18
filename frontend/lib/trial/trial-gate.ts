@@ -7,7 +7,8 @@
  *  - error             → /account-check in production (fail closed); passes only when NODE_ENV !== "production"
  *  - active, paid      → no redirect
  * Paths on ALWAYS_ALLOWED are never redirected (they do not need a trial). /account-check lives outside (app), so
- * this decision never runs on it.
+ * this decision never runs on it. Internal staff (MFAI_INTERNAL_USER_IDS, lib/auth/internal-staff.ts) are never
+ * redirected at all (Cooper, 2026-12-17).
  */
 import type { TrialStatus } from "./trial-status";
 
@@ -25,9 +26,9 @@ export function isAlwaysAllowed(pathname: string): boolean {
   return ALWAYS_ALLOWED.some(p => pathname === p || pathname.startsWith(`${p}/`));
 }
 
-/** Where the (app) layout sends this user, or null to render the page. */
-export function trialGateRedirect(status: TrialStatus, pathname: string, production: boolean): string | null {
-  if (isAlwaysAllowed(pathname)) return null;
+/** Where the (app) layout sends this user, or null to render the page. Staff skip the gate entirely. */
+export function trialGateRedirect(status: TrialStatus, pathname: string, production: boolean, staff = false): string | null {
+  if (staff || isAlwaysAllowed(pathname)) return null;
   switch (status.state) {
     case "no_trial": return "/onboarding";
     case "expired": return "/trial-expired";
