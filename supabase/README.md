@@ -31,9 +31,10 @@ Rules (Cooper, 2026-12-04): no signed-in user can read, change or delete another
 ### Deploy order
 
 1. Deploy the frontend that reads the roll with the service role (it needs `SUPABASE_SERVICE_ROLE_KEY`, which the server already uses). Then apply `067_tenant_isolation.sql`.
-2. **068 goes live only after P0-B's code is live.** Apply `068_profiles_write_lockdown.sql` only once the P0-B frontend is deployed and serving traffic. Until then `/api/activate-trial` writes `profiles` with the user's own client, and applying 068 early would stop new sign-ups from starting a trial. Phase 0's migrations are 067 and 068; there is no later Phase 0 migration.
-3. 067 needs nothing from 044-050 or 060-062. If any of them is applied after 067 (for example 061 recreating its policy), re-run `067_tenant_isolation.sql`; it is idempotent.
-4. Rollback sketches (not applied): `migrations/rollback/067_rollback.sql`, `migrations/rollback/068_rollback.sql`.
+2. **P0-B's code goes live only after 067** (067 creates `profiles` where it is missing, as in production; P0-B reads it to decide access). Set `MFAI_INTERNAL_USER_IDS` before P0-B's code goes live. Full sequence: `docs/ops/phase0-deploy-order.md`.
+3. **068 goes live only after P0-B's code is live.** Apply `068_profiles_write_lockdown.sql` only once the P0-B frontend is deployed and serving traffic. Until then `/api/activate-trial` writes `profiles` with the user's own client, and applying 068 early would stop new sign-ups from starting a trial. Phase 0's migrations are 067 and 068; there is no later Phase 0 migration.
+4. 067 needs nothing from 044-050 or 060-062. If any of them is applied after 067 (for example 061 recreating its policy), re-run `067_tenant_isolation.sql`; it is idempotent.
+5. Rollback sketches (not applied): `migrations/rollback/067_rollback.sql`, `migrations/rollback/068_rollback.sql`.
 5. After each apply, run `ops/verify-tenant-isolation.sql` in the SQL editor (read-only catalog queries). Every row should say `ok`; a `REVIEW` row is drift from the inventory below.
 
 ### `profiles` and `subscriptions`
