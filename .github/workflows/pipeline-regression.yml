@@ -42,6 +42,8 @@ jobs:
           export PGLITE_PATH="$dir/node_modules/@electric-sql/pglite/dist/index.js"
           node supabase/tests/tenant-isolation.mjs "$PGLITE_PATH"
           node supabase/tests/tenant-isolation.mjs "$PGLITE_PATH" --through=62 --expect-failures
+          # Phase 0 P0-B: the default start is production's shape (no profiles table); also run from the drift stubs.
+          node supabase/tests/tenant-isolation.mjs "$PGLITE_PATH" --shape=drift
           for t in atomic-dd-intake durable-packages mineral-finder portfolio-records reviewed-mineral-positions run-title-link; do
             node "supabase/tests/$t.mjs" "$PGLITE_PATH"
           done

@@ -46,3 +46,7 @@ do $$ declare t text; begin
     end if;
   end loop;
 end $$;
+
+-- 6. profiles (created by 067 only when absent). Leave it in place: it holds every account's trial start, and P0-B's
+--    code reads it (without it every signed-in user is sent to /account-check). Never drop it while P0-B is live.
+--    Only if P0-B's code has been rolled back too and the table must go: drop table if exists public.profiles;

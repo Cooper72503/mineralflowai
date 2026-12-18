@@ -5,8 +5,8 @@
 -- /api/activate-trial writes public.profiles with the signed-in user's own client, and applying 068 early stops new
 -- sign-ups from starting a trial. Phase 0's migrations end here: 067, then 068.
 --
--- No repo migration creates public.profiles or public.subscriptions (they were made in the Supabase dashboard), so
--- this file assumes nothing about their columns and only touches them when they exist. Afterwards:
+-- 067 creates public.profiles when a project has none (production had none); public.subscriptions was made in the
+-- Supabase dashboard. This file assumes nothing about their columns and only touches them when they exist. Afterwards:
 --  - profiles: RLS on; exactly one policy, a signed-in user reads the row whose id is theirs; no insert, update or
 --    delete for anon or authenticated, so nobody can set their own subscription_status or trial_started_at.
 --  - subscriptions: the same, keyed on user_id (read by /api/billing/status and /api/billing/portal with the user's

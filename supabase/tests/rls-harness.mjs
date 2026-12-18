@@ -17,8 +17,11 @@
  *    PostgREST sets them;
  *  - storage.buckets, storage.objects (RLS on, ALL granted to anon/authenticated/service_role as storage-api does)
  *    and storage.foldername();
- *  - stub public.profiles and public.subscriptions (see STUB_PROFILES_SQL): no repo migration creates them, so the
- *    stubs carry only the columns the app uses, with the policy drift the live project MAY have.
+ *  - public.subscriptions, which no repo migration creates, in one of two shapes (opts.shape):
+ *    "production" (default): what production has (read-only pre-checks, 2026-12-17): subscriptions with its columns,
+ *      RLS on and one own-row read policy, and NO public.profiles (067 creates it);
+ *    "drift": P0-A's stubs, profiles and subscriptions with the worst plausible policy drift (STUB_PROFILES_SQL),
+ *      so 068 is also tested against a project whose dashboard-made profiles table is wide open.
  *
  * What it does NOT prove: that the live project matches the migration files. The live project can drift (profiles
  * and subscriptions exist only in the dashboard). Run supabase/ops/verify-tenant-isolation.sql against the live
@@ -105,6 +108,23 @@ grant execute on function storage.foldername(text) to anon, authenticated, servi
  *  - subscriptions has RLS off, so the default grants apply as-is.
  * Created as role postgres, so Supabase's default privileges apply exactly as they do to dashboard-created tables.
  */
+/**
+ * Production's shape (Phase 0 P0-B, from the lead's read-only pre-checks on 2026-12-17): no public.profiles;
+ * public.subscriptions with these columns, RLS on and one SELECT policy; Supabase's default grants (authenticated has
+ * SELECT, and the rest, which RLS blocks). The policy text and the unique key on user_id are assumptions: the webhook
+ * and checkout upsert on user_id, which needs one. Created as role postgres, like a dashboard table.
+ */
+export const PRODUCTION_SHAPE_SQL = `
+create table if not exists public.subscriptions (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid unique references auth.users(id) on delete cascade,
+  stripe_customer_id text, stripe_subscription_id text, status text, plan text,
+  current_period_end timestamptz, cancel_at_period_end boolean default false,
+  created_at timestamptz default now(), updated_at timestamptz default now());
+alter table public.subscriptions enable row level security;
+create policy "Users can view own subscription" on public.subscriptions for select using (auth.uid() = user_id);
+`;
+
 export const STUB_PROFILES_SQL = `
 create table if not exists public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
@@ -137,8 +157,9 @@ function wrapPglite(pg) {
 
 /**
  * Open a fresh database and apply migrations.
- * @param {{ through?: number, include?: (m: {number:number,file:string}) => boolean, pglitePath?: string, stubs?: boolean, log?: (s: string) => void }} [opts]
+ * @param {{ through?: number, include?: (m: {number:number,file:string}) => boolean, pglitePath?: string, stubs?: boolean, shape?: "production" | "drift", log?: (s: string) => void }} [opts]
  *   through: apply migrations numbered <= through (e.g. 62 = the state before Phase 0's 067/068).
+ *   shape: "production" (default) or "drift"; see the header. stubs: false creates neither.
  */
 export async function openRlsDatabase(opts = {}) {
   const log = opts.log ?? (() => {});
@@ -169,7 +190,11 @@ export async function openRlsDatabase(opts = {}) {
   }
 
   await db.exec(BOOTSTRAP_SQL);
-  if (opts.stubs !== false) await db.exec(`set role postgres; ${STUB_PROFILES_SQL}; reset role;`);
+  if (opts.stubs !== false) {
+    const shape = opts.shape ?? "production";
+    if (shape !== "production" && shape !== "drift") throw new Error(`Unknown harness shape: ${shape}`);
+    await db.exec(`set role postgres; ${shape === "drift" ? STUB_PROFILES_SQL : PRODUCTION_SHAPE_SQL}; reset role;`);
+  }
 
   const through = opts.through ?? Infinity;
   const applied = [];

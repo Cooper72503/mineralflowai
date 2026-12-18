@@ -7,6 +7,8 @@
  * Options:
  *   --through=62        apply migrations up to 062 only: the state before 067/068 (expected to FAIL).
  *   --expect-failures   with --through: exit 0 when failures are found (prints them), 1 when none are.
+ *   --shape=drift       start from P0-A's worst-case profiles/subscriptions stubs instead of production's shape
+ *                       (no profiles table, which 067 creates; see rls-harness.mjs).
  *
  * Users: A owns every seeded row; B is another signed-in customer; C is a Brain operator with discovery access.
  * All data is synthetic. Sentinel strings mark mineral-owner PII so any leak is detectable.
@@ -20,6 +22,7 @@ const pglitePath = args.find(a => !a.startsWith("--"));
 const throughArg = args.find(a => a.startsWith("--through="));
 const through = throughArg ? Number(throughArg.split("=")[1]) : Infinity;
 const expectFailures = args.includes("--expect-failures");
+const shape = args.find(a => a.startsWith("--shape="))?.split("=")[1] ?? "production";
 
 const A = "a0000000-0000-4000-8000-00000000000a";
 const B = "b0000000-0000-4000-8000-00000000000b";
@@ -35,8 +38,8 @@ const record = (ac, name, pass, detail = "") => results.push({ ac, name, pass: !
 const denied = o => !o.ok && o.code === "42501";
 const describe = o => o.ok ? `ok rows=${o.rows.length} affected=${o.affected}${o.rows[0]?.n !== undefined ? ` n=${o.rows[0].n}` : ""}` : `error ${o.code}: ${o.message}`;
 
-const h = await openRlsDatabase({ through, pglitePath });
-console.log(`Backend: ${h.backend}`);
+const h = await openRlsDatabase({ through, pglitePath, shape });
+console.log(`Backend: ${h.backend}; starting shape: ${shape}`);
 console.log(`Migrations applied (${h.applied.length}): ${h.applied[0]} .. ${h.applied.at(-1)}`);
 
 // ── Catalog: columns and primary keys, for generic seeding and row filters ─────────────────────────────────
@@ -174,8 +177,8 @@ p.privateLog = await own("log_library_files", { sha256: "c".repeat(64), name: "T
 p.rollImport = await own("mineral_roll_imports", { county: "TESTCOUNTY", tax_year: 2025, source_file_name: "TEST-ROLL.csv", source_sha256: "d".repeat(64), status: "complete" });
 await own("mineral_roll_interests", { import_id: p.rollImport.id, county: "TESTCOUNTY", tax_year: 2025, rrc_lease_number: "12345", lease_name: "TEST LEASE", source_row: 2,
   decimal_interest: 0.5, interest_type: "royalty", ...SENTINEL });
-// profiles / subscriptions stubs (see rls-harness.mjs STUB_PROFILES_SQL).
-await own("profiles", { id: A }); await seed("profiles", { id: B });
+// profiles (067 creates it in the production shape; a stub in the drift shape) and subscriptions.
+if (hasTable("profiles")) { await own("profiles", { id: A }); await seed("profiles", { id: B }); }
 await own("subscriptions", { user_id: A, status: "trialing", plan: "pro", stripe_customer_id: "cus_TEST_A" }); await seed("subscriptions", { user_id: B, status: "trialing" });
 // Storage objects in each private bucket, in A's folder.
 const buckets = ["documents", "title-documents", "brain-documents", "brain-uploads", "well-logs"];
@@ -228,8 +231,10 @@ const TENANT = {
   discovery_campaigns: { inject: [{ user_id: A, request_key: randomUUID(), query: "TEST", spec_json: {} }] },
   discovery_candidates: { inject: [{ campaign_id: p.campA?.id, user_id: A, candidate_key: "TEST2", rank: 1, opportunity_type: "infill", classification: "research_lead",
     rock_tier: "R5_none", cost_tier: "C_unknown", economics_status: "not_assessable", subject_json: {}, candidate_json: {} }] },
-  profiles: { inject: [{ id: A }], after: 68 },
-  subscriptions: { inject: [{ user_id: A }], after: 68 },
+  // Production shape: 067's own-row policies (profiles) and production's own-row read policy (subscriptions) already
+  // isolate tenants before 068. Drift shape: the stubs are wide open until 068.
+  profiles: { inject: [{ id: A }], after: shape === "drift" ? 68 : undefined, ac: "AC5" },
+  subscriptions: { inject: [{ user_id: A }], after: shape === "drift" ? 68 : undefined, ac: "AC5" },
 };
 const SERVICE_ONLY = ["permit_alert_sent", "mineral_finder_snapshots", "mineral_finder_wells", "brain_operators", "discovery_screen_batches",
   "mineral_roll_imports", "mineral_roll_interests", "owners", "tracts", "ownership_history", "drilling_permits", "leads"];
@@ -271,7 +276,7 @@ for (const [table, spec] of Object.entries(TENANT)) {
   if (!hasTable(table)) { record("AC1", `${table}: present`, false, "table missing from this database"); continue; }
   const rows = seeded[table] ?? [];
   if (!rows.length) { record("AC1", `${table}: seeded`, false, "no rows seeded for A"); continue; }
-  const ac = spec.after === 68 ? "AC5" : "AC1";
+  const ac = spec.ac ?? "AC1";
   if (spec.after === 68 && !applied068) continue; // profiles/subscriptions are AC5 and depend on 068
   const f = pkFilter(table, rows), n = rows.length;
   const bSel = await h.asUser(B, db => count(db.query.bind(db), table, f));
@@ -471,6 +476,16 @@ for (const [name, sql] of SERVICE_ONLY_CALLS) {
   }
 }
 
+// ── 067 section 6 (P0-B): profiles is created with exactly the columns the app uses ─────────────────────────
+if (shape === "production" && h.applied.some(f => f.startsWith("067_"))) {
+  const cols = (await h.admin(`select column_name from information_schema.columns where table_schema = 'public' and table_name = 'profiles' order by ordinal_position`)).rows.map(r => r.column_name);
+  record("AC5", "067 creates profiles with the app's columns only", cols.join(",") === "id,trial_started_at,subscription_status,updated_at", cols.join(","));
+  const fk = (await h.admin(`select confrelid::regclass::text as t, confdeltype as d from pg_constraint where conrelid = 'public.profiles'::regclass and contype = 'f'`)).rows;
+  record("AC5", "profiles.id references auth.users on delete cascade", fk.length === 1 && fk[0].t === "auth.users" && fk[0].d === "c", JSON.stringify(fk));
+  const anonPriv = (await h.admin(`select has_table_privilege('anon', 'public.profiles', 'select') or has_table_privilege('anon', 'public.profiles', 'insert') as v`)).rows[0].v;
+  record("AC5", "anon has no privilege on profiles", anonPriv === false, String(anonPriv));
+}
+
 // ── AC6 (database): no relation a customer or anon can read holds a sentinel ─────────────────────────────
 {
   for (const [who, role, run] of [["B", "authenticated", fn => h.asUser(B, fn)], ["Brain operator C", "authenticated", fn => h.asUser(C, fn)], ["anon", "anon", fn => h.asAnon(fn)]]) {
@@ -504,7 +519,7 @@ await h.close();
 
 // ── R2: 067/068 apply to a database without 044-062, and 067 re-runs after they are applied ───────────────
 if (through === Infinity) {
-  const lite = await openRlsDatabase({ pglitePath, include: m => m.number < 44 || m.number >= 67 });
+  const lite = await openRlsDatabase({ pglitePath, shape, include: m => m.number < 44 || m.number >= 67 });
   record("R2", "067 and 068 apply to a database without 044-062", lite.applied.includes("067_tenant_isolation.sql") && lite.applied.includes("068_profiles_write_lockdown.sql"), lite.applied.slice(-3).join(", "));
   const later = listMigrations().filter(m => m.number >= 44 && m.number <= 62);
   let ok = true, detail = "";
@@ -518,6 +533,14 @@ if (through === Infinity) {
   record("R2", "after the re-run the roll is permission-denied", denied(lateRoll), describe(lateRoll));
   const lateFn = (await lite.admin(`select to_regprocedure('public.mineral_roll_access()') as f`)).rows[0].f;
   record("R2", "after the re-run 061's function is gone", lateFn === null, String(lateFn));
+  // 067 re-run after 068 must not re-open what 068 closed (067 creates profiles only when it is absent).
+  await lite.admin(`insert into auth.users (id) values ('${A}') on conflict do nothing`);
+  await lite.asService(db => db.query(`insert into public.profiles (id, trial_started_at, subscription_status) values ($1, null, 'none') on conflict (id) do nothing`, [A]));
+  const reIns = await lite.asUser(A, db => outcome(db.query(`insert into public.profiles (id, subscription_status) values ($1, 'active') on conflict (id) do update set subscription_status = 'active'`, [A])));
+  const reUpd = await lite.asUser(A, db => outcome(db.query(`update public.profiles set trial_started_at = now() where id = $1`, [A])));
+  const after = (await lite.admin(`select trial_started_at, subscription_status from public.profiles where id = $1`, [A])).rows[0];
+  record("R2", "after 067 is re-run, users still cannot write their own profile", denied(reIns) && zeroOrDenied(reUpd) && after.trial_started_at === null && after.subscription_status === "none",
+    `${describe(reIns)} / ${describe(reUpd)}`);
   // Production had drifted: the documents bucket was public (found 2026-12-08). 067 must make it private again,
   // because a public bucket serves objects by URL with no policy check.
   await lite.admin(`insert into storage.buckets (id, name, public) values ('documents', 'documents', true) on conflict (id) do update set public = true`);

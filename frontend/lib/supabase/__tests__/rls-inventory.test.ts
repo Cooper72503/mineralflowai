@@ -1,14 +1,14 @@
 /**
  * Guard (Phase 0 P0-A, AC8): every table a migration creates in the public schema has a row in the RLS inventory in
- * supabase/README.md, as do profiles and subscriptions (no migration creates them). A new table without an inventory
- * row fails this test.
+ * supabase/README.md, as does subscriptions (made in the dashboard; no migration creates it). profiles is created by 067
+ * when absent. A new table without an inventory row fails this test.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 const SUPABASE = path.resolve(__dirname, "../../../../supabase");
-const DASHBOARD_TABLES = ["profiles", "subscriptions"];
+const DASHBOARD_TABLES = ["subscriptions"];
 
 /** public tables created by `create table` in the given migration texts (comments ignored), with the first file. */
 function tablesCreated(migrations: Record<string, string>): Map<string, string> {
@@ -41,8 +41,9 @@ const migrations = Object.fromEntries(readdirSync(path.join(SUPABASE, "migration
 const readme = readFileSync(path.join(SUPABASE, "README.md"), "utf8");
 
 describe("RLS inventory in supabase/README.md", () => {
-  it("has a row for every table a migration creates, plus profiles and subscriptions", () => {
+  it("has a row for every table a migration creates, plus subscriptions", () => {
     expect(tablesCreated(migrations).size).toBeGreaterThanOrEqual(65);
+    expect(tablesCreated(migrations).get("profiles")).toBe("067_tenant_isolation.sql");
     expect(missingFromInventory(migrations, readme)).toEqual([]);
   });
   it("lists no table that does not exist (no stale rows)", () => {

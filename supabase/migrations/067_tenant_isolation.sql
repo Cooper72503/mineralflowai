@@ -16,13 +16,18 @@
 --  4. The legacy "documents" storage bucket (003) is limited to the caller's own folder; anon access is removed.
 --  5. The 001 tables (owners, tracts, ownership_history, drilling_permits, leads) get RLS and lose anon/authenticated
 --     grants. No current app or worker code uses them. They become service-role only.
+--  6. public.profiles is created when the project has none (production had none, found 2026-12-17), with RLS that
+--     lets a signed-in user read, insert and update only their own row, and one row per existing account with a
+--     7-day trial starting now. Only on creation: an existing profiles table is left alone, and re-running this file
+--     never re-opens writes that 068 removed. Added in P0-B on Cooper's decision of 2026-12-17.
 --
 -- Security-definer functions: every one a customer can call already takes identity from auth.uid(); none is changed
 -- here (proven by supabase/tests/tenant-isolation.mjs). Shared-by-design tables (operator_directory,
 -- basin_operators, eia_price_snapshots, trrc_well_log_lists, trrc_well_logs, log_library_files) are not touched.
 --
--- Deploy order: deploy the frontend that reads the rolls with the service role first, then apply this file.
--- 068 (profiles/subscriptions write lockdown) is separate and goes live only after P0-B's code is live.
+-- Deploy order: deploy the frontend that reads the rolls with the service role first, then apply this file, then
+-- P0-B's code (it reads public.profiles, which section 6 may create). 068 (profiles/subscriptions write lockdown) is
+-- separate and goes live only after P0-B's code is live.
 -- If 044-050 or 060-062 are applied after this file, re-run this file: every section is guarded and idempotent.
 -- Rollback sketch (not applied; it re-opens the exposure): supabase/migrations/rollback/067_rollback.sql.
 
@@ -202,6 +207,35 @@ begin
       execute format('grant select, insert, update, delete on table public.%I to service_role', t);
     end if;
   end loop;
+end $$;
+
+-- ── 6. profiles: created when absent, with a trial for every existing account ───────────────────────────────
+-- Columns are exactly the ones the app reads and writes (app/api/activate-trial, lib/trial/trial-status.ts, and
+-- before P0-B the permit-alert cron). Until 068 the app's pre-P0-B code upserts each user's own row with the user's
+-- client (onboarding, /api/activate-trial), so a signed-in user may select, insert and update their own row only.
+-- 068 then removes the insert and update policies and grants. Backfill: one row per auth.users id, trial starting
+-- when this runs, status 'trialing'; new accounts start theirs through /api/activate-trial.
+do $$
+begin
+  if to_regclass('public.profiles') is null and to_regclass('auth.users') is not null then
+    create table public.profiles (
+      id uuid primary key references auth.users(id) on delete cascade,
+      trial_started_at timestamptz,
+      subscription_status text,
+      updated_at timestamptz not null default now()
+    );
+    alter table public.profiles enable row level security;
+    revoke all on table public.profiles from public, anon, authenticated;
+    grant select, insert, update on table public.profiles to authenticated;
+    grant all on table public.profiles to service_role;
+    create policy "Users read own profile" on public.profiles for select to authenticated using (id = auth.uid());
+    create policy "Users insert own profile" on public.profiles for insert to authenticated with check (id = auth.uid());
+    create policy "Users update own profile" on public.profiles for update to authenticated
+      using (id = auth.uid()) with check (id = auth.uid());
+    insert into public.profiles (id, trial_started_at, subscription_status, updated_at)
+      select u.id, now(), 'trialing', now() from auth.users u
+      on conflict (id) do nothing;
+  end if;
 end $$;
 
 notify pgrst, 'reload schema';
