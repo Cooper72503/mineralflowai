@@ -21,8 +21,8 @@
  *
  * Phase 0 P0-B: the host is checked on the parsed URL (exact hostname, https, no port, no credentials), every
  * redirect hop is re-checked against the same rule and never followed off the host, and the secret is compared in
- * constant time. The only caller in the repo was the trrc-dd-execute edge function, removed in P0-B; this route is
- * kept (no caller remains in frontend/, worker/ or scripts/).
+ * constant time. The only caller in the repo was a Supabase edge function, removed in P0-B; this route is kept
+ * (no caller remains in frontend/, worker/ or scripts/).
  */
 
 import { createHash, timingSafeEqual } from "node:crypto";
