@@ -146,7 +146,7 @@ describe.skipIf(!enabled).each([["before 068 (P0-B just shipped)", 67], ["after 
 
 /**
  * Production's sequence on one database (Cooper's decisions of 2026-12-17): the schema through 062 in production's
- * shape with six accounts and two subscriptions rows whose status is 'free'; then 067 (creates and backfills
+ * shape with several accounts, some with a subscriptions row whose status is 'free'; then 067 (creates and backfills
  * profiles); the pre-P0-B code until P0-B ships; P0-B's code; then 068. Clock injected into the gate.
  */
 describe.skipIf(!enabled)("production's sequence: 062 → 067 → P0-B code → 068", () => {
